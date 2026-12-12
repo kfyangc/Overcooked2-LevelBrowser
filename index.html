@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>官方关卡 · LevelBrowser</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="pin" viewBox="0 0 24 24"><path d="m15 2 7 7-2 2-2-1-5 6v3l-1 1-8-8 1-1h3l6-5-1-2zM8 16l-6 6"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+</svg>
+<main>
+  <div class="board"></div>
+  <h1 id="title">官方关卡</h1>
+  <small>原型 · 模拟数据</small>
+  <section id="browser">
+    <nav id="groups" aria-label="关卡分组"></nav>
+    <div id="levels" aria-label="关卡列表"></div>
+    <div id="track" aria-hidden="true"><div id="thumb"></div></div>
+    <aside>
+      <div id="preview"><div id="picture"></div></div>
+      <table aria-label="各玩家存档成绩">
+        <thead><tr><th>分数</th><th>1P</th><th>2P</th><th>3P</th><th>4P</th></tr></thead>
+        <tbody id="scores"></tbody>
+      </table>
+      <div id="note"></div>
+    </aside>
+    <button id="mode"></button>
+  </section>
+  <section id="menu" hidden>
+    <button disabled>故事模式</button><button class="active" id="open">官方关卡</button>
+  </section>
+  <footer>
+    <button id="accept" title="Enter"><b>A</b>接受</button>
+    <button id="back" title="Esc"><b>B</b>返回</button>
+    <button id="favorite" title="F"><b>X</b>置顶</button>
+    <button id="switchMode" title="M"><b>Y</b>模式</button>
+    <span id="keys">↑↓ 选择　← → 切栏　Enter 确认　Esc 返回　F 置顶　M 模式</span>
+  </footer>
+  <dialog id="popup" aria-labelledby="heading"><h2 id="heading"></h2><div id="choices"></div></dialog>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
