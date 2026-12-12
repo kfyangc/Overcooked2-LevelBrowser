@@ -45,6 +45,7 @@ namespace LevelBrowser
             {
                 if (!__result || !instance) return;
                 instance.root = __instance;
+                if (!instance.returning) instance.returnKey = null;
                 try { instance.InstallEntry(); }
                 catch (Exception error) { instance.Logger.LogWarning(error); }
             }
@@ -106,6 +107,7 @@ namespace LevelBrowser
             if (!root || visible || !Host) return;
             packs = Pack.Read(T17FrontendFlow.Instance);
             if (packs.Count == 0) { Logger.LogWarning("No campaign directories found"); return; }
+            mode = GameModes.Kind.Campaign;
             progress.Clear();
             SelectGroup(0);
             Show();
@@ -169,13 +171,15 @@ namespace LevelBrowser
             }
             if (!visible)
             {
-                if (resume) { resume = false; Show(); }
+                if (returning) Restore();
+                else if (resume) { resume = false; Show(); }
                 else if (!selecting && Input.GetKeyDown(KeyCode.F8) && !root.IsChildMenuOpen()) Open();
                 return;
             }
             if (Time.frameCount == opened) return;
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1)) Back();
             else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.JoystickButton0)) Accept();
+            else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();
             else if (Input.GetKeyDown(KeyCode.LeftArrow)) { groups = true; cursor = group; Move(0); }
             else if (Input.GetKeyDown(KeyCode.RightArrow)) groups = false;
             else if (Input.GetKeyDown(KeyCode.DownArrow)) Move(1);

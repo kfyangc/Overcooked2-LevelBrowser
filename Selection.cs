@@ -14,6 +14,7 @@ namespace LevelBrowser
         {
             var level = Current;
             if (level == null || !Host || !GetSlots(level.Pack).Allowed(level)) return;
+            if (!MaskUtils.HasFlag(level.Scene.m_supportedGameModes, mode)) { CycleMode(); return; }
             var variant = level.Scene.GetSceneVarient(Players);
             if (variant == null || string.IsNullOrEmpty(variant.SceneName)) return;
             var dialog = root.SearchAllForMenuOfType<SelectSaveDialog>();

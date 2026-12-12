@@ -88,6 +88,7 @@ namespace LevelBrowser
             float unit = 477f/Mathf.Max(8,rows.Count);
             Fill(new Rect(1384,253+unit*top,28,unit*8),Deep);
             Fill(new Rect(1434,247,275,229),new Color32(140,177,198,255));
+            if (Cell(new Rect(63,727,265,36),"模式：" + mode,Deep,22)) CycleMode();
             if (Current != null) Scores(Current);
             var image = Current?.Preview(Players);
             if (image && image.texture)
