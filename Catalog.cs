@@ -38,7 +38,12 @@ namespace LevelBrowser
                     var scene = scenes[i];
                     if (scene == null || !scene.ActuallyAllowed || scene.SceneVarients == null ||
                         !System.Array.Exists(scene.SceneVarients, v => v != null && !string.IsNullOrEmpty(v.SceneName))) continue;
-                    pack.Levels.Add(new Level { Pack = pack, Index = i });
+                    string label = scene.Label;
+                    if (string.IsNullOrEmpty(label))
+                        label = System.Array.Find(scene.SceneVarients, v => v != null && !string.IsNullOrEmpty(v.SceneName)).SceneName;
+                    string localized;
+                    if (label.StartsWith("Text.") && Localization.Get(label, out localized)) label = localized;
+                    pack.Levels.Add(new Level { Pack = pack, Index = i, Name = label, Key = pack.Id + ":" + i });
                 }
                 if (pack.Levels.Count != 0) packs.Add(pack);
             }
@@ -51,8 +56,7 @@ namespace LevelBrowser
         internal Pack Pack;
         internal int Index;
         internal SceneDirectoryData.SceneDirectoryEntry Scene => Pack.Directory.Scenes[Index];
-        internal string Key => Pack.Id + ":" + Index;
-        internal string Name => string.IsNullOrEmpty(Scene.Label) ? System.Array.Find(Scene.SceneVarients, v => v != null && !string.IsNullOrEmpty(v.SceneName)).SceneName : Scene.Label;
+        internal string Key, Name;
         internal Sprite Preview(int players)
         {
             var variant = Scene.GetSceneVarient(players);

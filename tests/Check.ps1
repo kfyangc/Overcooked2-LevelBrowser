@@ -1,0 +1,67 @@
+param([string]$GameDir = 'D:/Games/Steam Games/steamapps/common/Overcooked! 2')
+$ErrorActionPreference = 'Stop'
+$managed = Join-Path $GameDir 'Overcooked2_Data/Managed'
+foreach ($name in @('UnityEngine.CoreModule','UnityEngine','UnityEngine.UI','Assembly-CSharp-firstpass','Assembly-CSharp')) {
+    $asm = [Reflection.Assembly]::LoadFrom("$managed/$name.dll")
+}
+$plugin = [Reflection.Assembly]::LoadFrom((Resolve-Path "$PSScriptRoot/../bin/Release/LevelBrowser.dll"))
+$flags = [Reflection.BindingFlags]'NonPublic,Public,Instance,Static'
+function Assert-BrowserCheck([bool]$Condition, [string]$Message) {
+    if (!$Condition) { throw $Message }
+    Write-Output "PASS $Message"
+}
+foreach ($spec in @('FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked',
+        'SaveSlotElement.ServerLoadCampaign','ServerCampaignFlowController.GetNextScene',
+        'GameModes.Horde.ServerHordeFlowController.GetNextScene','ServerMessenger.SetupCoopSession',
+        'ConnectionStatus.IsHost','ConnectionStatus.IsInSession','PCSaveManager.GetFileAddress')) {
+    $split = $spec.LastIndexOf('.')
+    $type = $asm.GetType($spec.Substring(0,$split),$true)
+    Assert-BrowserCheck ($null -ne $type.GetMethod($spec.Substring($split+1),$flags)) $spec
+}
+$load = $asm.GetType('ServerMessenger').GetMethod('LoadLevel',$flags,$null,
+    [Type[]]@([uint32],[uint32],[GameState],[GameState]),$null)
+Assert-BrowserCheck ($null -ne $load) 'Load by level index'
+foreach ($pair in @('SaveSlotElement:m_bTriggeredLoad','T17FrontendFlow:m_CoopGameSessionPrefabs',
+        'Team17.Online.SteamOnlineMultiplayerSessionCoordinator:m_lobbyId',
+        'ConnectionStatus:m_iOnlineMultiplayerSessionCoordinator')) {
+    $name,$field = $pair.Split(':')
+    Assert-BrowserCheck ($null -ne $asm.GetType($name).GetField($field,$flags)) $pair
+}
+
+# Build an in-memory graph only. No Unity scene, file-backed save or Steam session.
+$directory = [Runtime.Serialization.FormatterServices]::GetUninitializedObject([SceneDirectoryData])
+$directory.Scenes = @(1..4 | ForEach-Object { [SceneDirectoryData+SceneDirectoryEntry]::new() })
+$directory.Scenes[1].PreviousEntriesToUnlock = @(0)
+$directory.Scenes[1].StarCost = 3
+$directory.Scenes[2].PreviousEntriesToUnlock = @(1)
+$directory.Scenes[2].IsHidden = $true
+$directory.Scenes[3].PreviousEntriesToUnlock = @(3)
+$data = [GameProgress+GameProgressData]::new()
+$data.FillOut($directory)
+$pack = [Activator]::CreateInstance($plugin.GetType('LevelBrowser.Pack'),$true)
+$pack.GetType().GetField('Directory',$flags).SetValue($pack,$directory)
+$level = [Activator]::CreateInstance($plugin.GetType('LevelBrowser.Level'),$true)
+$level.GetType().GetField('Pack',$flags).SetValue($level,$pack)
+$canPlay = $plugin.GetType('LevelBrowser.Slots').GetMethod('CanPlay',$flags)
+function Test-BrowserLevel([int]$Index) {
+    $level.GetType().GetField('Index',$flags).SetValue($level,$Index)
+    return $canPlay.Invoke($null,@($level,$data))
+}
+Assert-BrowserCheck (Test-BrowserLevel 0) 'First kitchen'
+Assert-BrowserCheck (!(Test-BrowserLevel 1)) 'Incomplete prerequisite'
+$data.Levels[0].Completed = $true
+Assert-BrowserCheck (!(Test-BrowserLevel 1)) 'Unpurchased star gate'
+$data.Levels[1].Purchased = $true
+Assert-BrowserCheck (Test-BrowserLevel 1) 'Purchased and prerequisite complete'
+$data.Levels[1].Completed = $true
+Assert-BrowserCheck (!(Test-BrowserLevel 2)) 'Hidden objective missing'
+$data.Levels[1].ObjectivesCompleted = $true
+Assert-BrowserCheck (Test-BrowserLevel 2) 'Hidden objective complete'
+Assert-BrowserCheck (!(Test-BrowserLevel 3)) 'Self dependency'
+$data.Levels[3].Completed = $true
+Assert-BrowserCheck (Test-BrowserLevel 3) 'Replay completed level'
+$translations = $plugin.GetType('Words').GetField('Rows',$flags).GetValue($null)
+foreach ($row in $translations) {
+    if ($row.Count -ne 12 -or $row -contains '') { throw 'Incomplete translations' }
+}
+Assert-BrowserCheck ($translations.Count -ge 13) 'Language table'

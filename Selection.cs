@@ -18,6 +18,8 @@ namespace LevelBrowser
             var variant = level.Scene.GetSceneVarient(Players);
             if (variant == null || string.IsNullOrEmpty(variant.SceneName)) return;
             var dialog = root.SearchAllForMenuOfType<SelectSaveDialog>();
+            if (dialog && dialog.name == "ClientSavePicker")
+                dialog = System.Array.Find(root.GetComponentsInChildren<SelectSaveDialog>(true), d => d.name == "Load_Save");
             if (!dialog) return;
             Close();
             dialog.Mode = SaveDialogMode.LoadGame;

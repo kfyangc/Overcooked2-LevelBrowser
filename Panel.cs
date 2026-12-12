@@ -20,7 +20,7 @@ namespace LevelBrowser
         {
             Fill(rect, color);
             text.fontSize = size;
-            if (value.Length > 6 && Event.current.type == EventType.Repaint)
+            if (!string.IsNullOrEmpty(value) && value.Length > 4 && Event.current.type == EventType.Repaint)
             {
                 float width = text.CalcSize(new GUIContent(value)).x;
                 if (width > rect.width) text.fontSize = Mathf.Max(11,(int)(size*rect.width/width));
@@ -80,7 +80,7 @@ namespace LevelBrowser
             {
                 var tint = i == index ? (groups ? Deep : Orange) : Blue;
                 int y = 253+61*(i-top);
-                bool locked = !GetSlots(rows[i].Pack).Allowed(rows[i]);
+                bool locked = watching ? hostLocks.Contains(rows[i].Key) : !GetSlots(rows[i].Pack).Allowed(rows[i]);
                 var row = rows[i];
                 var title = (group == 0 ? row.Pack.Name + "   " : "") + row.Name;
                 if (Cell(new Rect(965+355,y,55,51),ActivePins.Contains(row.Key) ? "★" : "☆",tint))
@@ -96,7 +96,13 @@ namespace LevelBrowser
                     if (again) Accept();
                 }
             }
-            Fill(new Rect(1384,253,28,477),Color.white);
+            var track = new Rect(1384,253,28,477);
+            if (!watching && track.Contains(ev.mousePosition) && (ev.type == EventType.MouseDown || ev.type == EventType.MouseDrag))
+            {
+                top = Mathf.Clamp((int)((ev.mousePosition.y-253)*rows.Count/477)-4,0,Mathf.Max(0,rows.Count-8));
+                ev.Use();
+            }
+            Fill(track,Color.white);
             float unit = 477f/Mathf.Max(8,rows.Count);
             Fill(new Rect(1384,253+unit*top,28,unit*8),Deep);
             Fill(new Rect(1434,247,275,229),new Color32(140,177,198,255));
@@ -105,7 +111,7 @@ namespace LevelBrowser
             var image = Current?.Preview(Players);
             if (image && image.texture)
             {
-                var r = image.textureRect;
+                var r = image.packed && image.packingMode == SpritePackingMode.Tight ? image.rect : image.textureRect;
                 float w = image.texture.width, h = image.texture.height;
                 GUI.DrawTextureWithTexCoords(new Rect(1443,286,257,151),image.texture,
                     new Rect(r.x/w,r.y/h,r.width/w,r.height/h));

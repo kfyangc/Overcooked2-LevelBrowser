@@ -12,6 +12,7 @@ namespace LevelBrowser
     {
         internal readonly Data[] Saves = new Data[3];
         internal readonly bool[] Missing = new bool[3];
+        readonly Dictionary<int,string[]> scores = new Dictionary<int,string[]>();
         readonly Dictionary<int,bool[]> access = new Dictionary<int,bool[]>();
 
         internal Slots(Pack pack, Action<Exception> warn)
@@ -36,9 +37,11 @@ namespace LevelBrowser
             foreach (var level in pack.Levels)
             {
                 var allowed = access[level.Index] = new bool[3];
+                var labels = scores[level.Index] = new string[3];
                 for (int i = 0; i < 3; i++)
                 {
                     var save = Saves[i];
+                    labels[i] = FormatScore(level,i);
                     allowed[i] = pack.Owned && (save == null
                         ? Missing[i] && level.Index == pack.First
                         : CanPlay(level, save));
@@ -79,10 +82,12 @@ namespace LevelBrowser
             return slot == -1 ? flags[0] || flags[1] || flags[2] : slot >= 0 && slot < 3 && flags[slot];
         }
 
-        internal string Score(Level level, int slot)
+        internal string Score(Level level, int slot) => scores[level.Index][slot];
+
+        string FormatScore(Level level, int slot)
         {
             var data = Saves[slot]?.GetLevelProgress(level.Index);
-            if (data == null || data.HighScore == int.MinValue) return "—";
+            if (data == null || data.HighScore < 0 || data.HighScore == Data.LevelProgress.InvalidScore) return "—";
             return data.HighScore + "\n" + new string('★', Mathf.Clamp(data.ScoreStars, 0, 4));
         }
     }

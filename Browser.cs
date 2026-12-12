@@ -55,34 +55,30 @@ namespace LevelBrowser
         void InstallEntry()
         {
             Words.Refresh();
-            foreach (var button in root.GetComponentsInChildren<T17Button>(true))
+            foreach (var options in root.GetComponentsInChildren<FrontendCampaignTabOptions>(true))
             {
-                var label = button.GetComponentInChildren<T17Text>(true);
-                if (!label) continue;
-                if (label.m_LocalizationTag != "Text.Menu.Story") continue;
-                if (button.GetComponentInParent<FrontendCampaignTabOptions>()) continue;
-                var parent = button.transform.parent;
-                if (parent.Find("LevelBrowserEntry")) return;
+                var parent = options.transform.Find("4Options") as RectTransform;
+                if (!parent) continue;
+                var existing = parent.Find("LevelBrowserEntry");
+                if (existing)
+                {
+                    existing.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(Words.Get(0));
+                    return;
+                }
+                var source = parent.Find("Load Game");
+                if (!source) continue;
+                var button = source.GetComponent<T17Button>();
+                if (!button) continue;
                 var clone = Instantiate(button, parent, false);
                 clone.name = "LevelBrowserEntry";
                 clone.onClick = new Button.ButtonClickedEvent();
                 clone.onClick.AddListener(Open);
                 clone.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(Words.Get(0));
-                clone.transform.SetSiblingIndex(button.transform.GetSiblingIndex() + 1);
-                if (!parent.GetComponent<LayoutGroup>())
-                {
-                    var rect = (RectTransform)clone.transform;
-                    var origin = rect.anchoredPosition;
-                    float dy = rect.rect.height * 1.1f;
-                    foreach (var sibling in parent.GetComponentsInChildren<T17Button>(true))
-                    {
-                        if (sibling.transform.parent != parent || sibling == button) continue;
-                        var other = (RectTransform)sibling.transform;
-                        if (other.anchoredPosition.y <= origin.y &&
-                            Mathf.Abs(other.anchoredPosition.x - origin.x) < 5)
-                            other.anchoredPosition -= Vector2.up * dy;
-                    }
-                }
+                clone.transform.SetSiblingIndex(source.GetSiblingIndex() + 1);
+                // Keep the top edge fixed while the vertical group lays out the extra row.
+                float height = ((RectTransform)source).rect.height;
+                parent.offsetMin -= Vector2.up * height;
+                LayoutRebuilder.MarkLayoutForRebuild(parent);
                 var nav = button.navigation;
                 if (nav.mode == Navigation.Mode.Explicit)
                 {
@@ -106,7 +102,7 @@ namespace LevelBrowser
 
         void Open()
         {
-            if (!root || visible || !Host) return;
+            if (!root || visible || !Host || selecting) return;
             Words.Refresh();
             packs = Pack.Read(T17FrontendFlow.Instance);
             if (packs.Count == 0) { Logger.LogWarning("No campaign directories found"); return; }
@@ -121,15 +117,17 @@ namespace LevelBrowser
 
         void Show()
         {
+            text = null;
             opened = Time.frameCount;
-            if (root.CachedEventSystem) block = root.CachedEventSystem.Disable(this);
+            if (block == null && root.CachedEventSystem) block = root.CachedEventSystem.Disable(this);
             visible = true;
         }
 
         void Close()
         {
             visible = false;
-            block?.Release();
+            if (block != null && root && root.CachedEventSystem) root.CachedEventSystem.ReleaseSuppressor(block);
+            else block?.Release();
             block = null;
         }
 
@@ -181,6 +179,7 @@ namespace LevelBrowser
             if (!root || !root.isActiveAndEnabled)
             {
                 if (visible) Close();
+                if (!root) { pending = null; selecting = null; resume = false; }
                 return;
             }
             if (!visible)
@@ -191,6 +190,7 @@ namespace LevelBrowser
                 return;
             }
             if (Time.frameCount == opened) return;
+            if (Current != null && !MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, mode)) CycleMode();
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1)) Back();
             else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.JoystickButton0)) Accept();
             else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);

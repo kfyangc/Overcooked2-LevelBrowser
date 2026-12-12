@@ -19,7 +19,7 @@ namespace LevelBrowser
         float pollAfter;
         string sentView, sentScore, seenView, remoteKey;
         bool watching;
-        HashSet<string> sharedPins;
+        HashSet<string> sharedPins, hostLocks;
         HashSet<string> ActivePins => watching ? sharedPins : pins;
 
         void Publish(string key, string value, ref string previous)
@@ -57,8 +57,14 @@ namespace LevelBrowser
                     if (watching) LeaveView();
                     string view = "";
                     if (visible && root && Current != null)
+                    {
+                        var locks = new List<string>();
+                        for (int i = top; i < Math.Min(rows.Count, top+8); i++)
+                            if (!GetSlots(rows[i].Pack).Allowed(rows[i])) locks.Add(rows[i].Key);
+                        var selectedPins = rows.FindAll(l => pins.Contains(l.Key)).ConvertAll(l => l.Key);
                         view = Current.Key + "|" + (int)mode + "|" + packs[group].Id + "|" +
-                            string.Join(",", new List<string>(pins).ToArray()) + "|" + top;
+                            string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + string.Join(",",locks.ToArray());
+                    }
                     Publish(ViewKey,view,ref sentView);
                 }
                 else
@@ -80,7 +86,7 @@ namespace LevelBrowser
                 for (int i = 0; i < 3; i++)
                 {
                     var record = slots.Saves[i]?.GetLevelProgress(level.Index);
-                    data += record == null || record.HighScore < 0 ? "|-" : "|" + record.HighScore + "," + record.ScoreStars;
+                    data += record == null || record.HighScore < 0 || record.HighScore == GameProgress.GameProgressData.LevelProgress.InvalidScore ? "|-" : "|" + record.HighScore + "," + record.ScoreStars;
                 }
                 Publish(ScoreKey,data,ref sentScore);
                 var users = ClientUserSystem.m_Users;
@@ -98,7 +104,7 @@ namespace LevelBrowser
                     {
                         var pair = fields[slot+1].Split(',');
                         int score, stars;
-                        if (pair.Length == 2 && int.TryParse(pair[0],out score) && score >= 0 &&
+                        if (pair.Length == 2 && int.TryParse(pair[0],out score) && score >= 0 && score <= GameProgress.GameProgressData.LevelProgress.MaxScore &&
                             int.TryParse(pair[1],out stars) && stars >= 0 && stars <= 4)
                             remote[i,slot] = score + "\n" + new string('★',stars);
                     }
@@ -116,7 +122,7 @@ namespace LevelBrowser
         {
             var parts = view.Split('|');
             int kind, id, scroll;
-            if (parts.Length != 5 || !int.TryParse(parts[1],out kind) || kind < 0 || kind > 2 ||
+            if (parts.Length != 6 || !int.TryParse(parts[1],out kind) || kind < 0 || kind > 2 ||
                 !int.TryParse(parts[2],out id) || !int.TryParse(parts[4],out scroll)) return false;
             if (!watching)
             {
@@ -128,6 +134,7 @@ namespace LevelBrowser
             int selected = packs.FindIndex(p => p.Id == id);
             if (selected < 0) return false;
             sharedPins = new HashSet<string>(parts[3].Split(','));
+            hostLocks = new HashSet<string>(parts[5].Split(','));
             watching = true;
             SelectGroup(selected);
             index = rows.FindIndex(l => l.Key == parts[0]);

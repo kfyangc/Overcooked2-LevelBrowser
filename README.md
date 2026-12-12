@@ -1,5 +1,33 @@
 # Overcooked2-LevelBrowser
 
+独立 BepInEx 插件，面向 Windows Steam 版 Overcooked! 2。当前为测试构建，已完成离线检查，游戏内操作和双机联机尚待验证。
+
+## 安装和使用
+
+关闭游戏后，将 `bin/Release/LevelBrowser.dll` 放入游戏目录的 `BepInEx/plugins/`，无需安装 DIYLevel。移除该 DLL 即可卸载。置顶记录由 BepInEx 保存在 `BepInEx/config/oc2.levelbrowser.cfg`。
+
+- 在主菜单故事模式下，选择「官方关卡」。也可在主菜单按 F8 打开。
+- 左右切栏，上下移动。Enter 或手柄 A 确认，Esc 或 B 返回。鼠标单击关卡查看详情，再次点击打开原版选档。滚轮分别滚动两栏。
+- F 或 X 将关卡置顶或取消置顶，M 或 Y 切换当前关卡支持的模式。收藏分组汇集各内容包的置顶关卡。
+- 列表按游戏提供的合作模式目录生成。仅能显示游戏实际加载了关卡数据的内容包。没有对应截图时，尝试使用同关其他人数的图片或加载画面。
+- 三行对应三个存档，四列对应玩家。同机玩家共用成绩。仅浏览时读取存档副本，选择空槽进入首关时由原版游戏创建存档。需要在地图购买的关卡须先完成购买。
+- 从列表进入的普通关卡结算后，尝试经主菜单恢复到原选择。强制首关、剧情转场与重开由原版处理。
+
+## 联机
+
+房主操作，队友可以不安装。安装插件的玩家会通过 Steam 房间成员数据向同房间玩家同步当前关卡三个槽的最高分与星级。房主还会同步当前分组、选择、模式、滚动位置、分组内置顶关卡及可见行锁定状态。插件不传输完整存档。没有同步数据的玩家显示 `—`。房主与 Steam 房主身份一致时可跟随浏览，未验证跨平台环境。
+
+## 构建与离线检查
+
+```powershell
+dotnet build -c Release -p:GameDir="D:/Games/Steam Games/steamapps/common/Overcooked! 2"
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./tests/Check.ps1
+```
+
+需要本机游戏程序集、BepInEx 5 和 .NET SDK。检查脚本可接收 `-GameDir`，使用内存构造的进度数据，不启动游戏。检查范围包括程序集接口、解锁条件和翻译表，不涵盖 Unity 场景加载、手柄、联机通信或存档写入。
+
+## HTML 原型
+
 用浏览器直接打开 [index.html](index.html) 即可试用中文选关原型。页面不启动游戏，不读取游戏存档，也不连接网络。
 
 ![](<preview.png>)
