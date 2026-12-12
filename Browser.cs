@@ -176,6 +176,8 @@ namespace LevelBrowser
 
         void Update()
         {
+            Poll();
+            if (watching) return;
             if (!root || !root.isActiveAndEnabled)
             {
                 if (visible) Close();

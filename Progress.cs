@@ -111,7 +111,8 @@ namespace LevelBrowser
                 Cell(new Rect(x,487,width,33),column == 0 ? Words.Get(3) : column+"P",Deep,18);
                 for (int i = 0; i < 3; i++)
                 {
-                    string value = column == 0 ? Words.Get(4)+" " +(i+1) : local ? slots.Score(level,i) : "—";
+                    string value = column == 0 ? Words.Get(4)+" " +(i+1) : local ? slots.Score(level,i) :
+                        remoteKey == level.Key ? remote[column-1,i] ?? "—" : "—";
                     Cell(new Rect(x,521+i*54,width,53),value,column == 0 ? Deep : Blue,16);
                 }
             }

@@ -27,7 +27,7 @@ namespace LevelBrowser
             }
             text.alignment = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
             GUI.Label(rect, value, text);
-            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            return !watching && GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
         void OnGUI()
@@ -64,7 +64,7 @@ namespace LevelBrowser
             Fill(new Rect(0,126,1044,104), Deep);
             Cell(new Rect(0,113,1036,102), Words.Get(0), new Color32(65,174,204,255), 58);
             var ev = Event.current;
-            if (ev.type == EventType.ScrollWheel)
+            if (!watching && ev.type == EventType.ScrollWheel)
             {
                 int change = ev.delta.y > 0 ? 1 : -1;
                 if (ev.mousePosition.x < 340) groupTop = Mathf.Clamp(groupTop+change,0,Mathf.Max(0,packs.Count-7));
@@ -83,7 +83,7 @@ namespace LevelBrowser
                 bool locked = !GetSlots(rows[i].Pack).Allowed(rows[i]);
                 var row = rows[i];
                 var title = (group == 0 ? row.Pack.Name + "   " : "") + row.Name;
-                if (Cell(new Rect(965+355,y,55,51),pins.Contains(row.Key) ? "★" : "☆",tint))
+                if (Cell(new Rect(965+355,y,55,51),ActivePins.Contains(row.Key) ? "★" : "☆",tint))
                 {
                     Pin(row);
                     return;

@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using GameModes;
+using HarmonyLib;
+using Steamworks;
+using Team17.Online;
+using UnityEngine;
+
+namespace LevelBrowser
+{
+    public sealed partial class Browser
+    {
+        const string ViewKey = "oc2.lb.view.1", ScoreKey = "oc2.lb.score.1";
+        static readonly FieldInfo Coordinator = AccessTools.Field(Status, "m_iOnlineMultiplayerSessionCoordinator");
+        static readonly FieldInfo Room = AccessTools.Field(typeof(SteamOnlineMultiplayerSessionCoordinator), "m_lobbyId");
+        readonly string[,] remote = new string[4,3];
+        CSteamID lobby;
+        float pollAfter;
+        string sentView, sentScore, seenView, remoteKey;
+        bool watching;
+        HashSet<string> sharedPins;
+        HashSet<string> ActivePins => watching ? sharedPins : pins;
+
+        void Publish(string key, string value, ref string previous)
+        {
+            if (previous == value) return;
+            SteamMatchmaking.SetLobbyMemberData(lobby, key, value);
+            previous = value;
+        }
+
+        void LeaveView()
+        {
+            if (watching) Close();
+            watching = false;
+            seenView = remoteKey = null;
+        }
+
+        void Poll()
+        {
+            if (Time.unscaledTime < pollAfter) return;
+            pollAfter = Time.unscaledTime + .25f;
+            try
+            {
+                var steam = Coordinator.GetValue(null) as SteamOnlineMultiplayerSessionCoordinator;
+                var id = steam == null ? default(CSteamID) : (CSteamID)Room.GetValue(steam);
+                if (id != lobby)
+                {
+                    LeaveView();
+                    lobby = id;
+                    sentView = sentScore = null;
+                }
+                if (!id.IsValid() || !id.IsLobby()) return;
+                var owner = SteamMatchmaking.GetLobbyOwner(id);
+                if (Host)
+                {
+                    if (watching) LeaveView();
+                    string view = "";
+                    if (visible && root && Current != null)
+                        view = Current.Key + "|" + (int)mode + "|" + packs[group].Id + "|" +
+                            string.Join(",", new List<string>(pins).ToArray()) + "|" + top;
+                    Publish(ViewKey,view,ref sentView);
+                }
+                else
+                {
+                    string view = SteamMatchmaking.GetLobbyMemberData(id,owner,ViewKey);
+                    if (!root || !root.isActiveAndEnabled || string.IsNullOrEmpty(view) || view.Length > 3072)
+                        LeaveView();
+                    else if (view != seenView && !Follow(view)) LeaveView();
+                }
+                if (!visible || Current == null)
+                {
+                    Publish(ScoreKey,"",ref sentScore);
+                    remoteKey = null;
+                    return;
+                }
+                var level = Current;
+                var slots = GetSlots(level.Pack);
+                string data = level.Key;
+                for (int i = 0; i < 3; i++)
+                {
+                    var record = slots.Saves[i]?.GetLevelProgress(level.Index);
+                    data += record == null || record.HighScore < 0 ? "|-" : "|" + record.HighScore + "," + record.ScoreStars;
+                }
+                Publish(ScoreKey,data,ref sentScore);
+                var users = ClientUserSystem.m_Users;
+                Array.Clear(remote,0,remote.Length);
+                remoteKey = level.Key;
+                for (int i = 0; i < Math.Min(4, users.Count); i++)
+                {
+                    var user = users._items[i];
+                    if (user.IsLocal || user.PlatformID == null) continue;
+                    string payload = SteamMatchmaking.GetLobbyMemberData(id,user.PlatformID.m_steamId,ScoreKey);
+                    if (string.IsNullOrEmpty(payload) || payload.Length > 96) continue;
+                    var fields = payload.Split('|');
+                    if (fields.Length != 4 || fields[0] != remoteKey) continue;
+                    for (int slot = 0; slot < 3; slot++)
+                    {
+                        var pair = fields[slot+1].Split(',');
+                        int score, stars;
+                        if (pair.Length == 2 && int.TryParse(pair[0],out score) && score >= 0 &&
+                            int.TryParse(pair[1],out stars) && stars >= 0 && stars <= 4)
+                            remote[i,slot] = score + "\n" + new string('★',stars);
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                LeaveView();
+                Logger.LogWarning(error);
+                pollAfter = Time.unscaledTime + 10;
+            }
+        }
+
+        bool Follow(string view)
+        {
+            var parts = view.Split('|');
+            int kind, id, scroll;
+            if (parts.Length != 5 || !int.TryParse(parts[1],out kind) || kind < 0 || kind > 2 ||
+                !int.TryParse(parts[2],out id) || !int.TryParse(parts[4],out scroll)) return false;
+            if (!watching)
+            {
+                Words.Refresh();
+                packs = Pack.Read(T17FrontendFlow.Instance);
+                packs.Insert(0,new Pack { Id = -2, Name = Words.Get(1) });
+                progress.Clear();
+            }
+            int selected = packs.FindIndex(p => p.Id == id);
+            if (selected < 0) return false;
+            sharedPins = new HashSet<string>(parts[3].Split(','));
+            watching = true;
+            SelectGroup(selected);
+            index = rows.FindIndex(l => l.Key == parts[0]);
+            if (index < 0) return false;
+            mode = (Kind)kind;
+            top = Mathf.Clamp(scroll,0,Mathf.Max(0,rows.Count-8));
+            seenView = view;
+            if (!visible) Show();
+            return true;
+        }
+    }
+}

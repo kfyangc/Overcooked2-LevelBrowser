@@ -23,13 +23,13 @@ namespace LevelBrowser
             {
                 foreach (var pack in packs)
                     foreach (var level in pack.Levels)
-                        if (pins.Contains(level.Key)) list.Add(level);
+                        if (ActivePins.Contains(level.Key)) list.Add(level);
             }
             else
             {
                 var all = packs[n].Levels;
-                list.AddRange(all.FindAll(l => pins.Contains(l.Key)));
-                list.AddRange(all.FindAll(l => !pins.Contains(l.Key)));
+                list.AddRange(all.FindAll(l => ActivePins.Contains(l.Key)));
+                list.AddRange(all.FindAll(l => !ActivePins.Contains(l.Key)));
             }
             return list;
         }
