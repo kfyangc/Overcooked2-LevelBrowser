@@ -27,6 +27,8 @@ namespace LevelBrowser
 
         void OnGUI()
         {
+            if (selecting && Time.unscaledTime < deniedUntil)
+                GUI.Box(new Rect(Screen.width/2-150,40,300,38),"此存档尚未解锁该关卡");
             if (!visible || !root) return;
             var matrix = GUI.matrix;
             var color = GUI.color;
@@ -73,7 +75,8 @@ namespace LevelBrowser
             {
                 var tint = i == index ? (groups ? Deep : Orange) : Blue;
                 int y = 253+61*(i-top);
-                if (Cell(new Rect(355,y,1020,51),"   "+rows[i].Name,tint,29,true))
+                bool locked = !GetSlots(rows[i].Pack).Allowed(rows[i]);
+                if (Cell(new Rect(355,y,1020,51),"   "+rows[i].Name+(locked ? "    [锁定]" : ""),tint,29,true))
                 {
                     bool again = !groups && index == i;
                     index = i;
@@ -85,6 +88,7 @@ namespace LevelBrowser
             float unit = 477f/Mathf.Max(8,rows.Count);
             Fill(new Rect(1384,253+unit*top,28,unit*8),Deep);
             Fill(new Rect(1434,247,275,229),new Color32(140,177,198,255));
+            if (Current != null) Scores(Current);
             var image = Current?.Preview(Players);
             if (image && image.texture)
             {

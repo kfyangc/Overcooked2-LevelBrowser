@@ -106,6 +106,7 @@ namespace LevelBrowser
             if (!root || visible || !Host) return;
             packs = Pack.Read(T17FrontendFlow.Instance);
             if (packs.Count == 0) { Logger.LogWarning("No campaign directories found"); return; }
+            progress.Clear();
             SelectGroup(0);
             Show();
         }
@@ -156,6 +157,7 @@ namespace LevelBrowser
         void Accept()
         {
             if (groups) SelectGroup(cursor);
+            else ChooseSave();
         }
 
         void Update()
@@ -167,7 +169,8 @@ namespace LevelBrowser
             }
             if (!visible)
             {
-                if (Input.GetKeyDown(KeyCode.F8) && !root.IsChildMenuOpen()) Open();
+                if (resume) { resume = false; Show(); }
+                else if (!selecting && Input.GetKeyDown(KeyCode.F8) && !root.IsChildMenuOpen()) Open();
                 return;
             }
             if (Time.frameCount == opened) return;

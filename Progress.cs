@@ -1,0 +1,121 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using HarmonyLib;
+using Team17.Online;
+using UnityEngine;
+using Data = GameProgress.GameProgressData;
+
+namespace LevelBrowser
+{
+    internal sealed class Slots
+    {
+        internal readonly Data[] Saves = new Data[3];
+        internal readonly bool[] Missing = new bool[3];
+        readonly Dictionary<int,bool[]> access = new Dictionary<int,bool[]>();
+
+        internal Slots(Pack pack, Action<Exception> warn)
+        {
+            var manager = GameUtils.RequireManager<SaveManager>();
+            var path = AccessTools.Method(typeof(PCSaveManager), "GetFileAddress");
+            var coop = Enum.Parse(path.GetParameters()[0].ParameterType, "CoopSlot");
+            for (int slot = 0; slot < 3; slot++)
+            {
+                try
+                {
+                    var file = (string)path.Invoke(manager, new object[] { coop, slot, pack.Id });
+                    var save = new Data();
+                    if (!save.ByteLoad(File.ReadAllBytes(file))) throw new InvalidDataException();
+                    save.FillOut(pack.Directory);
+                    Saves[slot] = save;
+                }
+                catch (FileNotFoundException) { Missing[slot] = true; }
+                catch (DirectoryNotFoundException) { Missing[slot] = true; }
+                catch (Exception error) { warn(error); }
+            }
+            foreach (var level in pack.Levels)
+            {
+                var allowed = access[level.Index] = new bool[3];
+                for (int i = 0; i < 3; i++)
+                {
+                    var save = Saves[i];
+                    allowed[i] = pack.Owned && (save == null
+                        ? Missing[i] && level.Index == pack.First
+                        : CanPlay(level, save));
+                }
+            }
+        }
+
+        // The native check consults the active session, which may belong to a different DLC.
+        internal static bool CanPlay(Level level, Data save)
+        {
+            var progress = save.GetLevelProgress(level.Index);
+            if (progress.Completed) return true;
+            if (level.Index == level.Pack.First) return true;
+            if (!progress.Purchased && level.Scene.StarCost > 0) return false;
+            return Chain(level.Pack.Directory, save, level.Index, new HashSet<int>());
+        }
+
+        static bool Chain(SceneDirectoryData directory, Data save, int index, HashSet<int> seen)
+        {
+            if (!seen.Add(index)) return false;
+            var scene = directory.Scenes[index];
+            bool root = true;
+            foreach (int parent in scene.PreviousEntriesToUnlock)
+            {
+                if (parent == -1) continue;
+                root = false;
+                if (parent < 0 || parent >= directory.Scenes.Length) continue;
+                var previous = save.GetLevelProgress(parent);
+                if (previous.Completed && (!scene.IsHidden || previous.ObjectivesCompleted) &&
+                    Chain(directory, save, parent, seen)) return true;
+            }
+            return root && !scene.IsHidden;
+        }
+
+        internal bool Allowed(Level level, int slot = -1)
+        {
+            var flags = access[level.Index];
+            return slot == -1 ? flags[0] || flags[1] || flags[2] : slot >= 0 && slot < 3 && flags[slot];
+        }
+
+        internal string Score(Level level, int slot)
+        {
+            var data = Saves[slot]?.GetLevelProgress(level.Index);
+            if (data == null || data.HighScore == int.MinValue) return "—";
+            return data.HighScore + "\n" + new string('★', Mathf.Clamp(data.ScoreStars, 0, 4));
+        }
+    }
+
+    public sealed partial class Browser
+    {
+        readonly Dictionary<int,Slots> progress = new Dictionary<int,Slots>();
+        Slots GetSlots(Pack pack)
+        {
+            Slots value;
+            if (!progress.TryGetValue(pack.Id, out value))
+                value = progress[pack.Id] = new Slots(pack, e => Logger.LogWarning(e));
+            return value;
+        }
+
+        void Scores(Level level)
+        {
+            var slots = GetSlots(level.Pack);
+            var users = ClientUserSystem.m_Users;
+            for (int column = 0; column <= 4; column++)
+            {
+                bool local = column > 0 && (users.Count == 0 ? column == 1 :
+                    column <= users.Count && users._items[column-1].IsLocal);
+                float x = column == 0 ? 1434 : 1498 + 53*(column-1);
+                float width = column == 0 ? 63 : 52;
+                Cell(new Rect(x,487,width,33),column == 0 ? "分数" : column+"P",Deep,18);
+                for (int i = 0; i < 3; i++)
+                {
+                    string value = column == 0 ? "存档 "+(i+1) : local ? slots.Score(level,i) : "—";
+                    Cell(new Rect(x,521+i*54,width,53),value,column == 0 ? Deep : Blue,16);
+                }
+            }
+            Cell(new Rect(1434,688,275,34),level.Pack.Owned ? "同机玩家共用存档" : "未拥有",Deep,17);
+        }
+    }
+}
