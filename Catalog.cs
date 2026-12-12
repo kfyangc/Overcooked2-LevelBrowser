@@ -25,7 +25,7 @@ namespace LevelBrowser
                 if (!progress || !progress.GetSceneDirectory()) continue;
                 var dlc = manager.AllDlc.Find(d => d && d.m_DLCID == prefab.DLC);
                 if (prefab.DLC != -1 && !dlc) continue;
-                string name = "本体";
+                string name = Localization.Get("Text.Menu.Story");
                 if (dlc && !Localization.Get(dlc.m_NameLocalizationKey, out name)) name = dlc.name;
                 var pack = new Pack {
                     Id = prefab.DLC, Name = name, First = progress.FirstSceneIndex,
@@ -52,7 +52,7 @@ namespace LevelBrowser
         internal int Index;
         internal SceneDirectoryData.SceneDirectoryEntry Scene => Pack.Directory.Scenes[Index];
         internal string Key => Pack.Id + ":" + Index;
-        internal string Name => string.IsNullOrEmpty(Scene.Label) ? Scene.SceneVarients[0].SceneName : Scene.Label;
+        internal string Name => string.IsNullOrEmpty(Scene.Label) ? System.Array.Find(Scene.SceneVarients, v => v != null && !string.IsNullOrEmpty(v.SceneName)).SceneName : Scene.Label;
         internal Sprite Preview(int players)
         {
             var variant = Scene.GetSceneVarient(players);

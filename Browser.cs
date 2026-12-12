@@ -28,6 +28,7 @@ namespace LevelBrowser
         void Awake()
         {
             instance = this;
+            InitFavorites();
             hooks.PatchAll(typeof(Browser).Assembly);
         }
 
@@ -53,6 +54,7 @@ namespace LevelBrowser
 
         void InstallEntry()
         {
+            Words.Refresh();
             foreach (var button in root.GetComponentsInChildren<T17Button>(true))
             {
                 var label = button.GetComponentInChildren<T17Text>(true);
@@ -65,7 +67,7 @@ namespace LevelBrowser
                 clone.name = "LevelBrowserEntry";
                 clone.onClick = new Button.ButtonClickedEvent();
                 clone.onClick.AddListener(Open);
-                clone.GetComponentInChildren<T17Text>(true).SetNonLocalizedText("官方关卡");
+                clone.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(Words.Get(0));
                 clone.transform.SetSiblingIndex(button.transform.GetSiblingIndex() + 1);
                 if (!parent.GetComponent<LayoutGroup>())
                 {
@@ -105,11 +107,15 @@ namespace LevelBrowser
         void Open()
         {
             if (!root || visible || !Host) return;
+            Words.Refresh();
             packs = Pack.Read(T17FrontendFlow.Instance);
             if (packs.Count == 0) { Logger.LogWarning("No campaign directories found"); return; }
             mode = GameModes.Kind.Campaign;
             progress.Clear();
-            SelectGroup(0);
+            packs.Insert(0, new Pack { Id = -2, Name = Words.Get(1) });
+            SelectGroup(1);
+            index = rows.IndexOf(packs[1].Levels[0]);
+            Move(0);
             Show();
         }
 
@@ -130,7 +136,7 @@ namespace LevelBrowser
         void SelectGroup(int n)
         {
             cursor = group = n;
-            rows = packs[n].Levels;
+            rows = VisibleLevels(n);
             groups = false;
             top = index = 0;
             groupTop = Mathf.Clamp(groupTop, cursor - 6, cursor);
@@ -162,6 +168,12 @@ namespace LevelBrowser
             else ChooseSave();
         }
 
+        static bool Press(PlayerInputLookup.LogicalButtonID id)
+        {
+            var button = PlayerInputLookup.GetUIButton(id);
+            return button != null && button.JustPressed();
+        }
+
         void Update()
         {
             if (!root || !root.isActiveAndEnabled)
@@ -179,11 +191,12 @@ namespace LevelBrowser
             if (Time.frameCount == opened) return;
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1)) Back();
             else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.JoystickButton0)) Accept();
+            else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);
             else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();
-            else if (Input.GetKeyDown(KeyCode.LeftArrow)) { groups = true; cursor = group; Move(0); }
-            else if (Input.GetKeyDown(KeyCode.RightArrow)) groups = false;
-            else if (Input.GetKeyDown(KeyCode.DownArrow)) Move(1);
-            else if (Input.GetKeyDown(KeyCode.UpArrow)) Move(-1);
+            else if (Input.GetKeyDown(KeyCode.LeftArrow) || Press(PlayerInputLookup.LogicalButtonID.UILeft)) { groups = true; cursor = group; Move(0); }
+            else if (Input.GetKeyDown(KeyCode.RightArrow) || Press(PlayerInputLookup.LogicalButtonID.UIRight)) groups = false;
+            else if (Input.GetKeyDown(KeyCode.DownArrow) || Press(PlayerInputLookup.LogicalButtonID.UIDown)) Move(1);
+            else if (Input.GetKeyDown(KeyCode.UpArrow) || Press(PlayerInputLookup.LogicalButtonID.UIUp)) Move(-1);
         }
     }
 }

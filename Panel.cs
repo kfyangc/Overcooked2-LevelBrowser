@@ -20,6 +20,11 @@ namespace LevelBrowser
         {
             Fill(rect, color);
             text.fontSize = size;
+            if (value.Length > 6 && Event.current.type == EventType.Repaint)
+            {
+                float width = text.CalcSize(new GUIContent(value)).x;
+                if (width > rect.width) text.fontSize = Mathf.Max(11,(int)(size*rect.width/width));
+            }
             text.alignment = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
             GUI.Label(rect, value, text);
             return GUI.Button(rect, GUIContent.none, GUIStyle.none);
@@ -28,7 +33,7 @@ namespace LevelBrowser
         void OnGUI()
         {
             if (selecting && Time.unscaledTime < deniedUntil)
-                GUI.Box(new Rect(Screen.width/2-150,40,300,38),"此存档尚未解锁该关卡");
+                GUI.Box(new Rect(Screen.width/2-150,40,300,38),Words.Get(4)+" · "+Words.Get(2));
             if (!visible || !root) return;
             var matrix = GUI.matrix;
             var color = GUI.color;
@@ -57,7 +62,7 @@ namespace LevelBrowser
             Fill(new Rect(0,144,1762,642), Color.white);
             Fill(new Rect(0,160,1762,608), new Color32(165,211,237,255));
             Fill(new Rect(0,126,1044,104), Deep);
-            Cell(new Rect(0,113,1036,102), "官方关卡", new Color32(65,174,204,255), 58);
+            Cell(new Rect(0,113,1036,102), Words.Get(0), new Color32(65,174,204,255), 58);
             var ev = Event.current;
             if (ev.type == EventType.ScrollWheel)
             {
@@ -76,7 +81,14 @@ namespace LevelBrowser
                 var tint = i == index ? (groups ? Deep : Orange) : Blue;
                 int y = 253+61*(i-top);
                 bool locked = !GetSlots(rows[i].Pack).Allowed(rows[i]);
-                if (Cell(new Rect(355,y,1020,51),"   "+rows[i].Name+(locked ? "    [锁定]" : ""),tint,29,true))
+                var row = rows[i];
+                var title = (group == 0 ? row.Pack.Name + "   " : "") + row.Name;
+                if (Cell(new Rect(965+355,y,55,51),pins.Contains(row.Key) ? "★" : "☆",tint))
+                {
+                    Pin(row);
+                    return;
+                }
+                if (Cell(new Rect(355,y,965,51),"   "+title+(locked ? "    ["+Words.Get(2)+"]" : ""),tint,29,true))
                 {
                     bool again = !groups && index == i;
                     index = i;
@@ -88,7 +100,7 @@ namespace LevelBrowser
             float unit = 477f/Mathf.Max(8,rows.Count);
             Fill(new Rect(1384,253+unit*top,28,unit*8),Deep);
             Fill(new Rect(1434,247,275,229),new Color32(140,177,198,255));
-            if (Cell(new Rect(63,727,265,36),"模式：" + mode,Deep,22)) CycleMode();
+            if (Cell(new Rect(63,727,265,36),"Y   " + Words.Get(10+(int)mode),Deep,22)) CycleMode();
             if (Current != null) Scores(Current);
             var image = Current?.Preview(Players);
             if (image && image.texture)
@@ -98,8 +110,9 @@ namespace LevelBrowser
                 GUI.DrawTextureWithTexCoords(new Rect(1443,286,257,151),image.texture,
                     new Rect(r.x/w,r.y/h,r.width/w,r.height/h));
             }
-            if (Cell(new Rect(0,872,240,80),"A  确认",Deep)) Accept();
-            if (Cell(new Rect(240,872,240,80),"B  返回",Deep)) Back();
+            if (Cell(new Rect(480,872,330,80),"X  "+Words.Get(9),Deep)) Pin(Current);
+            if (Cell(new Rect(0,872,240,80),"A  "+Words.Get(7),Deep)) Accept();
+            if (Cell(new Rect(240,872,240,80),"B  "+Words.Get(8),Deep)) Back();
         }
     }
 }
