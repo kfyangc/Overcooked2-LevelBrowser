@@ -15,7 +15,7 @@ namespace LevelBrowser
         readonly Dictionary<int,string[]> scores = new Dictionary<int,string[]>();
         readonly Dictionary<int,bool[]> access = new Dictionary<int,bool[]>();
 
-        internal Slots(Pack pack, Action<Exception> warn)
+        internal Slots(Pack pack, Action<string> warn)
         {
             var manager = GameUtils.RequireManager<SaveManager>();
             var path = AccessTools.Method(typeof(PCSaveManager), "GetFileAddress");
@@ -26,13 +26,20 @@ namespace LevelBrowser
                 {
                     var file = (string)path.Invoke(manager, new object[] { coop, slot, pack.Id });
                     var save = new Data();
-                    if (!save.ByteLoad(File.ReadAllBytes(file))) throw new InvalidDataException();
+                    if (!save.ByteLoad(File.ReadAllBytes(file)))
+                    {
+                        warn("Cannot decode save for DLC " + pack.Id + ", slot " + (slot + 1));
+                        continue;
+                    }
                     save.FillOut(pack.Directory);
                     Saves[slot] = save;
                 }
                 catch (FileNotFoundException) { Missing[slot] = true; }
                 catch (DirectoryNotFoundException) { Missing[slot] = true; }
-                catch (Exception error) { warn(error); }
+                catch (Exception error)
+                {
+                    warn("Cannot read DLC " + pack.Id + ", slot " + (slot + 1) + ": " + error);
+                }
             }
             foreach (var level in pack.Levels)
             {

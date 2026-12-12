@@ -10,6 +10,24 @@ function Assert-BrowserCheck([bool]$Condition, [string]$Message) {
     if (!$Condition) { throw $Message }
     Write-Output "PASS $Message"
 }
+# Windows PowerShell resolves framework types against desktop .NET. Inspect
+# the actual Unity Mono assemblies without loading them into the host CLR.
+[void][Reflection.Assembly]::LoadFrom("$GameDir/BepInEx/core/Mono.Cecil.dll")
+$module = [Mono.Cecil.ModuleDefinition]::ReadModule($plugin.Location)
+try {
+    foreach ($library in @('mscorlib','System','System.Core')) {
+        $runtime = [Mono.Cecil.ModuleDefinition]::ReadModule("$managed/$library.dll")
+        try {
+            foreach ($reference in $module.GetTypeReferences()) {
+                if ($reference.Scope.Name -eq $library -and !$runtime.GetType($reference.FullName)) {
+                    throw "Missing Unity Mono type in $library.dll: $($reference.FullName)"
+                }
+            }
+            Write-Output "PASS Unity Mono references in $library.dll"
+        } finally { $runtime.Dispose() }
+    }
+} finally { $module.Dispose() }
+
 foreach ($spec in @('FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked',
         'SaveSlotElement.ServerLoadCampaign','ServerCampaignFlowController.GetNextScene',
         'GameModes.Horde.ServerHordeFlowController.GetNextScene','ServerMessenger.SetupCoopSession',
