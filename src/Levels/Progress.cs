@@ -64,7 +64,7 @@ namespace LevelBrowser
             var progress = save.GetLevelProgress(level.Index);
             if (progress.Completed) return true;
             if (level.Index == level.Pack.First) return true;
-            if (!progress.Purchased && level.Scene.StarCost > 0) return false;
+            if (!progress.Purchased && save.GetStarTotal() < level.Scene.StarCost) return false;
             return Chain(level.Pack.Directory, save, level.Index, new HashSet<int>());
         }
 
@@ -110,6 +110,31 @@ namespace LevelBrowser
             if (!progress.TryGetValue(pack.Id, out value))
                 value = progress[pack.Id] = new Slots(pack, e => Logger.LogWarning(e));
             return value;
+        }
+
+        // Previewing a slot must never change the game's last-played slot.
+        readonly Dictionary<int,int> previews = new Dictionary<int,int>();
+        readonly Dictionary<int,int> confirmedSlots = new Dictionary<int,int>();
+        int revision;
+
+        int PreviewSlot(Pack pack)
+        {
+            int slot;
+            if (!previews.TryGetValue(pack.Id,out slot))
+            {
+                slot = GameUtils.GetMetaGameProgress().GetLastSaveSlot(pack.Id);
+                if (slot < 0 || slot >= 3) slot = 0;
+                previews[pack.Id] = slot;
+            }
+            return slot;
+        }
+
+        void NextSlot()
+        {
+            if (Current == null || watching) return;
+            var pack = Current.Pack;
+            previews[pack.Id] = (PreviewSlot(pack)+1)%3;
+            revision++;
         }
 
         string ScoreText(Level level, int column, int row)

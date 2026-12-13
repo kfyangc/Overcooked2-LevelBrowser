@@ -98,7 +98,15 @@ function Test-BrowserLevel([int]$Index) {
 Assert-BrowserCheck (Test-BrowserLevel 0) 'First kitchen'
 Assert-BrowserCheck (!(Test-BrowserLevel 1)) 'Incomplete prerequisite'
 $data.Levels[0].Completed = $true
-Assert-BrowserCheck (!(Test-BrowserLevel 1)) 'Unpurchased star gate'
+$data.Levels[0].ScoreStars = 2
+Assert-BrowserCheck (!(Test-BrowserLevel 1)) 'Below star threshold'
+$data.Levels[0].ScoreStars = 3
+Assert-BrowserCheck (Test-BrowserLevel 1) 'Exact star threshold without map visit'
+Assert-BrowserCheck (!$data.Levels[1].Purchased -and $data.GetStarTotal() -eq 3) 'Preview does not alter stars or flags'
+$data.Levels[0].Completed = $false
+Assert-BrowserCheck (!(Test-BrowserLevel 1)) 'Incomplete prerequisite stays locked'
+$data.Levels[0].Completed = $true
+$data.Levels[0].ScoreStars = 0
 $data.Levels[1].Purchased = $true
 Assert-BrowserCheck (Test-BrowserLevel 1) 'Purchased and prerequisite complete'
 $data.Levels[1].Completed = $true

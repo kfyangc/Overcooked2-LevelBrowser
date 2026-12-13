@@ -25,12 +25,7 @@ namespace LevelBrowser
                     foreach (var level in pack.Levels)
                         if (ActivePins.Contains(level.Key)) list.Add(level);
             }
-            else
-            {
-                var all = packs[n].Levels;
-                list.AddRange(all.FindAll(l => ActivePins.Contains(l.Key)));
-                list.AddRange(all.FindAll(l => !ActivePins.Contains(l.Key)));
-            }
+            else list.AddRange(packs[n].Levels);
             return list;
         }
 
