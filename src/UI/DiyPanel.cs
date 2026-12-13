@@ -40,7 +40,7 @@ namespace LevelBrowser
         {
             bool HasDiy => !browser.watching&&!browser.mapRoot&&Installed;
             internal bool Diy {get;private set;}
-            DiyLibrary library;
+            DiyLibrary library => browser.diyCatalog;
             Collection openedSet;
             int diyIndex, setIndex;
             float nextCheck, warningUntil;
@@ -75,6 +75,7 @@ namespace LevelBrowser
                 summary=TextAt(t,668,0,580,55,25);
                 packageVersions=TextAt(t,1260,0,472,55,21);
                 CreateVersionTable(heading.transform.parent);
+                CreateFavoriteFilters(board);
                 var receiver=new GameObject("ThumbnailReceiver",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));
                 receiver.transform.SetParent(board,false);
                 loader=receiver.GetComponent<Image>();
@@ -117,6 +118,7 @@ namespace LevelBrowser
                     buttons[i].navigation=new Navigation {mode=Navigation.Mode.Explicit,
                         selectOnLeft=i>0?buttons[i-1]:null,selectOnRight=i<2?buttons[i+1]:null,selectOnDown=down};
                 if (Diy) return;
+                if (browser.group==0) { LinkFavoriteFilters(); return; }
                 for(int i=1;i<packs.Count;i++)
                 {
                     var nav=packs[i].navigation;
@@ -142,9 +144,11 @@ namespace LevelBrowser
             void OpenLibrary()
             {
                 Control="DIYLevel catalog";
-                if (library==null) library=new DiyLibrary();
+                if (library==null) browser.diyCatalog=new DiyLibrary();
                 library.Refresh();
                 openedSet=null;
+                favoriteBar.SetActive(false);
+                emptyFavorites.gameObject.SetActive(false);
                 DisplayDiy(true);
                 dirtyGrid=true;
                 nextCheck=0;
@@ -159,6 +163,7 @@ namespace LevelBrowser
             internal bool HandleDiyKeys()
             {
                 if (!diyButton) return false;
+                if (search&&search.isFocused) return true;
                 bool prev=Input.GetKeyDown(KeyCode.Q),next=Input.GetKeyDown(KeyCode.E);
                 if (prev||next)
                 {
@@ -168,13 +173,21 @@ namespace LevelBrowser
                     return true;
                 }
                 if (!Diy) return false;
+                if (openedSet!=null&&!dirtyGrid&&(Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.JoystickButton2)))
+                    ToggleKitchen(diyCards[diyIndex]);
                 if (Input.GetKeyDown(KeyCode.M)||Input.GetKeyDown(KeyCode.JoystickButton3)) ChangeFilter();
                 return true;
             }
 
             void Confirm()
             {
-                if (!Diy) { browser.ChooseSave(); return; }
+                if (!Diy)
+                {
+                    var row=browser.SelectedRow;
+                    if (row!=null&&row.IsDiy) ConfirmKitchen(row.DiySet,row.Kitchen);
+                    else browser.ChooseSave();
+                    return;
+                }
                 if (dirtyGrid||!Host||SelectedSet==null||SelectedSet.Items.Count==0) return;
                 if (openedSet==null)
                 {
@@ -183,11 +196,20 @@ namespace LevelBrowser
                     dirtyGrid=true;
                     return;
                 }
-                if (library.Refresh()) { OpenLibrary(); return; }
-                var report=library.Check(openedSet,library.Context(openedSet),RemotePlayers(),true);
+                ConfirmKitchen(openedSet,openedSet.Items[diyIndex]);
+            }
+
+            void ConfirmKitchen(Collection set,Kitchen item)
+            {
+                if (!Host) return;
+                if (library.Refresh())
+                {
+                    if (Diy) OpenLibrary(); else browser.RefreshFavorites();
+                    return;
+                }
+                var report=library.Check(set,library.Context(set),RemotePlayers(),true);
                 if (report.Blocked) { Label(note,report.Status); return; }
-                var item=openedSet.Items[diyIndex];
-                string confirm=item.Scene+"|"+report.Status+"|"+report.Details;
+                string confirm=item.Key+"|"+report.Status+"|"+report.Details;
                 if (report.Warn&&(warning!=confirm||Time.unscaledTime>warningUntil))
                 {
                     warning=confirm;
@@ -215,7 +237,7 @@ namespace LevelBrowser
             sealed class DiyCard
             {
                 internal Collection set;
-                internal PanelGraphic face,photo,strip;
+                internal PanelGraphic face,photo,strip,heart;
                 internal T17Text title,count,status;
                 internal Kitchen item;
             }
@@ -284,6 +306,8 @@ namespace LevelBrowser
                 diyCards.Clear();
                 bool stack=openedSet==null;
                 ShowVersionTable(stack);
+                Label(shortcut,stack?"Q / E    "+Local("切换分类","Categories")+"       M / Y    "+Local("筛选","Filter"):
+                    "Q / E    "+Local("切换分类","Categories")+"       F / X    "+Words.Get(1));
                 ButtonOf(filterTitle).SetActive(stack);
                 int count=stack?displayed.Count:openedSet.Items.Count;
                 diyIndex=stack?Mathf.Clamp(setIndex,0,Math.Max(0,count-1)):0;
@@ -317,6 +341,11 @@ namespace LevelBrowser
                     Place(c.title.transform,10,stack?154:178,290,stack?32:39);
                     Label(c.title,stack?set.Name:c.item.Name);
                     c.photo=Box(t,"Kitchen",8,y+7,PhotoWidth,stack?126:PhotoHeight,11,Deep);
+                    if (!stack)
+                    {
+                        c.heart=CreateHeart(t,()=>ToggleKitchen(c));
+                        PaintHeart(c.heart,browser.pins.Contains(c.item.Key));
+                    }
                     var pill=Box(t,"Counter",217,stack?111:135,78,34,12,new Color(.04f,.16f,.24f,.9f));
                     c.count=TextAt(pill.transform,2,0,74,34,19);
                     c.count.color=Color.white;
@@ -406,9 +435,7 @@ namespace LevelBrowser
                         var r=c.set.Availability;
                         int done=library.Progress(c.set);
                         Label(c.status,r.Status+(done<0?"":"     "+done+" / "+c.set.Items.Count));
-                        var color=r.Blocked?Rgb(0xffdfe0):r.Warn?Rgb(0xffebbe):Rgb(0xc5f3e6);
-                        c.strip.Fill(color,color);
-                        c.status.color=r.Blocked?Rgb(0x9e3246):r.Warn?Rgb(0x8c550d):Rgb(0x116657);
+                        PaintAvailability(c.strip,c.status,r);
                     }
                     Label(heading,set.Name);
                     Label(note,set.Author+(active.item==null?"":"    v"+set.Version+"    "+set.Items.Count+Local(" 关"," levels")));
@@ -418,31 +445,41 @@ namespace LevelBrowser
                 else
                 {
                     Label(packageVersions,"");
-                    Label(heading,active.item.Name);
-                    if (warning==null||Time.unscaledTime>warningUntil)
-                        Label(note,set.Name+"  ·  "+report.Status);
-                    Label(enterTitle,report.Blocked?report.Status:Words.Get(7));
-                    var values=library.Scores(set,active.item);
-                    for(int col=0;col<5;col++)
-                    for(int row=0;row<5;row++)
-                    {
-                        var tile=tiles[col,row];
-                        tile.gameObject.SetActive(row<4);
-                        if (row==4) continue;
-                        var color=col==0||row==0?Deep:Rgb(0xdceff9);
-                        tile.Fill(color,color);
-                        string value=row==0?(col==0?Words.Get(3):col+"P"):
-                            col==0?Words.Get(4)+" "+row:values[col-1,row-1]??"—";
-                        var parts=value.Split('\n');
-                        Label(cells[col,row],parts[0]);
-                        if (medalLabels[col,row])
-                        {
-                            Label(medalLabels[col,row],parts.Length>1?parts[1]:"");
-                            Place(cells[col,row].transform,2,parts.Length>1?6:0,67,parts.Length>1?43:87);
-                        }
-                    }
+                    ShowKitchenScores(set,active.item,report);
                 }
                 bool blocked=active.item==null||openedSet!=null&&report.Blocked;
+                PaintEnter(blocked);
+            }
+
+            void ShowKitchenScores(Collection set,Kitchen item,Report report)
+            {
+                Label(heading,item.Name);
+                if (warning==null||Time.unscaledTime>warningUntil)
+                    Label(note,set.Name+"  ·  "+report.Status);
+                Label(enterTitle,report.Blocked?report.Status:Words.Get(7));
+                var values=library.Scores(set,item);
+                for(int col=0;col<5;col++)
+                for(int row=0;row<5;row++)
+                {
+                    var tile=tiles[col,row];
+                    tile.gameObject.SetActive(row<4);
+                    if (row==4) continue;
+                    var color=col==0||row==0?Deep:Rgb(0xdceff9);
+                    tile.Fill(color,color);
+                    string value=row==0?(col==0?Words.Get(3):col+"P"):
+                        col==0?Words.Get(4)+" "+row:values[col-1,row-1]??"—";
+                    var parts=value.Split('\n');
+                    Label(cells[col,row],parts[0]);
+                    if (medalLabels[col,row])
+                    {
+                        Label(medalLabels[col,row],parts.Length>1?parts[1]:"");
+                        Place(cells[col,row].transform,2,parts.Length>1?6:0,67,parts.Length>1?43:87);
+                    }
+                }
+            }
+
+            void PaintEnter(bool blocked)
+            {
                 enterFace.Fill(blocked?Rgb(0x82aec0):Rgb(0xffb949),blocked?Rgb(0x6293ae):Rgb(0xf88021));
             }
 
@@ -471,23 +508,24 @@ namespace LevelBrowser
                         CancelPreview();
                     }
                 }
-                var selected=diyCards[diyIndex].item;
-                if (selected==null) return;
+                int selected=Diy?diyIndex:browser.index;
+                int count=Diy?diyCards.Count:bound.Count;
                 int first=Mathf.Max(0,Mathf.FloorToInt(kitchens.m_ContentParent.anchoredPosition.y/Pitch))*Columns;
-                for(int i=-1;i<diyCards.Count;i++)
+                for(int i=-1;i<count;i++)
                 {
-                    int n=i<0?diyIndex:i;
-                    if (i>=0&&(n==diyIndex||n<first||n>=first+(VisibleRows+1)*Columns)) continue;
-                    var c=diyCards[n];
-                    var item=c.item;
+                    int n=i<0?selected:i;
+                    if (i>=0&&(n==selected||n<first||n>=first+(VisibleRows+1)*Columns)) continue;
+                    var item=Diy?diyCards[n].item:bound[n].Kitchen;
+                    if (item==null) continue;
+                    var photo=Diy?diyCards[n].photo:cards[n].photo;
                     float retry;
                     if (!item.Image&&loading==null&&(!retryAt.TryGetValue(item,out retry)||retry<=now))
                     {
                         if (library.Request(loader,item)) { loading=item; deadline=now+3; }
                         else if (!item.Image) retryAt[item]=now+10;
                     }
-                    c.photo.Photo(item.Image);
-                    c.photo.Fill(item.Image?Color.white:Deep,item.Image?Color.white:Ink);
+                    photo.Photo(item.Image);
+                    photo.Fill(item.Image?Color.white:Deep,item.Image?Color.white:Ink);
                 }
             }
 

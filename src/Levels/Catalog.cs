@@ -54,6 +54,9 @@ namespace LevelBrowser
     internal sealed class Level
     {
         internal Pack Pack;
+        internal DiyLibrary.Collection DiySet;
+        internal DiyLibrary.Kitchen Kitchen;
+        internal bool IsDiy => Kitchen!=null;
         internal int Index;
         internal SceneDirectoryData.SceneDirectoryEntry Scene => Pack.Directory.Scenes[Index];
         internal string Key, Name;

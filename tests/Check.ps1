@@ -171,3 +171,40 @@ Assert-BrowserCheck ($category.Invoke($null,@(3,2,$false,$false,$false)) -eq 4) 
 Assert-BrowserCheck ($category.Invoke($null,@(3,1,$true,$true,$true)) -eq 2) 'Missing package takes priority'
 Assert-BrowserCheck ($category.Invoke($null,@(3,3,$false,$true,$false)) -eq 3) 'Version mismatch prevents ready status'
 Assert-BrowserCheck ($category.Invoke($null,@(3,2,$false,$false,$true)) -eq 4) 'Loading catalog remains pending'
+
+$browserType = $plugin.GetType('LevelBrowser.Browser',$true)
+$keyMethod = $browserType.GetMethod('KitchenKey',$flags)
+$k1 = $keyMethod.Invoke($null,@('pack,a','scene/1'))
+$k2 = $keyMethod.Invoke($null,@('pack,b','scene/1'))
+Assert-BrowserCheck ($k1 -ne $k2 -and !$k1.Contains(',')) 'Same scene in different packs has distinct config-safe keys'
+Assert-BrowserCheck ($k1 -ne $keyMethod.Invoke($null,@('pack,a','scene/2'))) 'Individual kitchens in one pack are distinct'
+$levelType = $level.GetType()
+$levelType.GetField('Key',$flags).SetValue($level,'-1:1')
+$pack.GetType().GetField('Name',$flags).SetValue($pack,'Story')
+$lookup = $browserType.GetMethod('OrderedFavorites',$flags)
+$available = [Activator]::CreateInstance($lookup.ReturnType)
+$available.Add($level)
+foreach ($k in @($k1,$k2)) {
+    $entry = [Activator]::CreateInstance($levelType,$true)
+    $entrySet = [Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Collection'),$true)
+    $entrySet.GetType().GetField('Author',$flags).SetValue($entrySet,'Chef')
+    $entrySet.GetType().GetField('Name',$flags).SetValue($entrySet,'Cafe')
+    $levelType.GetField('Key',$flags).SetValue($entry,$k)
+    $levelType.GetField('DiySet',$flags).SetValue($entry,$entrySet)
+    $levelType.GetField('Kitchen',$flags).SetValue($entry,[Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Kitchen'),$true))
+    $available.Add($entry)
+}
+$order = [string[]]@($k2,'-1:1',$k1)
+$mixed = $lookup.Invoke($null,@($order,$available,0))
+Assert-BrowserCheck ($mixed.Count -eq 3 -and $mixed[0] -eq $entry -and $mixed[1] -eq $level) 'Favorites preserve mixed insertion order'
+Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,1)).Count -eq 1) 'Official favorites filter'
+Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,2)).Count -eq 2) 'DIY favorites filter'
+$match = $browserType.GetMethod('MatchesFavorite',$flags)
+Assert-BrowserCheck ($match.Invoke($null,@($entry,'chef')) -and $match.Invoke($null,@($entry,'Cafe'))) 'DIY favorites search author and pack'
+Assert-BrowserCheck ($match.Invoke($null,@($level,'story'))) 'Search official content pack'
+[void]$available.Remove($entry)
+Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,0)).Count -eq 2) 'Hide unloaded kitchens'
+$available.Insert(0,$entry)
+Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,0))[0] -eq $entry) 'Restore reinstalled kitchen after catalog reorder'
+$remaining = [string[]]@('-1:1',$k1)
+Assert-BrowserCheck ($lookup.Invoke($null,@($remaining,$available,2)).Count -eq 1) 'Removing a favorite leaves the other pack intact'

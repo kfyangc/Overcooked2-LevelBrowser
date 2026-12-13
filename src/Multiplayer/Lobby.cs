@@ -88,9 +88,9 @@ namespace LevelBrowser
                 {
                     if (watching) LeaveView();
                     string view = "";
-                    if (visible && Owner && packs!=null && !InDiy)
+                    if (visible && Owner && packs!=null && !InDiy && SelectedRow?.IsDiy!=true)
                     {
-                        var selectedPins = rows.FindAll(l => pins.Contains(l.Key)).ConvertAll(l => l.Key);
+                        var selectedPins = rows.FindAll(l => !l.IsDiy && pins.Contains(l.Key)).ConvertAll(l => l.Key);
                         view = (Current?.Key ?? "") + "|" + (int)mode + "|" + packs[group].Id + "|" +
                             string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + EncodeCards();
                     }
@@ -152,6 +152,7 @@ namespace LevelBrowser
             var cards = new List<string>();
             foreach (var level in rows)
             {
+                if (level.IsDiy) continue;
                 var state = Card(level);
                 int flags = state.Stars + (state.Locked ? 8 : 0) + (state.Owned ? 16 : 0);
                 cards.Add(level.Key+":"+state.Slot+":"+state.Total+":"+flags);
@@ -211,6 +212,7 @@ namespace LevelBrowser
             if (index < 0 || rows.Exists(l=>!hostCards.ContainsKey(l.Key))) return false;
             mode = (Kind)kind;
             top = Mathf.Clamp(scroll,0,LastTop);
+            if (group==0) KeepVisible();
             seenView = view;
             if (!visible) Show();
             return true;

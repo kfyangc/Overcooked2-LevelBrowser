@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.12")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.13")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -19,7 +19,9 @@ namespace LevelBrowser
         List<Pack> packs;
         List<Level> rows = new List<Level>();
         int group, index, top, opened;
-        Level Current => rows.Count == 0 ? null : rows[index];
+        Level SelectedRow => rows.Count == 0 ? null : rows[index];
+        // Campaign saves and scene variants never apply to DIY favorites.
+        Level Current => SelectedRow?.IsDiy==true ? null : SelectedRow;
         static int Players => Mathf.Clamp(ClientUserSystem.m_Users.Count, 1, 4);
         static bool Host => !(bool)AccessTools.Method(Status, "IsInSession").Invoke(null, null)
             || (bool)AccessTools.Method(Status, "IsHost").Invoke(null, null);
@@ -117,6 +119,9 @@ namespace LevelBrowser
                 if (packs.Count == 0) throw new InvalidOperationException("No campaign directories found");
                 progress.Clear();
                 packs.Insert(0, new Pack { Id = -2, Name = Words.Get(1) });
+                diyCatalog=null;
+                favoriteFilter=0;
+                favoriteQuery="";
                 int previousTop = top;
                 SelectGroup(restoreKey != null && group < packs.Count ? group : 1);
                 if (restoreKey == null)
@@ -199,7 +204,7 @@ namespace LevelBrowser
                 if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.JoystickButton8)) NextSlot();
                 else if (Input.GetKeyDown(KeyCode.JoystickButton4)) SelectGroup((group+packs.Count-1)%packs.Count);
                 else if (Input.GetKeyDown(KeyCode.JoystickButton5)) SelectGroup((group+1)%packs.Count);
-                else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);
+                else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(SelectedRow);
                 else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();
             }
             catch (Exception error) { PanelFailed("Shortcut",error); }

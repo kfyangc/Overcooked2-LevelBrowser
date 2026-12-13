@@ -15,7 +15,7 @@ namespace LevelBrowser
         internal sealed class Kitchen
         {
             internal object Info;
-            internal string Name, Scene;
+            internal string Name, Scene, Key;
             internal Sprite Image;
         }
 
@@ -99,13 +99,16 @@ namespace LevelBrowser
                 if (identityType!=null)
                     group.Identity=Activator.CreateInstance(identityType,BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public,
                         null,new object[]{zh,en,group.Author},null);
+                string identity=Text(set,"baseUID");
+                if (identity.Length==0) identity=group.Uid;
+                if (identity.Length==0) identity=en+"\n"+zh+"\n"+group.Author;
                 foreach (var item in items)
                 {
                     if (!(item as UnityEngine.Object)) continue;
                     string scene=Text(item,"sceneName");
                     if (scene.Length==0) continue;
                     string title=Name(Text(item,"levelNameZH"),Text(item,"levelName"));
-                    group.Items.Add(new Kitchen {Info=item,Scene=scene,Name=title.Length==0?scene:title});
+                    group.Items.Add(new Kitchen {Info=item,Scene=scene,Key=Browser.KitchenKey(identity,scene),Name=title.Length==0?scene:title});
                 }
                 if (group.Items.Count>0) Sets.Add(group);
             }
@@ -118,6 +121,16 @@ namespace LevelBrowser
             kitchen.Image=Field(kitchen.Info,"screenshot") as Sprite;
             if (kitchen.Image||preview==null) return false;
             return !(bool)preview.Invoke(null,new object[]{target,kitchen.Info});
+        }
+
+        internal int BestStars(Kitchen kitchen)
+        {
+            int stars=0;
+            if (scores!=null)
+                foreach(object record in (Array)read.Invoke(scores,new object[]{kitchen.Scene}))
+                    if (record!=null&&Field(record,"Status").ToString()=="Record")
+                        stars=Math.Max(stars,(int)Field(record,"Stars"));
+            return stars;
         }
 
         internal int Progress(Collection group)

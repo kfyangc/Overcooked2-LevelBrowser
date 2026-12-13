@@ -464,7 +464,7 @@ namespace LevelBrowser
 
             sealed class Tile
             {
-                internal PanelGraphic photo, shade, face, heart;
+                internal PanelGraphic photo, shade, face, heart, availability;
                 internal T17Text badge,title;
                 internal PanelGraphic[] stars=new PanelGraphic[4];
                 internal int rating;
@@ -493,8 +493,9 @@ namespace LevelBrowser
                     int n=i;
                     var level=bound[i];
                     var button=MakeButton(kitchens.m_ContentParent,"Kitchen_"+level.Key,()=>{
+                        if (bound!=browser.rows||Diy) return;
                         Select(n);
-                        browser.ChooseSave();
+                        Confirm();
                     });
                     button.OnButtonSelect += _ => Guard(()=>Select(n));
                     button.OnButtonPointerEnter += _ => Guard(()=>Select(n));
@@ -506,11 +507,17 @@ namespace LevelBrowser
                     Configure(title,28);
                     Place(title.transform,15,178,153,40);
                     title.alignment=TextAnchor.MiddleLeft;
-                    Label(title,(boundGroup==0?level.Pack.Name+" ":"")+level.Name);
+                    Label(title,level.Name);
                     card.photo=Box(button.transform,"Kitchen",8,8,PhotoWidth,PhotoHeight,12,Color.white);
                     card.shade=Box(button.transform,"Locked",8,8,PhotoWidth,PhotoHeight,12,
                         new Color(.03f,.24f,.35f,.48f),new Color(.02f,.16f,.25f,.83f));
-                    card.badge=TextAt(button.transform,15,52,280,80,32);
+                    if (level.IsDiy)
+                    {
+                        card.availability=Box(button.transform,"Availability",15,133,178,36,10,Ice);
+                        card.badge=TextAt(card.availability.transform,5,0,168,36,20);
+                        checkReportsAt=0;
+                    }
+                    else card.badge=TextAt(button.transform,15,52,280,80,32);
                     card.badge.color=Color.white;
                     for (int j=0;j<4;j++)
                     {
@@ -518,13 +525,8 @@ namespace LevelBrowser
                         Box(button.transform,"StarDepth",x,186,28,28,0,new Color(.42f,.29f,.1f,.26f),null,PanelGraphic.Shape.Star);
                         card.stars[j]=Box(button.transform,"Star",x,184,28,28,0,Ice,null,PanelGraphic.Shape.Star);
                     }
-                    var pin=Box(button.transform,"Favorite",256,15,39,39,14,Color.white);
-                    pin.raycastTarget=true;
-                    card.heart=Box(pin.transform,"Heart",7,7,25,25,0,Deep,null,PanelGraphic.Shape.Heart);
-                    var toggle=pin.gameObject.AddComponent<Button>();
-                    toggle.navigation=new Navigation { mode=Navigation.Mode.None };
-                    toggle.targetGraphic=pin;
-                    toggle.onClick.AddListener(()=>Guard(()=>browser.Pin(level)));
+                    if (boundGroup==0) OriginBadge(button.transform,level);
+                    card.heart=CreateHeart(button.transform,()=>browser.Pin(level));
                     if (live) kitchens.AddNewObject(button.gameObject);
                 }
                 UpdateCards();
@@ -532,21 +534,28 @@ namespace LevelBrowser
 
             void UpdateCards()
             {
+                if (officialButton) UpdateFavoriteCount();
                 playerCount=Players;
                 drawnRevision=browser.revision;
                 for (int i=0;i<cards.Count;i++)
                 {
                     var level=bound[i];
-                    var state=browser.Card(level);
                     var card=cards[i];
+                    PaintHeart(card.heart,browser.ActivePins.Contains(level.Key));
+                    if (level.IsDiy)
+                    {
+                        card.shade.enabled=false;
+                        card.rating=library.BestStars(level.Kitchen);
+                        card.Highlight(i==browser.index);
+                        continue;
+                    }
+                    var state=browser.Card(level);
                     bool hidden=level.Scene.IsHidden && state.Locked;
                     var sprite=hidden?null:level.Preview(playerCount);
                     card.photo.Photo(sprite);
                     card.photo.enabled=sprite!=null;
                     card.shade.enabled=state.Locked || sprite==null;
                     Label(card.badge,hidden?"?":state.Badge(level));
-                    var favorite=browser.ActivePins.Contains(level.Key);
-                    card.heart.Fill(favorite?Rgb(0xff6977):Rgb(0xb8ccd9),favorite?Rgb(0xe3394e):Rgb(0x86a4bb));
                     card.rating=state.Stars;
                     card.Highlight(i==browser.index);
                 }
@@ -588,7 +597,7 @@ namespace LevelBrowser
                 for(int i=0;i<levels.Count;i++)
                     levels[i].navigation=new Navigation {
                         mode=Navigation.Mode.Explicit,
-                        selectOnUp=i>=Columns?levels[i-Columns]:packs[browser.group],
+                        selectOnUp=i>=Columns?levels[i-Columns]:FavoriteNavigationTarget(),
                         selectOnDown=i+Columns<levels.Count?levels[i+Columns]:null,
                         selectOnLeft=i%Columns>0?levels[i-1]:null,
                         selectOnRight=i%Columns<Columns-1 && i+1<levels.Count?levels[i+1]:null
@@ -659,6 +668,7 @@ namespace LevelBrowser
                 var b = browser;
                 if (!open) return;
                 if (Diy) { RefreshDiy(); return; }
+                if (officialButton) PrepareFavorites();
                 if (bound != b.rows)
                 {
                     if (!b.watching || boundGroup != b.group || !bound.SequenceEqual(b.rows)) Rebind();
@@ -677,7 +687,11 @@ namespace LevelBrowser
                 else if (levels.Count>0)
                     b.top=Mathf.Clamp(Mathf.RoundToInt(kitchens.m_ContentParent.anchoredPosition.y/Pitch),0,b.LastTop);
                 UpdateHighlight();
-                if (officialButton) PaintSources();
+                if (officialButton)
+                {
+                    PaintSources();
+                    if (RefreshFavoriteDetails()) return;
+                }
                 Control="Details";
                 var current=b.Current;
                 var state=current==null?default(CardState):b.Card(current);

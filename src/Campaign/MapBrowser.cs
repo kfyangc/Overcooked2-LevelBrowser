@@ -72,6 +72,7 @@ namespace LevelBrowser
                 if (!Host) return;
                 b.mapPending=false;
                 b.returnKey=null;
+                if (b.group==0) b.RefreshFavorites();
                 b.KeepVisible();
                 b.Show();
             }
