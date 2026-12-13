@@ -118,7 +118,7 @@ namespace LevelBrowser
                 if (!b || b.returnKey==null || !Host || b.returning || b.mapPending) return true;
                 var session=GameUtils.GetGameSession();
                 if (!session || b.ActiveRound(session)==null || SceneManager.GetActiveScene().name==session.TypeSettings.WorldMapScene ||
-                    session.LevelSettings.SceneDirectoryVarientEntry?.SceneName!=SceneManager.GetActiveScene().name) return true;
+                    !string.Equals(session.LevelSettings.SceneDirectoryVarientEntry?.SceneName,SceneManager.GetActiveScene().name,StringComparison.OrdinalIgnoreCase)) return true;
                 b.PrepareFrontend();
                 LoadScene.Invoke(null,new object[]{"StartScreen",GameState.MainMenu,true,GameState.NotSet});
                 return false;

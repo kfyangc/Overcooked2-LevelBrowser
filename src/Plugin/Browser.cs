@@ -50,6 +50,7 @@ namespace LevelBrowser
                 instance.guestSelection=false;
                 instance.mapReady=false;
                 instance.mapPending=false;
+                instance.mapLaunching=false;
                 instance.mapRoot=null;
                 if (!instance.returning) instance.returnKey = null;
                 try { instance.InstallEntry(); }
@@ -180,7 +181,7 @@ namespace LevelBrowser
                 if (!root) { pending = null; selecting = null; resume = false; }
                 return;
             }
-            if (watching) return;
+            if (watching || mapLaunching) return;
             if (!visible)
             {
                 if (mapRoot) return;

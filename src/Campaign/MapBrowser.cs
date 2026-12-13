@@ -10,7 +10,7 @@ namespace LevelBrowser
     {
         FrontendOptionsMenu mapTemplate;
         InGameRootMenu mapRoot;
-        bool mapPending, mapReady, chooseAfterReturn;
+        bool mapPending, mapReady, chooseAfterReturn, mapLaunching;
         BaseMenuBehaviour Owner => mapRoot ? (BaseMenuBehaviour)mapRoot : root;
 
         // The frontend scene is gone by the time the compatibility map opens.
@@ -61,7 +61,11 @@ namespace LevelBrowser
                 var menu=T17InGameFlow.Instance.m_Rootmenu;
                 if (!menu || menu.CurrentGamepadUser==null || !menu.CachedEventSystem || menu.GetCurrentOpenMenu()) return;
                 b.mapReady=false;
-                if (!b.mapTemplate || b.packs==null) return;
+                if (!b.mapTemplate || b.packs==null)
+                {
+                    b.Logger.LogError("[Return] Cannot restore map browser: missing menu template or catalog");
+                    return;
+                }
                 b.mapRoot=menu;
                 b.progress.Clear();
                 b.revision++;
@@ -80,7 +84,7 @@ namespace LevelBrowser
             {
                 var b=instance;
                 if (!b || !b.visible || b.mapRoot!=__instance) return true;
-                if (!b.watching) b.Close();
+                if (!b.watching && !b.mapLaunching) b.Close();
                 return false;
             }
         }
@@ -101,7 +105,8 @@ namespace LevelBrowser
             }
             var save=session.Progress.SaveData;
             if (!Slots.CanPlay(level,save) || GameUtils.RequireManager<SaveManager>().IsSaving) return;
-            Close();
+            if (mapLaunching) return;
+            mapLaunching=true;
             if (session.GameModeKind!=mode)
             {
                 session.GameModeKind=mode;
@@ -118,12 +123,13 @@ namespace LevelBrowser
         {
             var manager=GameUtils.RequireManager<SaveManager>();
             while (manager.IsSaving) yield return null;
-            if (!session || !mapRoot) yield break;
+            if (!session || !mapRoot) { mapLaunching=false; yield break; }
             SaveLoadResult? result=null;
             session.SaveSession(s=>{
                 if (s.Status==SaveSystemStatus.SaveStatus.Complete) result=s.Result;
             });
             while (!result.HasValue && session) yield return null;
+            mapLaunching=false;
             if (!session || !mapRoot) yield break;
             if (result!=SaveLoadResult.Exists)
             {
@@ -131,6 +137,7 @@ namespace LevelBrowser
                 PanelFailed("Map save",new InvalidOperationException(result.ToString()));
                 yield break;
             }
+            Close();
             Load.Invoke(null,new object[]{(uint)level.Index,(uint)(players>0?players:Players),GameState.LoadKitchen,GameState.RunKitchen});
         }
     }

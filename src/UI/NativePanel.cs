@@ -75,7 +75,7 @@ namespace LevelBrowser
             {
                 var b = instance;
                 if (!b || b.root != __instance || !b.visible || b.panel == null) return true;
-                if (!b.watching) b.panel.Menu.InvokeNavigateOnUICancel();
+                if (!b.watching && !b.mapLaunching) b.panel.Menu.InvokeNavigateOnUICancel();
                 return false;
             }
         }
@@ -296,7 +296,7 @@ namespace LevelBrowser
 
             void Guard(Action action)
             {
-                if (!open || browser.watching || !browser.visible) return;
+                if (!open || browser.watching || browser.mapLaunching || !browser.visible) return;
                 try { action(); }
                 catch (Exception e) { browser.PanelFailed("Event",e); }
             }
@@ -468,6 +468,7 @@ namespace LevelBrowser
             internal void Deactivate()
             {
                 if (Menu && Menu.gameObject.activeSelf) Menu.ResetAndClose();
+                if (canvas) canvas.gameObject.SetActive(false);
             }
 
             void Hidden(BaseMenuBehaviour sender)

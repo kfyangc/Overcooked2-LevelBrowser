@@ -32,8 +32,20 @@ namespace LevelBrowser
         {
             if (!HasLobby) return false;
             var key=SteamMatchmaking.GetLobbyMemberData(lobby,SteamMatchmaking.GetLobbyOwner(lobby),PickerKey);
-            return !string.IsNullOrEmpty(key) && packs!=null &&
-                packs.Exists(pack=>pack.Levels.Exists(level=>level.Key==key));
+            if (string.IsNullOrEmpty(key) || !root) return false;
+            if (packs==null)
+            {
+                Words.Refresh();
+                packs=Pack.Read(T17FrontendFlow.Instance);
+                packs.Insert(0,new Pack { Id=-2,Name=Words.Get(1) });
+            }
+            if (!packs.Exists(pack=>pack.Levels.Exists(level=>level.Key==key))) return false;
+            if (!mapTemplate)
+            {
+                var source=root.transform.Find("FixedAspectRootCanvas/ScreenSpaceCanvas/GameOptions");
+                if (source) CacheTemplate(source.GetComponent<FrontendOptionsMenu>());
+            }
+            return true;
         }
         HashSet<string> sharedPins;
         HashSet<string> ActivePins => watching ? sharedPins : pins;
@@ -146,25 +158,25 @@ namespace LevelBrowser
             return string.Join(",",cards.ToArray());
         }
 
-        bool ReadCards(string value)
+        static Dictionary<string,CardState> DecodeCards(string value)
         {
             var incoming = new Dictionary<string,CardState>();
-            if (value.Length>0)
+            if (value.Length==0) return incoming;
             foreach (var entry in value.Split(','))
             {
                 var fields = entry.Split(':');
-                int slot,total,flags;
-                if (fields.Length!=5 || !int.TryParse(fields[2],out slot) || slot<0 || slot>2 ||
+                int slot,total,flags,dlc,index;
+                if (fields.Length!=5 || !int.TryParse(fields[0],out dlc) || !int.TryParse(fields[1],out index) ||
+                    index<0 || !int.TryParse(fields[2],out slot) || slot<0 || slot>2 ||
                     !int.TryParse(fields[3],out total) || total<0 || total>65535 ||
-                    !int.TryParse(fields[4],out flags) || flags<0 || flags>31 || (flags&7)>4) return false;
-                incoming[fields[0]+":"+fields[1]]=new CardState {
+                    !int.TryParse(fields[4],out flags) || flags<0 || flags>31 || (flags&7)>4) return null;
+                string key=dlc+":"+index;
+                if (incoming.ContainsKey(key)) return null;
+                incoming[key]=new CardState {
                     Slot=slot,Total=total,Stars=flags&7,Locked=(flags&8)!=0,Owned=(flags&16)!=0
                 };
             }
-            hostCards.Clear();
-            foreach (var pair in incoming) hostCards.Add(pair.Key,pair.Value);
-            revision++;
-            return true;
+            return incoming;
         }
 
         bool Follow(string view)
@@ -186,7 +198,11 @@ namespace LevelBrowser
             int selected = packs.FindIndex(p => p.Id == id);
             if (selected < 0) return false;
             sharedPins = new HashSet<string>(parts[3].Split(','));
-            if (!ReadCards(parts[5])) return false;
+            var incoming=DecodeCards(parts[5]);
+            if (incoming==null) return false;
+            hostCards.Clear();
+            foreach (var pair in incoming) hostCards.Add(pair.Key,pair.Value);
+            revision++;
             watching = true;
             SelectGroup(selected);
             index = rows.FindIndex(l => l.Key == parts[0]);

@@ -58,6 +58,10 @@ foreach ($spec in @('FrontendOptionsMenu.Show','FrontendOptionsMenu.Hide','Front
         'T17ScrollView.Show','T17ScrollView.ScrollToEntry','T17ScrollView.ResetSelection',
         'T17NavigableGrid.ClearContents','T17NavigableGrid.AddNewObject','T17Button.SetEventSystem','T17Button.OnSelect','T17Button.OnDeselect',
         'T17Button.OnSubmit','T17Text.SetNonLocalizedText',
+        'InGameRootMenu.OnMenuShow','InGameRootMenu.OnMenuHide','InGameRootMenu.DoNavigateOnUICancel',
+        'ClientWorldMapFlowController.OnGameStateChanged','ClientWorldMapFlowController.UpdateSynchronising',
+        'ClientFlowControllerBase.RunLevelEnd','GameUtils.QuitLevel','GameSession.SaveSession',
+        'SelectSaveDialog.ShowSlotElements','T17FrontendFlow.ShowClientSaveDialog','SaveSlotElement.OnSaveGameReady',
         'FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked',
         'SaveSlotElement.ServerLoadCampaign','ServerCampaignFlowController.GetNextScene',
         'GameModes.Horde.ServerHordeFlowController.GetNextScene','ServerMessenger.SetupCoopSession',
@@ -70,11 +74,30 @@ $load = $asm.GetType('ServerMessenger').GetMethod('LoadLevel',$flags,$null,
     [Type[]]@([uint32],[uint32],[GameState],[GameState]),$null)
 Assert-BrowserCheck ($null -ne $load) 'Load by level index'
 foreach ($pair in @('FrontendOptionsMenu:m_SyncOptions','FrontendOptionsMenu:m_ConsoleTopSelectable',
+        'SaveSlotElement:m_slotState','ClientWorldMapFlowController:m_popupRoutine',
         'SaveSlotElement:m_bTriggeredLoad','T17FrontendFlow:m_CoopGameSessionPrefabs',
         'Team17.Online.SteamOnlineMultiplayerSessionCoordinator:m_lobbyId',
         'ConnectionStatus:m_iOnlineMultiplayerSessionCoordinator')) {
     $name,$field = $pair.Split(':')
     Assert-BrowserCheck ($null -ne $asm.GetType($name).GetField($field,$flags)) $pair
+}
+
+$sceneLoad = $asm.GetType('ServerMessenger').GetMethod('LoadLevel',$flags,$null,
+    [Type[]]@([string],[GameState],[bool],[GameState]),$null)
+Assert-BrowserCheck ($null -ne $sceneLoad) 'Return via named scene'
+foreach ($name in @('BepInEx','0Harmony')) {
+    [void][Reflection.Assembly]::LoadFrom("$GameDir/BepInEx/core/$name.dll")
+}
+$decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
+$cards = $decode.Invoke($null,@('-1:5:0:18:20,3:2:2:9:24'))
+Assert-BrowserCheck ($cards.Count -eq 2) 'Multiple DLCs in shared favorites'
+$card = $cards['-1:5']
+Assert-BrowserCheck ($card.GetType().GetField('Stars',$flags).GetValue($card) -eq 4) 'Host four-star card'
+$card = $cards['3:2']
+Assert-BrowserCheck ($card.GetType().GetField('Locked',$flags).GetValue($card)) 'Host locked card'
+Assert-BrowserCheck ($card.GetType().GetField('Slot',$flags).GetValue($card) -eq 2) 'Independent DLC slot'
+foreach ($bad in @('1:2:3:4:5','1:2:0:12:7','1:2:0:-1:8','1:2:0:3:16,1:2:0:3:16','bad')) {
+    Assert-BrowserCheck ($null -eq $decode.Invoke($null,@($bad))) "Reject invalid shared card $bad"
 }
 
 # Build an in-memory graph only. No Unity scene, file-backed save or Steam session.
