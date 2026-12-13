@@ -29,7 +29,7 @@ const tools = {
   t:'<circle cx="11" cy="12" r="9" fill="#ef493f"/><path d="M5 4L11 6L17 2L13 10H8Z" fill="#6da72e"/>'
 }
 function kitchen(level) {
-  const n = level.n + (level.pack-1)*5
+  const n = level.n + (level.pack-1)*5 + (level.author?2:0)
   const [water,light,dark,wood] = palettes[(n%4+Math.floor(n/4)*3)%6]
   let body = ''
   layouts[n%layouts.length].forEach((row,y)=>[...row].forEach((v,x)=>{
@@ -51,14 +51,33 @@ const levels = packs.flatMap((_,pack)=>{
   if(pack===1) rows.splice(6,0,{pack,n:36,id:'1_k1',name:'凯文 1',hidden:true})
   return rows
 })
-const pins=new Set(['1_1','1_4','3_2'])
+// DIY packs are filters over a single simulated DIY save library.
+const diyPacks=['深夜食堂','海风小镇','甜品工坊','星际快递']
+const authors=['阿栗','北岛','一勺糖','小行星']
+const diy=packs.push('DIY')-1
+const diyNames=['月下拉面 暴走串烧 宵夜档 旋转寿司 午夜便当 双人火锅',
+  '浮岛渔港 灯塔早餐 海浪食堂 椰林派对 双桥集市 潮汐码头',
+  '奶油迷宫 布丁工厂 松饼大作战 糖果列车 可可火山 冰雪蛋糕',
+  '失重披萨 太空补给 极光餐车 星际汉堡 流星厨房 银河速递']
+diyNames.forEach((names,group)=>{
+  names.split(' ').forEach((name,i)=>{
+    const n=i*4+group
+    levels.push({pack:diy,id:'d_'+n,n,name,group,author:authors[group],required:0})
+  })
+})
+const pins=new Set(['d_0','1_1','3_2','d_1','1_4','d_2','d_3','2_0','d_4','4_1','d_5','5_2'])
+const sources=['我的收藏','官方关卡','DIY 关卡']
+const filters=[['全部','官方','DIY'],packs.slice(1,diy),['全部关卡',...diyPacks]]
+const views=sources.map(()=>({filter:0,query:'',level:null}))
+let source=0
+const origin=l=>l.pack===diy?'DIY · '+diyPacks[l.group]:packs[l.pack]
 const results=new Map()
 const combos=new Set()
 const confirmed=new Map()
-const preview=[0,0,1,0,2,0,1] // Simulated most recently used slots by DLC.
+const preview=packs.map((_,i)=>[2,5].includes(i)?1:i===4?2:0)
 const members=['1P　房主','2P　已装 Mod','3P　未装 Mod','4P　已装 Mod']
-let role=0, pack=1, mode=0, page='wall', selected=levels[0], list=[]
-let room='mixed', activePack=null, mapLevel=null, notice=''
+let role=0, mode=0, page='wall', selected, list=[]
+let room='all', activePack=null, mapLevel=null, notice=''
 const mixed=()=>room==='mixed'
 const vanilla=()=>mixed()&&role===2
 const slotOf=l=>preview[l.pack]
@@ -93,7 +112,7 @@ function hot(action,key,label) {
 }
 function details() {
   const l=selected
-  if(!l) return '<p>在其他分组按 F 收藏厨房。</p>'
+  if(!l) return '<p>可更换筛选条件，或在其他分类按 F 收藏厨房。</p>'
   const players=room==='solo'?[0]:[0,1,2,3]
   const ready=activePack===l.pack
   const rows=[0,1,2].map(s=>`<tr class="${slotOf(l)===s?'active':''}"><th>档 ${s+1}</th>${players.map(p=>{
@@ -105,7 +124,8 @@ function details() {
     '<td>'+(score(l,memberSlot(l.pack,p),p)??'—')+'</td>').join('')}</tr>`:''
   const reason=gate(l)
   const action=reason?'尚未解锁':needsSave(l)?'确认存档 ›':'进入厨房 ›'
-  return `<div class="line"><strong>${packs[l.pack]} ${l.name}</strong>${btn('pin',pins.has(l.id)?'♥ 已收藏':'♡ 收藏',role)}</div>
+  return `<small>${origin(l)}${l.author?'　作者 · '+l.author:''}</small>
+  <div class="line"><strong>${l.name}</strong>${btn('pin',pins.has(l.id)?'♥ 已收藏':'♡ 收藏',role)}</div>
   ${reason?`<div class="reason">${l.hidden?'隐藏关卡':'星级门槛'} · ${reason}</div>`:''}
   <div class="line">玩家最高分<small>${mixed()?'3P 未装 Mod':'个人存档进度'}</small></div>
   <table><tr><th>存档</th>${players.map(p=>'<th>'+(p+1)+'P</th>').join('')}</tr>${rows}${current}</table>
@@ -116,18 +136,32 @@ function card(l) {
   const s=slotOf(l), v=score(l,s,0), reason=gate(l)
   const art=l.hidden&&reason?'<div class="art mystery"><span>?</span></div>':kitchen(l)
   const overlay=reason?'<span class="lock">'+(l.hidden?'隐藏关卡':'🔒 '+reason)+'</span>':''
-  return btn('pick'+l.id,art+overlay+
+  const badge=source===0?`<span class="badge ${l.author?'custom':''}">${origin(l)}</span>`:''
+  return btn('pick'+l.id,art+overlay+badge+
     (pins.has(l.id)?'<span class="pin">♥</span>':'')+
     `<div class="meta"><b>${l.name}</b>${v!=null?stars(v):reason?'—':'未完成'}</div>`,role,
     'card'+(selected===l?' current':'')+(reason?' locked':''))
 }
 function updateList() {
-  list=levels.filter(l=>pack?l.pack===pack:pins.has(l.id))
+  const {filter,query}=views[source]
+  const pool=source===0?[...pins].map(id=>levels.find(l=>l.id===id)):levels
+  list=pool.filter(l=>{
+    if(source===0&&filter&&filter!==(l.pack===diy?2:1)) return false
+    if(source===1&&l.pack!==filter+1) return false
+    if(source===2&&(l.pack!==diy||(filter&&l.group!==filter-1))) return false
+    return [l.name,origin(l),l.author].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  })
   if(!list.includes(selected)) selected=list[0]
+  views[source].level=selected
 }
 function wall() {
-  $('tabs').innerHTML=packs.map((p,i)=>btn('pack'+i,p,role,i===pack?'on':'')).join('')
-  $('wall').innerHTML=list.map(card).join('')||'<div class="empty">还没有收藏的厨房</div>'
+  $('sources').innerHTML=sources.map((p,i)=>btn('source'+i,i?p:'♥ '+p+' '+pins.size,role,i===source?'on':'')).join('')
+  $('tabs').innerHTML=filters[source].map((p,i)=>btn('pack'+i,p,role,i===views[source].filter?'on':'')).join('')
+  const tab=$('tabs').querySelector('.on')
+  $('tabs').scrollLeft=tab.offsetLeft-$('tabs').firstChild.offsetLeft-($('tabs').clientWidth-tab.offsetWidth)/2
+  $('query').disabled=!!role
+  $('query').value=views[source].query
+  $('wall').innerHTML=list.map(card).join('')||'<div class="empty">'+(!source&&!pins.size?'还没有收藏的厨房':'没有匹配的厨房')+'</div>'
   $('details').innerHTML=details()
   const active=$('wall').querySelector('.current')
   if(active) {
@@ -138,7 +172,7 @@ function wall() {
     else if(bottom>grid.scrollTop+grid.clientHeight) grid.scrollTop=bottom-grid.clientHeight
   }
   $('controls').innerHTML=role?'房主正在选关，切回 1P 可继续操作。':
-    '<span><kbd>↑ ↓ ← →</kbd>移动</span>'+hot('enter','Enter','确认')+
+    hot('next','Q / E','切换分类')+'<span><kbd>↑ ↓ ← →</kbd>移动</span>'+hot('enter','Enter','确认')+
     hot('pin','F','收藏')+hot('mode','M',modes[mode]+'模式')+hot('slot','S','预览存档')+hot('back','Esc','主菜单')
 }
 function scene() {
@@ -151,7 +185,7 @@ function scene() {
     [0,1,2].map(s=>btn('save'+s,'存档 '+(s+1)+'　'+(gate(l,s)?'未解锁':total(l.pack,s)+' ★'),role||gate(l,s),s===slotOf(l)?'primary':'')).join('　')+
     '<p>'+btn('back','取消',role)+'</p>'
   if(page==='menu'||mapLevel===null)
-    return '<h2>故事模式</h2><p>'+(role?'等待房主选择厨房。':'从独立入口打开卡片墙。')+'</p>'+btn('open','官方关卡',role,'primary')
+    return '<h2>故事模式</h2><p>'+(role?'等待房主选择厨房。':'从独立入口打开卡片墙。')+'</p>'+btn('open','厨房速选',role,'primary')
   return `<svg class="map" viewBox="0 0 600 240"><rect width="600" height="240" fill="#57bcd8" rx="18"/>
   <path d="M49 116Q40 12 165 32T365 40Q568-8 548 127Q565 221 410 206T189 210Q28 224 49 116" fill="#92c66a" stroke="#ffdc9a" stroke-width="12"/>
   <path d="M90 147Q175 36 275 132T496 78" fill="none" stroke="#ffefbd" stroke-width="24"/>
@@ -166,7 +200,8 @@ function render() {
   $('roles').hidden=room==='solo'
   $('room').disabled=page!=='wall'
   $('hint').textContent=vanilla()?'原版队友视角':role?'跟随房主 · 只读':'房主操作'
-  $('heading').textContent=show?'官方关卡':page==='play'?'厨房体验':page==='save'?'原版选档':mapLevel&&page!=='menu'?'世界地图':'主菜单'
+  $('heading').textContent=show?'厨房速选':page==='play'?'厨房体验':page==='save'?'选择存档':mapLevel&&page!=='menu'?'世界地图':'主菜单'
+  $('sources').hidden=!show
   $('switch').hidden=!show||!selected
   $('switch').disabled=!!role
   $('session').hidden=!show||!selected
@@ -181,7 +216,7 @@ function render() {
   else {
     $('scene').innerHTML=scene()
     $('controls').innerHTML=role?'切回 1P 继续体验房主操作。':page==='play'?hot('finish','Enter','结算')+hot('back','Esc','中途退出'):
-      page==='menu'?hot('open','Enter','官方关卡'):hot('enter','Enter','使用预览存档')+hot('back','Esc','取消')
+      page==='menu'?hot('open','Enter','厨房速选'):hot('enter','Enter','使用预览存档')+hot('back','Esc','取消')
   }
   $('status').textContent=(notice?notice+'　·　':'')+'离线原型，成绩、解锁条件和联机均为模拟数据'
 }
@@ -205,7 +240,7 @@ function leaveKitchen(finished) {
     if(l.id==='1_2') combos.add(slotOf(l))
   }
   page='wall'
-  mapLevel=mixed()&&finished?l:null
+  mapLevel=mixed()&&finished&&l.pack!==diy?l:null
   notice=mapLevel?'混装结算 → 世界地图保存 → 恢复选关，可切换到 3P 查看':
     (finished?'结算保存':'中途退出')+' → 主菜单 → 恢复选关，未加载地图'
 }
@@ -232,8 +267,12 @@ function act(key) {
     page='menu'
     activePack=mapLevel=null
     notice=''
+  } else if(key.startsWith('source')||key==='next'||key==='prev') {
+    source=key.startsWith('source')?+key[6]:(source+(key==='next'?1:2))%3
+    selected=views[source].level
+    notice=''
   } else if(key.startsWith('pack')) {
-    pack=+key[4]
+    views[source].filter=+key[4]
     notice=''
   } else if(key==='mode') mode=(mode+1)%3
   else if(!selected) return
@@ -267,6 +306,10 @@ $('room').onchange=e=>{
   notice='模拟房间已切换，首次进关需重新确认存档'
   render()
 }
+$('query').oninput=e=>{
+  views[source].query=e.target.value
+  render()
+}
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-do]')
   if(b&&!b.disabled) {
@@ -277,7 +320,15 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||role||e.target.matches('select')) return
   if(e.key==='Enter'&&document.activeElement.matches('button:focus-visible,a')) return
-  const key={Enter:'enter',Escape:'back',f:'pin',m:'mode',s:'slot'}[e.key]||e.key
+  if(e.target===$('query')) {
+    if(!e.isComposing&&['Enter','Escape'].includes(e.key)) {
+      e.preventDefault()
+      if(e.key==='Escape') { views[source].query=''; render() }
+      e.target.blur()
+    }
+    return
+  }
+  const key={Enter:'enter',Escape:'back',q:'prev',e:'next',f:'pin',m:'mode',s:'slot'}[e.key]||e.key
   if(key.startsWith('Arrow')||key!==e.key) {
     e.preventDefault()
     if(!e.repeat||key.startsWith('Arrow')) act(key)

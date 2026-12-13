@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>厨房速选 · 联机体验原型</title>
+<title>厨房速选 · 官方与 DIY 关卡</title>
 <link rel="stylesheet" href="cards.css">
 <body>
 <header>
   <select id="room" aria-label="模拟房间">
     <option value="mixed">混装联机</option>
-    <option value="all">全员安装</option>
+    <option value="all" selected>全员安装</option>
     <option value="solo">单机</option>
   </select>
   <nav id="roles" aria-label="切换视角"></nav>
@@ -17,9 +17,13 @@
 </header>
 <main>
   <div class="title"><h1><svg viewBox="0 0 56 48"><path d="M10 27C-4 24 0 3 16 8Q28-6 40 8C56 3 60 24 46 27L44 44H12Z" fill="white"/><path d="M12 36H44M22 36L20 23M34 36L36 23" stroke="#35aaca" stroke-width="4"/></svg><span id="heading"></span></h1>
+  <nav id="sources" aria-label="关卡分类"></nav>
   <button id="switch" data-do="slot" title="循环预览三个存档"></button><span id="session"></span></div>
   <section id="browser">
-    <nav id="tabs"></nav>
+    <div class="filters">
+      <nav id="tabs" aria-label="筛选关卡"></nav>
+      <input type="search" id="query" placeholder="搜索关卡、关卡包或作者" aria-label="搜索关卡、关卡包或作者">
+    </div>
     <div class="split">
       <div id="wall"></div>
       <aside id="details"></aside>
