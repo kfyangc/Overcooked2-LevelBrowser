@@ -12,6 +12,8 @@ namespace LevelBrowser
     public sealed partial class Browser
     {
         const string ViewKey = "oc2.lb.view.1", ScoreKey = "oc2.lb.score.1";
+        // Partial class file order is unspecified. Keep dependent initializers together.
+        static readonly Type Status = typeof(GameSession).Assembly.GetType("ConnectionStatus", true);
         static readonly FieldInfo Coordinator = AccessTools.Field(Status, "m_iOnlineMultiplayerSessionCoordinator");
         static readonly FieldInfo Room = AccessTools.Field(typeof(SteamOnlineMultiplayerSessionCoordinator), "m_lobbyId");
         readonly string[,] remote = new string[4,3];

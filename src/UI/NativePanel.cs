@@ -8,9 +8,21 @@ namespace LevelBrowser
     public sealed partial class Browser
     {
         NativePanel panel;
+        string panelError;
+        float errorUntil;
+
+        // Only diagnostics are drawn outside the native frontend.
+        void OnGUI()
+        {
+            if (panelError != null && Time.unscaledTime < errorUntil)
+                GUI.Box(new Rect(20,20,Screen.width-40,96),panelError);
+            else if (selecting && Time.unscaledTime < deniedUntil)
+                GUI.Box(new Rect(Screen.width/2-150,40,300,38),Words.Get(4)+" · "+Words.Get(2));
+        }
 
         void ShowPanel()
         {
+            string stage = "Build";
             try
             {
                 if (panel == null || !panel.Container || panel.Owner != root)
@@ -19,10 +31,14 @@ namespace LevelBrowser
                     panel = new NativePanel(this);
                     panel.Build();
                 }
+                stage = "Activate";
                 panel.Activate();
+                stage = "InitialRefresh";
                 panel.Refresh();
+                panelError = null;
+                Logger.LogInfo("[NativePanel] Opened " + Info.Metadata.Version);
             }
-            catch (Exception error) { PanelFailed(error); }
+            catch (Exception error) { PanelFailed(stage, error); }
         }
 
         void DestroyPanel()
@@ -35,23 +51,32 @@ namespace LevelBrowser
             panel = null;
         }
 
-        void PanelFailed(Exception error)
+        void PanelFailed(string stage, Exception error)
         {
+            string context = "[NativePanel] " + stage + " / " + panel?.Control;
+            Logger.LogError(context + " group=" + group + " index=" + index + " watching=" + watching + "\n" + error);
+            panelError = "LevelBrowser " + Info.Metadata.Version + "  " + context + "\n" +
+                error.GetType().Name + ": " + error.Message + "\nBepInEx/LogOutput.log";
+            errorUntil = Time.unscaledTime + 12;
+            watching = false;
+            Close();
             DestroyPanel();
-            Logger.LogWarning("Native menu unavailable, using fallback: " + error);
         }
 
         void LateUpdate()
         {
             if (!visible || panel == null) return;
             try { panel.Refresh(); }
-            catch (Exception error) { PanelFailed(error); }
+            catch (Exception error) { PanelFailed("Refresh", error); }
         }
 
         // Reuse the frontend graphics and controls without running the settings
         // menu's ResetOptions / SyncAllOptions / SaveOptions lifecycle.
         sealed class NativePanel
         {
+            static readonly Color Blue = new Color32(90,150,188,255);
+            static readonly Color Deep = new Color32(55,111,145,255);
+            internal string Control = "GameOptions";
             readonly Browser browser;
             internal readonly FrontendRootMenu Owner;
             internal RectTransform Container;
@@ -129,19 +154,28 @@ namespace LevelBrowser
                 text.gameObject.SetActive(true);
             }
 
+            T Require<T>(Transform parent, string path) where T : Component
+            {
+                Control = parent.name + "/" + path + " (" + typeof(T).Name + ")";
+                var child = parent.Find(path);
+                var component = child ? child.GetComponent<T>() : null;
+                if (!component) throw new InvalidOperationException("Missing " + Control);
+                return component;
+            }
+
             internal void Build()
             {
-                var options = Owner.transform.Find("FixedAspectRootCanvas/ScreenSpaceCanvas/GameOptions");
-                if (!options) throw new InvalidOperationException("GameOptions not found");
-                var body = options.Find("SettingsBody");
-                var list = body.Find("ContentPC");
-                template = list.Find("Viewport/Content/ScreenAdjuster").GetComponent<T17Button>();
-                caption = template.transform.Find("Title").GetComponent<T17Text>();
-                var canvas = options.parent.GetComponent<Canvas>();
+                var canvas = Require<Canvas>(Owner.transform,"FixedAspectRootCanvas/ScreenSpaceCanvas");
+                var backdrop = Require<Image>(canvas.transform,"GameOptions");
+                var options = backdrop.transform;
+                var background = Require<Image>(options,"SettingsBody");
+                var body = background.transform;
+                template = Require<T17Button>(body,"ContentPC/Viewport/Content/ScreenAdjuster");
+                caption = Require<T17Text>(template.transform,"Title");
+                Control = "ScreenSpaceCanvas/GameOptions";
                 camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
                 input = new BaseEventData(Owner.CachedEventSystem);
 
-                var backdrop = options.GetComponent<Image>();
                 var overlay = ImageAt(options.parent,"OfficialLevelBrowser",backdrop.color,backdrop);
                 Container = overlay.rectTransform;
                 Container.gameObject.SetActive(false);
@@ -150,13 +184,12 @@ namespace LevelBrowser
                 Container.offsetMin = Container.offsetMax = Vector2.zero;
                 var friends = options.parent.Find("Friends");
                 if (friends) Container.SetSiblingIndex(friends.GetSiblingIndex());
-                var background = body.GetComponent<Image>();
                 var surface = ImageAt(Container,"SettingsBody",background.color,background).rectTransform;
                 surface.sizeDelta = ((RectTransform)body).sizeDelta;
                 surface.anchoredPosition = ((RectTransform)body).anchoredPosition;
-                var header = Instantiate(body.Find("HeaderBacker"),surface,false);
+                var header = Instantiate(Require<Transform>(body,"HeaderBacker"),surface,false);
                 header.gameObject.SetActive(true);
-                heading = header.Find("Header").GetComponent<T17Text>();
+                heading = Require<T17Text>(header,"Header");
                 heading.m_NonLocalizedKeyboardText = "";
 
                 for (int i=0; i<packs.Length; i++)
@@ -170,13 +203,14 @@ namespace LevelBrowser
                     Configure(row.Pin,32);
                     Place(row.Pin.transform,1038,0,70,56);
                 }
-                scroll = Instantiate(list.Find("T17Scrollbar").GetComponent<T17Scrollbar>(),surface,false);
+                scroll = Instantiate(Require<T17Scrollbar>(body,"ContentPC/T17Scrollbar"),surface,false);
                 scroll.onValueChanged = new Scrollbar.ScrollEvent();
                 scroll.direction = Scrollbar.Direction.BottomToTop;
                 scroll.navigation = new Navigation { mode = Navigation.Mode.None };
                 Place(scroll.transform,1505,210,30,518);
                 scroll.gameObject.SetActive(true);
 
+                Control = "KitchenPreview";
                 var frame = ImageAt(surface,"KitchenPreview",new Color(0.15f,0.32f,0.4f,.25f));
                 Place(frame.transform,1560,210,300,246);
                 preview = ImageAt(frame.transform,"Screenshot",Color.white);
@@ -212,13 +246,14 @@ namespace LevelBrowser
 
             Row ButtonAt(Transform surface, string name, int x, int y, int w, int h, int size)
             {
+                Control = name;
                 var button = Instantiate(template,surface,false);
                 button.name = name;
                 button.onClick = new Button.ButtonClickedEvent();
                 button.navigation = new Navigation { mode = Navigation.Mode.None };
                 button.m_bShowTooltip = false;
                 button.SetEventSystem(Owner.CachedEventSystem);
-                var title = button.transform.Find("Title").GetComponent<T17Text>();
+                var title = Require<T17Text>(button.transform,"Title");
                 Configure(title,size);
                 Place(title.transform,8,0,w-16,h);
                 button.gameObject.SetActive(true);
@@ -235,7 +270,9 @@ namespace LevelBrowser
             internal void Refresh()
             {
                 var b = browser;
+                Control = "HeaderBacker/Header";
                 Label(heading,Words.Get(0));
+                Control = "Groups";
                 Row next = null;
                 for (int i=0; i<packs.Length; i++)
                 {
@@ -246,6 +283,7 @@ namespace LevelBrowser
                     row.Title.color = n == b.group ? (Color)new Color32(255,231,138,255) : Color.white;
                     if (b.groups && n == b.cursor) next = row;
                 }
+                Control = "Kitchens";
                 for (int i=0; i<levels.Length; i++)
                 {
                     var row = levels[i];
@@ -268,9 +306,11 @@ namespace LevelBrowser
                     focusedIndex = selected;
                     if (next != null) next.Button.OnSelect(input);
                 }
+                Control = "ContentPC/T17Scrollbar";
                 int count = b.rows.Count;
                 scroll.size = Mathf.Min(1,8f/Mathf.Max(1,count));
                 scroll.value = count <= 8 ? 1 : 1-b.top/(float)(count-8);
+                Control = "KitchenPreview";
                 var current = b.Current;
                 if (current != shown || Players != playerCount)
                 {
@@ -279,10 +319,12 @@ namespace LevelBrowser
                     preview.sprite = current?.Preview(playerCount);
                 }
                 preview.enabled = preview.sprite != null;
+                Control = "Scores";
                 for (int col=0; col<5; col++)
                 for (int row=0; row<4; row++)
                     Label(cells[col,row],b.ScoreText(current,col,row));
                 Label(note,current == null ? "" : Words.Get(current.Pack.Owned ? 5 : 6));
+                Control = "Actions";
                 Label(actions[0].Title,"A   "+Words.Get(7));
                 Label(actions[1].Title,"B   "+Words.Get(8));
                 Label(actions[2].Title,"X   "+Words.Get(9));
@@ -299,6 +341,7 @@ namespace LevelBrowser
             // hits on our own controls so the underlying story menu never submits.
             internal bool Pointer()
             {
+                Control = "Pointer";
                 var b = browser;
                 Vector2 point = Input.mousePosition;
                 var track = (RectTransform)scroll.transform;

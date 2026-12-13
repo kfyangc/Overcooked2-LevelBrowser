@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.3")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.4")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -21,7 +21,6 @@ namespace LevelBrowser
         int group, cursor, index, top, opened, groupTop;
         Level Current => rows.Count == 0 ? null : rows[index];
         static int Players => Mathf.Clamp(ClientUserSystem.m_Users.Count, 1, 4);
-        static readonly Type Status = typeof(GameSession).Assembly.GetType("ConnectionStatus");
         static bool Host => !(bool)AccessTools.Method(Status, "IsInSession").Invoke(null, null)
             || (bool)AccessTools.Method(Status, "IsHost").Invoke(null, null);
 
@@ -118,7 +117,6 @@ namespace LevelBrowser
 
         void Show()
         {
-            text = null;
             opened = Time.frameCount;
             if (block == null && root.CachedEventSystem) block = root.CachedEventSystem.Disable(this);
             visible = true;
@@ -193,17 +191,18 @@ namespace LevelBrowser
                 return;
             }
             if (Time.frameCount == opened) return;
-            if (panel != null)
-            {
-                try { if (panel.Pointer()) return; }
-                catch (Exception error) { PanelFailed(error); }
-            }
+            try { HandleInput(); }
+            catch (Exception error) { PanelFailed("Input", error); }
+        }
+
+        void HandleInput()
+        {
+            if (panel.Pointer()) return;
             if (Current != null && !MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, mode)) CycleMode();
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1)) Back();
             else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.JoystickButton0))
             {
-                if (panel != null) panel.Submit();
-                else Accept();
+                panel.Submit();
             }
             else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);
             else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();

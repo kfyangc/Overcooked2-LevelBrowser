@@ -15,6 +15,19 @@ function Assert-BrowserCheck([bool]$Condition, [string]$Message) {
 [void][Reflection.Assembly]::LoadFrom("$GameDir/BepInEx/core/Mono.Cecil.dll")
 $module = [Mono.Cecil.ModuleDefinition]::ReadModule($plugin.Location)
 try {
+    $browser = $module.GetType('LevelBrowser.Browser')
+    $init = ($browser.Methods | Where-Object Name -eq '.cctor').Body.Instructions
+    $assigned = $false
+    foreach ($instruction in $init) {
+        if ($instruction.Operand -is [Mono.Cecil.FieldReference] -and $instruction.Operand.Name -eq 'Status') {
+            if ($instruction.OpCode.Name -eq 'stsfld') { $assigned = $true }
+            if ($instruction.OpCode.Name -eq 'ldsfld' -and !$assigned) {
+                throw 'ConnectionStatus read before initialization'
+            }
+        }
+    }
+    Assert-BrowserCheck $assigned 'ConnectionStatus initialized before lobby lookup'
+    Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     foreach ($library in @('mscorlib','System','System.Core')) {
         $runtime = [Mono.Cecil.ModuleDefinition]::ReadModule("$managed/$library.dll")
         try {

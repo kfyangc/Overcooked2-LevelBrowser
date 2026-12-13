@@ -25,6 +25,8 @@ namespace LevelBrowser
                 try
                 {
                     var file = (string)path.Invoke(manager, new object[] { coop, slot, pack.Id });
+                    // Unity Mono can throw IsolatedStorageException for an unused slot.
+                    if (!File.Exists(file)) { Missing[slot] = true; continue; }
                     var save = new Data();
                     if (!save.ByteLoad(File.ReadAllBytes(file)))
                     {
@@ -122,20 +124,5 @@ namespace LevelBrowser
             return remoteKey == level.Key ? remote[column-1,row-1] ?? "—" : "—";
         }
 
-        void Scores(Level level)
-        {
-            for (int column = 0; column <= 4; column++)
-            {
-                float x = column == 0 ? 1434 : 1498 + 53*(column-1);
-                float width = column == 0 ? 63 : 52;
-                Cell(new Rect(x,487,width,33),ScoreText(level,column,0),Deep,18);
-                for (int i = 0; i < 3; i++)
-                {
-                    string value = ScoreText(level,column,i+1);
-                    Cell(new Rect(x,521+i*54,width,53),value,column == 0 ? Deep : Blue,16);
-                }
-            }
-            Cell(new Rect(1434,688,275,34),level.Pack.Owned ? Words.Get(5) : Words.Get(6),Deep,17);
-        }
     }
 }
