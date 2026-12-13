@@ -1,0 +1,110 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.Sprites;
+
+namespace LevelBrowser
+{
+    // Mesh-based decoration shares the stock canvas and viewport stencil. No
+    // texture copies or per-kitchen material instances are needed.
+    internal sealed class PanelGraphic : MaskableGraphic
+    {
+        internal enum Shape { Box, Star, Heart }
+        internal Shape shape;
+        internal float radius;
+        Color bottom;
+        Sprite sprite;
+
+        public override Texture mainTexture => sprite ? sprite.texture : Texture2D.whiteTexture;
+
+        internal void Fill(Color top, Color lower)
+        {
+            if (top==color && lower==bottom) return;
+            color=top;
+            bottom=lower;
+            SetVerticesDirty();
+        }
+
+        internal void Photo(Sprite value)
+        {
+            if (sprite==value) return;
+            sprite=value;
+            SetAllDirty();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            Rect box=rectTransform.rect;
+            if (box.width<=0 || box.height<=0) return;
+            var uv=new Vector4(0,0,1,1);
+            if (sprite)
+            {
+                uv=DataUtility.GetOuterUV(sprite);
+                // Center-crop to the rounded frame without stretching the kitchen.
+                float ratio=box.width*sprite.rect.height/(box.height*sprite.rect.width);
+                if (ratio<1)
+                {
+                    float dx=(uv.z-uv.x)*(1-ratio)*.5f;
+                    uv.x+=dx;
+                    uv.z-=dx;
+                }
+                else
+                {
+                    float dy=(uv.w-uv.y)*(1-1/ratio)*.5f;
+                    uv.y+=dy;
+                    uv.w-=dy;
+                }
+            }
+
+            var center=box.center;
+            float half=Mathf.Min(box.width,box.height)*.5f;
+            float r=Mathf.Min(radius,half);
+            int steps=shape==Shape.Star?10:shape==Shape.Heart?48:36;
+            Point(mesh,box,uv,center,false);
+            for (int i=0;i<steps;i++)
+            {
+                float a=i*2*Mathf.PI/steps;
+                Vector2 normal=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+                Vector2 p;
+                if (shape==Shape.Star)
+                {
+                    normal=new Vector2(-normal.y,normal.x);
+                    p=center+normal*(i%2==0?half:.49f*half);
+                }
+                else if (shape==Shape.Heart)
+                {
+                    float s=Mathf.Sin(a);
+                    p=center+half*new Vector2(-s*s*s,(13*Mathf.Cos(a)-5*Mathf.Cos(2*a)-
+                        2*Mathf.Cos(3*a)-Mathf.Cos(4*a)+2)/16);
+                    normal=(p-center).normalized;
+                }
+                else
+                {
+                    int corner=i/9;
+                    a=(corner+(i%9)/8f)*Mathf.PI*.5f;
+                    normal=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+                    p=new Vector2(corner==0 || corner==3 ? box.xMax-r : box.xMin+r,
+                        corner<2 ? box.yMax-r : box.yMin+r)+normal*r;
+                }
+                Point(mesh,box,uv,p,false);
+                Point(mesh,box,uv,p+normal*1.1f,true);
+            }
+            for (int i=0;i<steps;i++)
+            {
+                int from=1+i*2, to=1+((i+1)%steps)*2;
+                mesh.AddTriangle(0,to,from);
+                mesh.AddTriangle(from,to,to+1);
+                mesh.AddTriangle(from,to+1,from+1);
+            }
+        }
+
+        void Point(VertexHelper mesh, Rect box, Vector4 uv, Vector2 point, bool edge)
+        {
+            float x=Mathf.Clamp01((point.x-box.xMin)/box.width);
+            float y=Mathf.Clamp01((point.y-box.yMin)/box.height);
+            Color tint=Color.Lerp(bottom,color,y);
+            if (edge) tint.a=0;
+            mesh.AddVert(point,tint,new Vector2(Mathf.Lerp(uv.x,uv.z,x),Mathf.Lerp(uv.y,uv.w,y)));
+        }
+    }
+}

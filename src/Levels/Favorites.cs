@@ -25,12 +25,7 @@ namespace LevelBrowser
                     foreach (var level in pack.Levels)
                         if (ActivePins.Contains(level.Key)) list.Add(level);
             }
-            else
-            {
-                var all = packs[n].Levels;
-                list.AddRange(all.FindAll(l => ActivePins.Contains(l.Key)));
-                list.AddRange(all.FindAll(l => !ActivePins.Contains(l.Key)));
-            }
+            else list.AddRange(packs[n].Levels);
             return list;
         }
 
@@ -41,8 +36,6 @@ namespace LevelBrowser
             favorites.Value = string.Join(",", new List<string>(pins).ToArray());
             rows = VisibleLevels(group);
             index = rows.Contains(level) ? rows.IndexOf(level) : Mathf.Max(0,Mathf.Min(index,rows.Count-1));
-            top = Mathf.Min(top,Mathf.Max(0,rows.Count-8));
-            groups = false;
             KeepVisible();
         }
     }

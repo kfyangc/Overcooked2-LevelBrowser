@@ -14,7 +14,11 @@ internal static class Words
         "Pin / unpin|Épingler|Fissa|Anheften|Fijar|Закрепить|Fixar|Przypnij|置顶 / 取消|ピン留め|고정|置頂 / 取消".Split('|'),
         "Normal|Normal|Normale|Normal|Normal|Обычный|Normal|Normalny|正常|通常|일반|正常".Split('|'),
         "Practice|Entraînement|Pratica|Übung|Práctica|Практика|Treino|Trening|练习|練習|연습|練習".Split('|'),
-        "Survival|Survie|Sopravvivenza|Überleben|Supervivencia|Выживание|Sobrevivência|Przetrwanie|生存|サバイバル|생존|生存".Split('|')
+        "Survival|Survie|Sopravvivenza|Überleben|Supervivencia|Выживание|Sobrevivência|Przetrwanie|生存|サバイバル|생존|生存".Split('|'),
+        "Current|Actuel|Attuale|Aktuell|Actual|Сейчас|Atual|Bieżący|当前|現在|현재|目前".Split('|'),
+        "Combo|Combo|Combo|Kombo|Combo|Комбо|Combo|Kombinacja|连击|コンボ|콤보|連擊".Split('|'),
+        "Orders|Commandes|Ordini|Bestellungen|Pedidos|Заказы|Pedidos|Zamówienia|订单|注文|주문|訂單".Split('|'),
+        "Preview|Aperçu|Anteprima|Vorschau|Vista previa|Просмотр|Prévia|Podgląd|预览|プレビュー|미리보기|預覽".Split('|')
     };
     static int language;
     internal static void Refresh() { language = (int)Localization.GetLanguage(); }

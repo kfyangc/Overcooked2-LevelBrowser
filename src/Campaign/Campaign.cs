@@ -37,22 +37,33 @@ namespace LevelBrowser
                 if (!b || !b.selecting || b.pending == null || !Host ||
                     !__instance.transform.IsChildOf(b.selecting.transform)) return true;
                 var level = b.pending;
+                b.SetPicker("");
                 b.pending = null;
                 b.selecting = null;
                 if (__instance.DLC != level.Pack.Id || session.DLC != level.Pack.Id ||
                     session.SaveSlot != __instance.Slot || !b.GetSlots(level.Pack).Allowed(level, session.SaveSlot) ||
-                    session.Progress.GetSceneDirectory() != level.Pack.Directory) return true;
+                    session.Progress.GetSceneDirectory() != level.Pack.Directory)
+                {
+                    b.Logger.LogWarning("[Launch] Slot or DLC changed, keeping native campaign for "+level.Key);
+                    return true;
+                }
 
+                b.confirmedSlots[level.Pack.Id]=session.SaveSlot;
+                b.previews[level.Pack.Id]=session.SaveSlot;
                 var save = session.Progress.SaveData;
                 var variant = level.Scene.GetSceneVarient(Players);
                 if (variant == null || string.IsNullOrEmpty(variant.SceneName) ||
                     !Slots.CanPlay(level, save) || !MaskUtils.HasFlag(level.Scene.m_supportedGameModes, b.mode))
+                {
+                    b.Logger.LogWarning("[Launch] Level or mode unavailable after loading "+level.Key);
                     return true;
+                }
 
                 // Preserve the game's mandatory first scene and tutorial sequence.
                 if (session.Progress.LoadFirstScene && !save.IsLevelComplete(session.Progress.FirstSceneIndex))
                 {
-                    if (level.Index == session.Progress.FirstSceneIndex) b.returnKey = level.Key;
+                    b.Logger.LogInfo("[Launch] Native first-scene sequence for "+level.Key);
+                    b.BeginRound(level);
                     return true;
                 }
                 var config = new SessionConfig();
@@ -60,12 +71,15 @@ namespace LevelBrowser
                 config.m_kind = b.mode;
                 session.FillShownMetaDialogStatus();
                 if (!(bool)Setup.Invoke(null, new object[] { session.DLC, save, session.m_shownMetaDialogs, config }))
+                {
+                    b.Logger.LogError("[Launch] Native SetupCoopSession failed for "+level.Key);
                     return true;
+                }
                 ServerGameSetup.Mode = GameMode.Campaign;
                 session.LevelSettings = new GameSession.GameLevelSettings { SceneDirectoryVarientEntry = variant };
                 session.Progress.SetLastLevelEntered(level.Index);
                 GameUtils.GetMetaGameProgress().SetLastPlayedTheme(level.Scene.Theme);
-                b.returnKey = level.Key;
+                b.BeginRound(level);
                 Load.Invoke(null, new object[] { (uint)level.Index, (uint)Players, GameState.LoadKitchen, GameState.RunKitchen });
                 if (T17FrontendFlow.Instance) T17FrontendFlow.Instance.HideWaitingForPlayers();
                 ___m_bTriggeredLoad = true;
@@ -85,18 +99,33 @@ namespace LevelBrowser
             static void Postfix(ref string __result, ref GameState __0, ref GameState __1)
             {
                 var b = instance;
-                if (!b || b.returnKey == null || __0 == GameState.LoadKitchen) return;
+                if (!b || b.returnKey == null) return;
+                if (__0==GameState.LoadKitchen)
+                {
+                    if (b.Current!=null) b.BeginRound(b.Current);
+                    return;
+                }
                 var session = GameUtils.GetGameSession();
                 if (!session || session.DLC + ":" + session.Progress.SaveData.LastLevelEntered != b.returnKey ||
                     __0 != GameState.CampaignMap || __result != session.TypeSettings.WorldMapScene)
                 {
-                    b.returnKey = null;
+                    b.Logger.LogInfo("[Return] Preserving native transition to "+__result);
+                    if (!session || session.DLC+":"+session.Progress.SaveData.LastLevelEntered!=b.returnKey)
+                        b.returnKey=null;
                     return;
                 }
+                if (!b.AllSaved())
+                {
+                    b.mapPending=true;
+                    b.Logger.LogInfo("[Return] Keeping original map: missing local or remote save confirmation.");
+                    return;
+                }
+                b.PrepareFrontend();
+                b.Logger.LogInfo("[Return] Saves confirmed, restoring browser without map.");
                 __result = "StartScreen";
                 __0 = GameState.MainMenu;
                 __1 = GameState.NotSet;
-                b.returning = true;
+
             }
         }
 
@@ -106,6 +135,11 @@ namespace LevelBrowser
             var key = returnKey;
             returnKey = null;
             Open(key);
+            if (chooseAfterReturn)
+            {
+                chooseAfterReturn=false;
+                if (visible && Current?.Key==key) ChooseSave();
+            }
         }
     }
 }

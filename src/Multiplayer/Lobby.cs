@@ -11,7 +11,7 @@ namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        const string ViewKey = "oc2.lb.view.1", ScoreKey = "oc2.lb.score.1";
+        const string ViewKey = "oc2.lb.view.2", ScoreKey = "oc2.lb.score.1";
         // Partial class file order is unspecified. Keep dependent initializers together.
         static readonly Type Status = typeof(GameSession).Assembly.GetType("ConnectionStatus", true);
         static readonly FieldInfo Coordinator = AccessTools.Field(Status, "m_iOnlineMultiplayerSessionCoordinator");
@@ -21,7 +21,33 @@ namespace LevelBrowser
         float pollAfter;
         string sentView, sentScore, seenView, remoteKey;
         bool watching;
-        HashSet<string> sharedPins, hostLocks;
+        const string PickerKey="oc2.lb.picker.2";
+        bool guestPickerOpen;
+        void SetPicker(string value)
+        {
+            if (HasLobby) SteamMatchmaking.SetLobbyMemberData(lobby,PickerKey,value);
+        }
+
+        bool BrowserPickerActive()
+        {
+            if (!HasLobby) return false;
+            var key=SteamMatchmaking.GetLobbyMemberData(lobby,SteamMatchmaking.GetLobbyOwner(lobby),PickerKey);
+            if (string.IsNullOrEmpty(key) || !root) return false;
+            if (packs==null)
+            {
+                Words.Refresh();
+                packs=Pack.Read(T17FrontendFlow.Instance);
+                packs.Insert(0,new Pack { Id=-2,Name=Words.Get(1) });
+            }
+            if (!packs.Exists(pack=>pack.Levels.Exists(level=>level.Key==key))) return false;
+            if (!mapTemplate)
+            {
+                var source=root.transform.Find("FixedAspectRootCanvas/ScreenSpaceCanvas/GameOptions");
+                if (source) CacheTemplate(source.GetComponent<FrontendOptionsMenu>());
+            }
+            return true;
+        }
+        HashSet<string> sharedPins;
         HashSet<string> ActivePins => watching ? sharedPins : pins;
 
         void Publish(string key, string value, ref string previous)
@@ -49,6 +75,9 @@ namespace LevelBrowser
                 if (id != lobby)
                 {
                     LeaveView();
+                    guestSelection=false;
+                    guestPickerOpen=false;
+                    if (!Host) confirmedSlots.Clear();
                     lobby = id;
                     sentView = sentScore = null;
                 }
@@ -58,21 +87,18 @@ namespace LevelBrowser
                 {
                     if (watching) LeaveView();
                     string view = "";
-                    if (visible && root && Current != null)
+                    if (visible && Owner && packs!=null)
                     {
-                        var locks = new List<string>();
-                        for (int i = top; i < Math.Min(rows.Count, top+8); i++)
-                            if (!GetSlots(rows[i].Pack).Allowed(rows[i])) locks.Add(rows[i].Key);
                         var selectedPins = rows.FindAll(l => pins.Contains(l.Key)).ConvertAll(l => l.Key);
-                        view = Current.Key + "|" + (int)mode + "|" + packs[group].Id + "|" +
-                            string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + string.Join(",",locks.ToArray());
+                        view = (Current?.Key ?? "") + "|" + (int)mode + "|" + packs[group].Id + "|" +
+                            string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + EncodeCards();
                     }
                     Publish(ViewKey,view,ref sentView);
                 }
                 else
                 {
                     string view = SteamMatchmaking.GetLobbyMemberData(id,owner,ViewKey);
-                    if (!root || !root.isActiveAndEnabled || string.IsNullOrEmpty(view) || view.Length > 3072)
+                    if (guestPickerOpen || !Owner || !Owner.isActiveAndEnabled || string.IsNullOrEmpty(view) || view.Length > 8000)
                         LeaveView();
                     else if (view != seenView && !Follow(view)) LeaveView();
                 }
@@ -120,6 +146,39 @@ namespace LevelBrowser
             }
         }
 
+        string EncodeCards()
+        {
+            var cards = new List<string>();
+            foreach (var level in rows)
+            {
+                var state = Card(level);
+                int flags = state.Stars + (state.Locked ? 8 : 0) + (state.Owned ? 16 : 0);
+                cards.Add(level.Key+":"+state.Slot+":"+state.Total+":"+flags);
+            }
+            return string.Join(",",cards.ToArray());
+        }
+
+        static Dictionary<string,CardState> DecodeCards(string value)
+        {
+            var incoming = new Dictionary<string,CardState>();
+            if (value.Length==0) return incoming;
+            foreach (var entry in value.Split(','))
+            {
+                var fields = entry.Split(':');
+                int slot,total,flags,dlc,index;
+                if (fields.Length!=5 || !int.TryParse(fields[0],out dlc) || !int.TryParse(fields[1],out index) ||
+                    index<0 || !int.TryParse(fields[2],out slot) || slot<0 || slot>2 ||
+                    !int.TryParse(fields[3],out total) || total<0 || total>65535 ||
+                    !int.TryParse(fields[4],out flags) || flags<0 || flags>31 || (flags&7)>4) return null;
+                string key=dlc+":"+index;
+                if (incoming.ContainsKey(key)) return null;
+                incoming[key]=new CardState {
+                    Slot=slot,Total=total,Stars=flags&7,Locked=(flags&8)!=0,Owned=(flags&16)!=0
+                };
+            }
+            return incoming;
+        }
+
         bool Follow(string view)
         {
             var parts = view.Split('|');
@@ -129,20 +188,28 @@ namespace LevelBrowser
             if (!watching)
             {
                 Words.Refresh();
-                packs = Pack.Read(T17FrontendFlow.Instance);
-                packs.Insert(0,new Pack { Id = -2, Name = Words.Get(1) });
+                if (!mapRoot)
+                {
+                    packs = Pack.Read(T17FrontendFlow.Instance);
+                    packs.Insert(0,new Pack { Id = -2, Name = Words.Get(1) });
+                }
                 progress.Clear();
             }
             int selected = packs.FindIndex(p => p.Id == id);
             if (selected < 0) return false;
             sharedPins = new HashSet<string>(parts[3].Split(','));
-            hostLocks = new HashSet<string>(parts[5].Split(','));
+            var incoming=DecodeCards(parts[5]);
+            if (incoming==null) return false;
+            hostCards.Clear();
+            foreach (var pair in incoming) hostCards.Add(pair.Key,pair.Value);
+            revision++;
             watching = true;
             SelectGroup(selected);
             index = rows.FindIndex(l => l.Key == parts[0]);
-            if (index < 0) return false;
+            if (index < 0 && rows.Count==0 && parts[0].Length==0) index=0;
+            if (index < 0 || rows.Exists(l=>!hostCards.ContainsKey(l.Key))) return false;
             mode = (Kind)kind;
-            top = Mathf.Clamp(scroll,0,Mathf.Max(0,rows.Count-8));
+            top = Mathf.Clamp(scroll,0,LastTop);
             seenView = view;
             if (!visible) Show();
             return true;

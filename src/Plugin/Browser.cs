@@ -8,14 +8,14 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.8")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.10")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
         readonly Harmony hooks = new Harmony("oc2.levelbrowser");
         FrontendRootMenu root;
         Suppressor block;
-        bool visible, groups;
+        bool visible;
         List<Pack> packs;
         List<Level> rows = new List<Level>();
         int group, index, top, opened;
@@ -46,6 +46,12 @@ namespace LevelBrowser
             {
                 if (!__result || !instance) return;
                 instance.root = __instance;
+                instance.guestPickerOpen=false;
+                instance.guestSelection=false;
+                instance.mapReady=false;
+                instance.mapPending=false;
+                instance.mapLaunching=false;
+                instance.mapRoot=null;
                 if (!instance.returning) instance.returnKey = null;
                 try { instance.InstallEntry(); }
                 catch (Exception error) { instance.Logger.LogWarning(error); }
@@ -114,6 +120,8 @@ namespace LevelBrowser
                 SelectGroup(restoreKey != null && group < packs.Count ? group : 1);
                 if (restoreKey == null)
                 {
+                    previews.Clear();
+                    confirmedSlots.Clear();
                     mode = GameModes.Kind.Campaign;
                     index = rows.IndexOf(packs[1].Levels[0]);
                 }
@@ -133,8 +141,8 @@ namespace LevelBrowser
             opened = Time.frameCount;
             visible = true;
             ShowPanel();
-            if (visible && watching && root.CachedEventSystem)
-                block = root.CachedEventSystem.Disable(this);
+            if (visible && watching && Owner.CachedEventSystem)
+                block = Owner.CachedEventSystem.Disable(this);
         }
 
         void Close()
@@ -146,7 +154,7 @@ namespace LevelBrowser
         void PanelHidden()
         {
             visible = false;
-            if (block != null && root && root.CachedEventSystem) root.CachedEventSystem.ReleaseSuppressor(block);
+            if (block != null && Owner && Owner.CachedEventSystem) Owner.CachedEventSystem.ReleaseSuppressor(block);
             else block?.Release();
             block = null;
         }
@@ -155,27 +163,28 @@ namespace LevelBrowser
         {
             group = n;
             rows = VisibleLevels(n);
-            groups = false;
             top = index = 0;
         }
 
         void KeepVisible()
         {
-            top = Mathf.Clamp(top,Math.Max(0,index-7),Math.Min(index,Math.Max(0,rows.Count-8)));
+            int row = index/Columns;
+            top = Mathf.Clamp(top,Math.Max(0,row-VisibleRows+1),Math.Min(row,LastTop));
         }
 
         void Update()
         {
             Poll();
-            if (!root || !root.isActiveAndEnabled)
+            if (!Owner || !Owner.isActiveAndEnabled)
             {
                 if (visible) Close();
                 if (!root) { pending = null; selecting = null; resume = false; }
                 return;
             }
-            if (watching) return;
+            if (watching || mapLaunching) return;
             if (!visible)
             {
+                if (mapRoot) return;
                 if (returning) Restore();
                 else if (resume) { resume = false; Show(); }
                 else if (!selecting && Input.GetKeyDown(KeyCode.F8) && !root.IsChildMenuOpen()) Open();
@@ -185,7 +194,10 @@ namespace LevelBrowser
             try
             {
                 if (Current != null && !MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, mode)) CycleMode();
-                if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);
+                if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.JoystickButton8)) NextSlot();
+                else if (Input.GetKeyDown(KeyCode.JoystickButton4)) SelectGroup((group+packs.Count-1)%packs.Count);
+                else if (Input.GetKeyDown(KeyCode.JoystickButton5)) SelectGroup((group+1)%packs.Count);
+                else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);
                 else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();
             }
             catch (Exception error) { PanelFailed("Shortcut",error); }
