@@ -84,7 +84,7 @@ function details() {
   <div class="line">玩家最高分<small>3P 未装 Mod</small></div>
   <table><tr><th>存档</th><th>1P</th><th>2P</th><th>3P</th><th>4P</th></tr>${rows}${current}</table>
   <small>${atlas?'3P 尚未选档，选档后仅共享当前存档分数。':'「当前」为各自选用的存档。3P 仅共享这一行的分数。'}</small>
-  <small>卡片显示 ${role+1}P 的存档 ${slot+1} 成绩<br>锁定状态以房主存档为准</small>
+  <small>卡片星级和解锁状态来自房主的存档 ${slot+1}。</small>
   ${btn('enter',role?'跟随房主选关':atlas?'选择存档 ›':unlocked(l)?'进入厨房 ›':'当前存档未解锁',role||(!atlas&&!unlocked(l)),'primary')}`
 }
 function wall() {
@@ -93,7 +93,7 @@ function wall() {
   $('tabs').innerHTML=atlas?packs.map((p,i)=>btn('pack'+i,p,role,i===pack?'on':'')).join(''):
     '<b>'+packs[sessionPack]+'　·　世界地图</b><small>当前存档已载入</small>'
   $('wall').innerHTML=list.map(l=>{
-    const v=score(l,slot,role)
+    const v=score(l,slot,0)
     return btn('pick'+l.id,kitchen(l)+
       (pins.has(l.id)?'<span class="pin">♥</span>':'')+
       (!unlocked(l)?'<span class="lock">档 '+(slot+1)+' 未解锁</span>':'')+
@@ -136,7 +136,7 @@ function render() {
   $('heading').textContent=show?(atlas?'关卡图鉴':'快速选关'):page==='play'?'厨房体验':page==='save'?'原版选档':atlas?'联机大厅':'世界地图'
   $('switch').hidden=!!role||!['wall','map'].includes(page)
   $('switch').textContent=atlas?'体验地图选关 ›':'查看全局图鉴 ›'
-  $('session').textContent=page==='save'||(atlas&&role===2)?'联机模拟':'存档 '+(slot+1)+' · '+modes[mode]
+  $('session').textContent=page==='save'||role===2?'联机模拟':'房主存档 '+(slot+1)+' · '+modes[mode]
   $('browser').hidden=!show
   $('scene').hidden=show
   if(show) wall()
