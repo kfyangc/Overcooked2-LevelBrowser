@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace LevelBrowser
 {
     // Keep the optional plugin types out of the assembly's load-time dependencies.
-    internal sealed class DiyLibrary
+    internal sealed partial class DiyLibrary
     {
         internal sealed class Kitchen
         {
@@ -223,9 +223,6 @@ namespace LevelBrowser
             if (mismatch) return 3;
             return matching==expected?1:4;
         }
-
-        internal static int MoveSlide(int current,int count,int step) =>
-            count<2?0:(current+count+step)%count;
 
         internal object Context(Collection group) => sharing==null?null:capture.Invoke(sharing,new[]{group.Identity});
 

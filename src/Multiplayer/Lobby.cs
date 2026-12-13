@@ -79,9 +79,10 @@ namespace LevelBrowser
                     guestPickerOpen=false;
                     if (!Host) confirmedSlots.Clear();
                     lobby = id;
-                    sentView = sentScore = null;
+                    sentView = sentScore = sentVersion = null;
                 }
                 if (!id.IsValid() || !id.IsLobby()) return;
+                Publish(VersionKey,Info.Metadata.Version.ToString(),ref sentVersion);
                 var owner = SteamMatchmaking.GetLobbyOwner(id);
                 if (Host)
                 {

@@ -42,16 +42,15 @@ namespace LevelBrowser
             internal bool Diy {get;private set;}
             DiyLibrary library;
             Collection openedSet;
-            int diyIndex, setIndex, slide;
-            float nextSlide, nextCheck, warningUntil;
+            int diyIndex, setIndex;
+            float nextCheck, warningUntil;
             string warning;
-            bool paused, dirtyGrid;
+            bool dirtyGrid;
             bool resetMedals;
             T17Text shortcut;
             T17Button officialButton,diyButton;
-            T17Text officialTitle,diyTitle,backTitle,playTitle,previewTitle,versions,summary;
+            T17Text officialTitle,diyTitle,backTitle,packageVersions,summary;
             GameObject diyBar;
-            PanelGraphic large;
             readonly List<DiyCard> diyCards=new List<DiyCard>();
             readonly List<Collection> displayed=new List<Collection>();
             T17Text filterTitle;
@@ -74,13 +73,8 @@ namespace LevelBrowser
                 backTitle=ActionButton(t,"Collections",0,0,320,()=>{ if (openedSet==null) Official(1); else Back(); });
                 filterTitle=ActionButton(t,"Filter",335,0,320,ChangeFilter);
                 summary=TextAt(t,668,0,580,55,25);
-                Label(ActionButton(t,"Previous",1260,0,130,()=>Advance(-1)),Local("上一张","Prev"));
-                playTitle=ActionButton(t,"Pause",1402,0,184,TogglePause);
-                Label(ActionButton(t,"Next",1598,0,154,()=>Advance(1)),Local("下一张","Next"));
-                var side=heading.transform.parent;
-                large=Box(side,"Preview",17,170,388,223,14,Ice);
-                previewTitle=TextAt(side,17,398,388,47,25);
-                versions=TextAt(side,17,448,388,130,23);
+                packageVersions=TextAt(t,1260,0,472,55,21);
+                CreateVersionTable(heading.transform.parent);
                 var receiver=new GameObject("ThumbnailReceiver",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));
                 receiver.transform.SetParent(board,false);
                 loader=receiver.GetComponent<Image>();
@@ -91,22 +85,20 @@ namespace LevelBrowser
             void DisplayDiy(bool value)
             {
                 Diy=value;
-                Label(shortcut,value?"Q / E    LB / RB    "+Words.Get(16)+"       F / X    "+Local("暂停","Pause"):
+                Label(shortcut,value?"Q / E    "+Local("切换分类","Categories")+"       M / Y    "+Local("筛选","Filter"):
                     "Q / E       LB / RB    DLC       F / X    "+Words.Get(1));
                 diyBar.SetActive(value);
                 for(int i=1;i<packs.Count;i++) packs[i].gameObject.SetActive(!value);
                 ButtonOf(slotTitle).SetActive(!value);
                 ButtonOf(modeTitle).SetActive(!value);
-                SetPreviewArea(value);
+                ShowVersionTable(value);
                 PaintSources();
             }
 
-            void SetPreviewArea(bool show)
+            void ShowVersionTable(bool show)
             {
                 foreach(var tile in tiles) tile.gameObject.SetActive(!show);
-                large.gameObject.SetActive(show);
-                previewTitle.gameObject.SetActive(show);
-                versions.gameObject.SetActive(show);
+                versionTable.SetActive(show);
             }
 
             void PaintSources()
@@ -176,9 +168,6 @@ namespace LevelBrowser
                     return true;
                 }
                 if (!Diy) return false;
-                if (Input.GetKeyDown(KeyCode.JoystickButton4)) Advance(-1);
-                if (Input.GetKeyDown(KeyCode.JoystickButton5)) Advance(1);
-                if (!dirtyGrid&&(Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.JoystickButton2))) TogglePause();
                 if (Input.GetKeyDown(KeyCode.M)||Input.GetKeyDown(KeyCode.JoystickButton3)) ChangeFilter();
                 return true;
             }
@@ -294,7 +283,7 @@ namespace LevelBrowser
                 cards.Clear();
                 diyCards.Clear();
                 bool stack=openedSet==null;
-                SetPreviewArea(stack);
+                ShowVersionTable(stack);
                 ButtonOf(filterTitle).SetActive(stack);
                 int count=stack?displayed.Count:openedSet.Items.Count;
                 diyIndex=stack?Mathf.Clamp(setIndex,0,Math.Max(0,count-1)):0;
@@ -354,7 +343,7 @@ namespace LevelBrowser
                 kitchens.ResetSelection(true);
                 dirtyGrid=false;
                 PaintTab(0,false);
-                ResetSlide();
+                HighlightDiy();
                 LinkSources();
                 Owner.CachedEventSystem.SetSelectedGameObject(count>0?levels[diyIndex].gameObject:diyButton.gameObject);
                 if (count>0) kitchens.ScrollToEntry(levels[diyIndex].gameObject,false);
@@ -363,8 +352,7 @@ namespace LevelBrowser
                 {
                     Label(heading,"DIY");
                     Label(note,filter==0?Local("等待 DIYLevel 加载关卡集","Waiting for DIYLevel"):Local("没有匹配的关卡集","No matches"));
-                    Label(summary,""); Label(versions,""); Label(previewTitle,""); Label(enterTitle,"");
-                    large.Photo(null);
+                    Label(summary,""); Label(packageVersions,""); Label(enterTitle,"");
                 }
             }
 
@@ -375,61 +363,25 @@ namespace LevelBrowser
                 {
                     diyIndex=n;
                     if (openedSet==null) setIndex=n;
-                    ResetSlide();
+                    HighlightDiy();
                     LinkSources();
                 }
                 return true;
             }
 
-            void ResetSlide()
+            void HighlightDiy()
             {
-                slide=0;
                 warning=null;
-                nextSlide=Time.unscaledTime+1;
                 nextCheck=0;
                 for(int i=0;i<diyCards.Count;i++)
                 {
                     var c=diyCards[i];
                     c.face.Fill(i==diyIndex?Amber:Color.white,i==diyIndex?Rgb(0xff8628):Ice);
                     c.title.color=i==diyIndex?Color.white:Ink;
-                    if (openedSet==null&&c.set.Items.Count!=0) c.item=c.set.Items[0];
                     Label(c.count,openedSet==null?c.set.Items.Count+Local(" 关"," lv."):(i+1)+" / "+c.set.Items.Count);
                 }
-                UpdateSlide();
-            }
-
-            void UpdateSlide()
-            {
-                bool canPlay=openedSet==null&&SelectedSet!=null&&SelectedSet.Items.Count>1;
-                Label(playTitle,paused?Local("继续","Play"):Local("暂停","Pause"));
-                ButtonOf(playTitle).SetActive(canPlay);
-                diyBar.transform.Find("Previous").gameObject.SetActive(canPlay);
-                diyBar.transform.Find("Next").gameObject.SetActive(canPlay);
                 if (SelectedSet==null) return;
-                var c=diyCards[diyIndex];
-                if (openedSet==null&&c.item!=null)
-                {
-                    c.item=c.set.Items[slide];
-                    Label(c.count,(slide+1)+" / "+c.set.Items.Count);
-                    Label(previewTitle,c.item.Name);
-                }
                 Label(summary,(openedSet==null?Local("关卡集","Collections"):openedSet.Name)+"    "+(diyIndex+1)+" / "+diyCards.Count);
-            }
-
-            void TogglePause()
-            {
-                paused=!paused;
-                nextSlide=Time.unscaledTime+2;
-                UpdateSlide();
-            }
-
-            void Advance(int step)
-            {
-                if (dirtyGrid||openedSet!=null||SelectedSet==null||SelectedSet.Items.Count<2) return;
-                int count=SelectedSet.Items.Count;
-                slide=MoveSlide(slide,count,step);
-                nextSlide=Time.unscaledTime+2;
-                UpdateSlide();
             }
 
             static int RemotePlayers()
@@ -442,6 +394,7 @@ namespace LevelBrowser
 
             void RefreshReports()
             {
+                if (openedSet==null) RefreshVersionTable();
                 var set=SelectedSet;
                 if (set==null) return;
                 var active=diyCards[diyIndex];
@@ -459,12 +412,12 @@ namespace LevelBrowser
                     }
                     Label(heading,set.Name);
                     Label(note,set.Author+(active.item==null?"":"    v"+set.Version+"    "+set.Items.Count+Local(" 关"," levels")));
-                    Label(versions,report.Details);
+                    Label(packageVersions,report.Details.Replace("\n","    "));
                     Label(enterTitle,active.item==null?Local("房主未安装","Host missing"):Local("浏览关卡","Browse levels"));
-                    if (active.item==null) { large.Photo(null); Label(previewTitle,Local("暂无本地预览","No local preview")); }
                 }
                 else
                 {
+                    Label(packageVersions,"");
                     Label(heading,active.item.Name);
                     if (warning==null||Time.unscaledTime>warningUntil)
                         Label(note,set.Name+"  ·  "+report.Status);
@@ -536,16 +489,6 @@ namespace LevelBrowser
                     c.photo.Photo(item.Image);
                     c.photo.Fill(item.Image?Color.white:Deep,item.Image?Color.white:Ink);
                 }
-                if (openedSet==null)
-                {
-                    large.Photo(selected.Image);
-                    large.Fill(selected.Image?Color.white:Deep,selected.Image?Color.white:Ink);
-                    if (!selected.Image)
-                    {
-                        Label(previewTitle,retryAt.ContainsKey(selected)?Local("无预览图","No preview"):Local("加载中…","Loading…"));
-                    }
-                    else Label(previewTitle,selected.Name);
-                }
             }
 
             void RefreshDiy()
@@ -562,11 +505,6 @@ namespace LevelBrowser
                 }
                 if (diyCards.Count==0) return;
                 RefreshPictures();
-                if (!paused&&openedSet==null&&SelectedSet.Items.Count>1&&now>=nextSlide)
-                {
-                    var item=diyCards[diyIndex].item;
-                    if (item.Image||retryAt.ContainsKey(item)) Advance(1);
-                }
             }
         }
     }
