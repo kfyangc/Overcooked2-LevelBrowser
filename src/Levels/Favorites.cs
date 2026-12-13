@@ -12,7 +12,6 @@ namespace LevelBrowser
         HashSet<string> pins;
         readonly List<string> pinOrder=new List<string>();
         int favoriteFilter;
-        string favoriteQuery="";
         DiyLibrary diyCatalog;
 
         // Keep delimiters in user-provided scene names out of the config list.
@@ -62,19 +61,10 @@ namespace LevelBrowser
                             if (pins.Contains(item.Key))
                                 list.Add(new Level {Key=item.Key,Name=item.Name,DiySet=set,Kitchen=item});
                 }
-                list=OrderedFavorites(pinOrder,list,favoriteFilter);
-                if (favoriteQuery.Length!=0)
-                    list.RemoveAll(level=>!MatchesFavorite(level,favoriteQuery));
-                return list;
+                return OrderedFavorites(pinOrder,list,favoriteFilter);
             }
             else list.AddRange(packs[n].Levels);
             return list;
-        }
-
-        internal static bool MatchesFavorite(Level level,string query)
-        {
-            var origin=level.IsDiy?level.DiySet.Name+" "+level.DiySet.Author:level.Pack.Name;
-            return (level.Name+" "+origin).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
         }
 
         void TogglePin(string key)

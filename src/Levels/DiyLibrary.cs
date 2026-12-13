@@ -26,6 +26,16 @@ namespace LevelBrowser
             internal int Completed=-1;
             internal Report Availability;
             internal readonly List<Kitchen> Items=new List<Kitchen>();
+
+            internal bool MatchesMetadata(string query) => query.Length==0||
+                Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||
+                Author.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
+
+            internal bool Matches(string query) => MatchesMetadata(query)||
+                Items.Exists(k=>k.Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0);
+
+            internal List<Kitchen> Search(string query) => MatchesMetadata(query)?Items:
+                Items.FindAll(k=>k.Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0);
         }
 
         internal readonly List<Collection> Sets=new List<Collection>();

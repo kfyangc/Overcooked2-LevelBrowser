@@ -199,9 +199,21 @@ $mixed = $lookup.Invoke($null,@($order,$available,0))
 Assert-BrowserCheck ($mixed.Count -eq 3 -and $mixed[0] -eq $entry -and $mixed[1] -eq $level) 'Favorites preserve mixed insertion order'
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,1)).Count -eq 1) 'Official favorites filter'
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,2)).Count -eq 2) 'DIY favorites filter'
-$match = $browserType.GetMethod('MatchesFavorite',$flags)
-Assert-BrowserCheck ($match.Invoke($null,@($entry,'chef')) -and $match.Invoke($null,@($entry,'Cafe'))) 'DIY favorites search author and pack'
-Assert-BrowserCheck ($match.Invoke($null,@($level,'story'))) 'Search official content pack'
+$items = $entrySet.GetType().GetField('Items',$flags).GetValue($entrySet)
+foreach ($name in @('Morning','Midnight')) {
+    $item = [Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Kitchen'),$true)
+    $item.GetType().GetField('Name',$flags).SetValue($item,$name)
+    $items.Add($item)
+}
+$match = $entrySet.GetType().GetMethod('Matches',$flags)
+$search = $entrySet.GetType().GetMethod('Search',$flags)
+Assert-BrowserCheck ($match.Invoke($entrySet,@('chef')) -and $match.Invoke($entrySet,@('Cafe'))) 'DIY library matches author and pack'
+Assert-BrowserCheck ($match.Invoke($entrySet,@('NIGHT'))) 'DIY library finds a non-cover kitchen'
+Assert-BrowserCheck (!$match.Invoke($entrySet,@('absent'))) 'Hide nonmatching collections'
+Assert-BrowserCheck ($search.Invoke($entrySet,@('night'))[0] -eq $items[1]) 'Filtered kitchen keeps its original identity'
+Assert-BrowserCheck ($search.Invoke($entrySet,@('absent')).Count -eq 0) 'Empty kitchen search'
+Assert-BrowserCheck ($search.Invoke($entrySet,@('CHEF')).Count -eq 2) 'Author match preserves whole collection'
+Assert-BrowserCheck ($search.Invoke($entrySet,@('')).Count -eq 2) 'Clear restores all kitchens'
 [void]$available.Remove($entry)
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,0)).Count -eq 2) 'Hide unloaded kitchens'
 $available.Insert(0,$entry)

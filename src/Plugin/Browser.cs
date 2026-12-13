@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.13")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.14")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -121,7 +121,6 @@ namespace LevelBrowser
                 packs.Insert(0, new Pack { Id = -2, Name = Words.Get(1) });
                 diyCatalog=null;
                 favoriteFilter=0;
-                favoriteQuery="";
                 int previousTop = top;
                 SelectGroup(restoreKey != null && group < packs.Count ? group : 1);
                 if (restoreKey == null)

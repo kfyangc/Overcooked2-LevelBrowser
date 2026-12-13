@@ -12,7 +12,6 @@ namespace LevelBrowser
             GameObject favoriteBar;
             T17Text emptyFavorites;
             readonly T17Button[] favoriteFilters=new T17Button[3];
-            InputField search;
             Level favoriteKitchen;
             float checkCatalogAt,checkScoresAt,checkReportsAt;
 
@@ -58,31 +57,10 @@ namespace LevelBrowser
                 for(int i=0;i<3;i++)
                 {
                     int filterIndex=i;
-                    var text=ActionButton(t,"Filter"+i,430*i,0,418,()=>FilterFavorites(filterIndex));
+                    var text=ActionButton(t,"Filter"+i,588*i,0,576,()=>FilterFavorites(filterIndex));
                     Label(text,names[i]);
                     favoriteFilters[i]=ButtonOf(text).GetComponent<T17Button>();
                 }
-                var box=Box(t,"FavoriteSearch",1290,0,400,54,14,Ice);
-                box.raycastTarget=true;
-                var input=TextAt(box.transform,14,0,372,54,23);
-                var placeholder=TextAt(box.transform,14,0,372,54,22,Local("搜索关卡、关卡集或作者","Search levels, packs or authors"));
-                placeholder.color=Deep;
-                input.alignment=placeholder.alignment=TextAnchor.MiddleLeft;
-                search=box.gameObject.AddComponent<InputField>();
-                search.targetGraphic=box;
-                search.textComponent=input;
-                search.placeholder=placeholder;
-                search.characterLimit=80;
-                search.text=browser.favoriteQuery;
-                search.onEndEdit.AddListener(value=>Guard(()=>{
-                    if (Diy||browser.group!=0||value.Trim()==browser.favoriteQuery) return;
-                    browser.favoriteQuery=value.Trim();
-                    browser.RefreshFavorites();
-                }));
-                Label(ActionButton(t,"Clear",1696,0,56,()=>{
-                    search.text=browser.favoriteQuery="";
-                    browser.RefreshFavorites();
-                }),"×");
                 favoriteBar.SetActive(false);
                 UpdateFavoriteCount();
             }

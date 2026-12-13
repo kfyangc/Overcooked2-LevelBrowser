@@ -249,6 +249,7 @@ function wall() {
   $('tabs').innerHTML=source===2&&opened?btn('back','‹ 关卡集　/　'+opened.name,role,'on'):tabs.map((p,i)=>btn('pack'+i,p,role,i===views[source].filter?'on':'')).join('')
   const tab=$('tabs').querySelector('.on')
   $('tabs').scrollLeft=tab.offsetLeft-$('tabs').firstChild.offsetLeft-($('tabs').clientWidth-tab.offsetWidth)/2
+  $('query').hidden=source!==2
   $('query').disabled=!!role
   $('query').value=currentView().query
   $('wall').innerHTML=list.map(browsing()?groupCard:card).join('')||'<div class="empty">'+(browsing()?'没有匹配的关卡集':!source&&!pins.size?'还没有收藏的厨房':'没有匹配的厨房')+'</div>'
@@ -399,7 +400,7 @@ function act(key) {
       opened=selected
       opened.view??={query:'',level:null}
       const term=views[2].query.toLowerCase().trim()
-      opened.view.query=term&&opened.items.some(l=>l.name.toLowerCase().includes(term))?term:''
+      opened.view.query=[opened.name,opened.author].some(v=>v.toLowerCase().includes(term))?'':term
       selected=opened.view.level
     } else if(gate(selected)||availability(selected)?.blocked) return
     else if(availability(selected)?.warn) page='warning'

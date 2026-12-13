@@ -56,7 +56,9 @@ namespace LevelBrowser
             T17Text filterTitle;
             int filter;
             string filterSignature;
-            Collection SelectedSet => openedSet??(diyCards.Count==0?null:diyCards[diyIndex].set);
+            Collection SelectedSet => diyCards.Count==0?null:diyCards[diyIndex].set;
+            InputField search;
+            string libraryQuery="", kitchenQuery="";
 
             static GameObject ButtonOf(T17Text title) => title.transform.parent.gameObject;
 
@@ -72,8 +74,9 @@ namespace LevelBrowser
                 var t=diyBar.transform;
                 backTitle=ActionButton(t,"Collections",0,0,320,()=>{ if (openedSet==null) Official(1); else Back(); });
                 filterTitle=ActionButton(t,"Filter",335,0,320,ChangeFilter);
-                summary=TextAt(t,668,0,580,55,25);
-                packageVersions=TextAt(t,1260,0,472,55,21);
+                summary=TextAt(t,668,0,250,55,25);
+                packageVersions=TextAt(t,928,0,350,55,21);
+                CreateDiySearch(t);
                 CreateVersionTable(heading.transform.parent);
                 CreateFavoriteFilters(board);
                 var receiver=new GameObject("ThumbnailReceiver",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));
@@ -81,6 +84,41 @@ namespace LevelBrowser
                 loader=receiver.GetComponent<Image>();
                 loader.enabled=false;
                 DisplayDiy(false);
+            }
+
+            void CreateDiySearch(Transform t)
+            {
+                var box=Box(t,"DiySearch",1290,0,400,54,14,Ice);
+                box.raycastTarget=true;
+                var input=TextAt(box.transform,14,0,372,54,23);
+                var placeholder=TextAt(box.transform,14,0,372,54,22,Local("搜索关卡、关卡集或作者","Search levels, packs or authors"));
+                placeholder.color=Deep;
+                input.alignment=placeholder.alignment=TextAnchor.MiddleLeft;
+                search=box.gameObject.AddComponent<InputField>();
+                search.targetGraphic=box;
+                search.textComponent=input;
+                search.placeholder=placeholder;
+                search.characterLimit=80;
+                search.onEndEdit.AddListener(value=>Guard(()=>SearchDiy(value.Trim())));
+                Label(ActionButton(t,"Clear",1696,0,56,()=>SearchDiy("")),"×");
+            }
+
+            void SearchDiy(string value)
+            {
+                if (!Diy) return;
+                search.text=value;
+                if (openedSet==null)
+                {
+                    if (libraryQuery==value) return;
+                    libraryQuery=value;
+                    setIndex=0;
+                }
+                else
+                {
+                    if (kitchenQuery==value) return;
+                    kitchenQuery=value;
+                }
+                dirtyGrid=true;
             }
 
             void DisplayDiy(bool value)
@@ -173,7 +211,7 @@ namespace LevelBrowser
                     return true;
                 }
                 if (!Diy) return false;
-                if (openedSet!=null&&!dirtyGrid&&(Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.JoystickButton2)))
+                if (openedSet!=null&&!dirtyGrid&&diyCards.Count>0&&(Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.JoystickButton2)))
                     ToggleKitchen(diyCards[diyIndex]);
                 if (Input.GetKeyDown(KeyCode.M)||Input.GetKeyDown(KeyCode.JoystickButton3)) ChangeFilter();
                 return true;
@@ -193,10 +231,11 @@ namespace LevelBrowser
                 {
                     setIndex=diyIndex;
                     openedSet=SelectedSet;
+                    kitchenQuery=openedSet.MatchesMetadata(libraryQuery)?"":libraryQuery;
                     dirtyGrid=true;
                     return;
                 }
-                ConfirmKitchen(openedSet,openedSet.Items[diyIndex]);
+                ConfirmKitchen(openedSet,diyCards[diyIndex].item);
             }
 
             void ConfirmKitchen(Collection set,Kitchen item)
@@ -285,6 +324,7 @@ namespace LevelBrowser
                         displayed.AddRange(delayed);
                     }
                 }
+                if (libraryQuery.Length!=0) displayed.RemoveAll(set=>!set.Matches(libraryQuery));
                 var signature=filter+"|"+string.Join("|",displayed.ConvertAll(s=>s.Uid??s.Name+" "+s.Author).ToArray());
                 if (signature!=filterSignature)
                 {
@@ -309,13 +349,15 @@ namespace LevelBrowser
                 Label(shortcut,stack?"Q / E    "+Local("切换分类","Categories")+"       M / Y    "+Local("筛选","Filter"):
                     "Q / E    "+Local("切换分类","Categories")+"       F / X    "+Words.Get(1));
                 ButtonOf(filterTitle).SetActive(stack);
-                int count=stack?displayed.Count:openedSet.Items.Count;
+                search.text=stack?libraryQuery:kitchenQuery;
+                var items=stack?null:openedSet.Search(kitchenQuery);
+                int count=stack?displayed.Count:items.Count;
                 diyIndex=stack?Mathf.Clamp(setIndex,0,Math.Max(0,count-1)):0;
                 for(int i=0;i<count;i++)
                 {
                     int n=i;
                     var set=openedSet??displayed[i];
-                    var c=new DiyCard {set=set,item=set.Items.Count==0?null:set.Items[stack?0:i]};
+                    var c=new DiyCard {set=set,item=stack?(set.Items.Count==0?null:set.Items[0]):items[i]};
                     diyCards.Add(c);
                     var button=MakeButton(kitchens.m_ContentParent,"DiyCard_"+i,()=>{if (SelectDiy(n,c)) Confirm();});
                     button.OnButtonSelect+=_=>Guard(()=>SelectDiy(n,c));
@@ -380,7 +422,9 @@ namespace LevelBrowser
                 if (count==0)
                 {
                     Label(heading,"DIY");
-                    Label(note,filter==0?Local("等待 DIYLevel 加载关卡集","Waiting for DIYLevel"):Local("没有匹配的关卡集","No matches"));
+                    Label(note,!stack?Local("没有匹配的关卡","No matching levels"):
+                        filter==0&&library.Sets.Count==0?Local("等待 DIYLevel 加载关卡集","Waiting for DIYLevel"):Local("没有匹配的关卡集","No matching collections"));
+                    if (!stack) foreach(var tile in tiles) tile.gameObject.SetActive(false);
                     Label(summary,""); Label(packageVersions,""); Label(enterTitle,"");
                 }
             }
@@ -407,7 +451,7 @@ namespace LevelBrowser
                     var c=diyCards[i];
                     c.face.Fill(i==diyIndex?Amber:Color.white,i==diyIndex?Rgb(0xff8628):Ice);
                     c.title.color=i==diyIndex?Color.white:Ink;
-                    Label(c.count,openedSet==null?c.set.Items.Count+Local(" 关"," lv."):(i+1)+" / "+c.set.Items.Count);
+                    Label(c.count,openedSet==null?c.set.Items.Count+Local(" 关"," lv."):(i+1)+" / "+diyCards.Count);
                 }
                 if (SelectedSet==null) return;
                 Label(summary,(openedSet==null?Local("关卡集","Collections"):openedSet.Name)+"    "+(diyIndex+1)+" / "+diyCards.Count);
