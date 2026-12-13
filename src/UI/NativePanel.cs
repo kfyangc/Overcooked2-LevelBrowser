@@ -41,6 +41,7 @@ namespace LevelBrowser
 
         void DestroyPanel()
         {
+            panel?.CancelPreview();
             if (panel != null && panel.Menu && !panel.canvas) Destroy(panel.Menu.gameObject);
             if (panel!=null && panel.canvas) Destroy(panel.canvas.gameObject);
             panel = null;
@@ -90,7 +91,7 @@ namespace LevelBrowser
             }
         }
 
-        sealed class NativePanel
+        sealed partial class NativePanel
         {
             static readonly Color Ink=Rgb(0x144565), Deep=Rgb(0x216e98), Ice=Rgb(0xeefaff);
             static readonly Color Amber=Rgb(0xff9b33), Rust=Rgb(0xcc661d);
@@ -156,10 +157,10 @@ namespace LevelBrowser
                 Box(t,"Hat",50,16,46,47,23,Color.white);
                 Box(t,"Hat",74,29,39,39,20,Color.white);
                 Box(t,"Seam",48,65,50,4,2,Rgb(0x35acca));
-                var title=TextAt(t,136,4,bannerWidth-166,90,52,Words.Get(0));
+                var title=TextAt(t,136,4,bannerWidth-166,90,52,HasDiy?DiyLibrary.Local("厨房速选","Kitchens"):Words.Get(0));
                 title.alignment=TextAnchor.MiddleLeft;
                 title.color=Color.white;
-                var shortcut=TextAt(board,1290,975,546,51,25,"LB / RB    DLC       F / X    "+Words.Get(1));
+                shortcut=TextAt(board,1060,975,776,51,25,"LB / RB    DLC       F / X    "+Words.Get(1));
                 shortcut.alignment=TextAnchor.MiddleRight;
                 shortcut.color=Ice;
                 return board;
@@ -268,11 +269,12 @@ namespace LevelBrowser
                 Menu.OnHide += Hidden;
                 Menu.m_bShouldBlockParentCancelHandler=true;
                 Menu.NavigateOnUICancel.m_DoThisOnUICancel = new UnityEvent();
-                Menu.NavigateOnUICancel.m_DoThisOnUICancel.AddListener(() => Guard(browser.Close));
+                Menu.NavigateOnUICancel.m_DoThisOnUICancel.AddListener(() => Guard(Back));
 
                 CreateGroups(board);
                 CreateLevels(false);
                 CreateDetails(board);
+                if (HasDiy) CreateSources(board);
             }
 
             BaseMenuBehaviour.BaseMenuBehaviourEvent RootHandler(string method)
@@ -372,7 +374,7 @@ namespace LevelBrowser
                         medal.color=Rgb(0xe39813);
                     }
                 }
-                enterTitle=ActionButton(t,"Enter",20,WallHeight-101,AsideWidth-40,browser.ChooseSave,true);
+                enterTitle=ActionButton(t,"Enter",20,WallHeight-101,AsideWidth-40,Confirm,true);
                 slotTitle=ActionButton(surface,"PreviewSlot",1120,77,424,browser.NextSlot);
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode);
             }
@@ -391,7 +393,7 @@ namespace LevelBrowser
                     int split=value.IndexOf('\n');
                     string stars=split<0?"":value.Substring(split+1);
                     if (split>=0) value=value.Substring(0,split);
-                    if (stars!=medals.text)
+                    if (stars!=medals.text || resetMedals)
                     {
                         Label(medals,stars);
                         Place(text.transform,2,stars.Length==0?0:6,67,stars.Length==0?87:43);
@@ -427,19 +429,22 @@ namespace LevelBrowser
 
             void CreateGroups(Transform body)
             {
-                float width=(Right-Left+10)/browser.packs.Count;
+                int first=HasDiy?1:0;
+                float width=(Right-Left+10)/(browser.packs.Count-first);
                 for (int i=0;i<browser.packs.Count;i++)
                 {
                     int n=i;
-                    var tab=MakeButton(body,"Pack_"+browser.packs[n].Id,()=>browser.SelectGroup(n));
+                    var tab=MakeButton(body,"Pack_"+browser.packs[n].Id,()=>Official(n));
                     packs.Add(tab);
-                    Place(tab.transform,Left+width*i,155,width-10,54);
-                    var face=Face(tab,width-10,54,13,Ice,Ice,Rgb(0x84bdd6));
+                    bool header=i<first;
+                    float w=header?156:width-10;
+                    Place(tab.transform,header?597:Left+width*(i-first),header?77:155,w,54);
+                    var face=Face(tab,w,54,header?27:13,Ice,Ice,Rgb(0x84bdd6));
                     tabs.Add(face);
                     var title=Require<T17Text>(tab.transform,"Title");
                     Configure(title,24);
                     title.horizontalOverflow=HorizontalWrapMode.Wrap;
-                    Place(title.transform,6,2,width-22,50);
+                    Place(title.transform,6,2,w-12,50);
                     Label(title,browser.packs[i].Name);
                     tabTitles.Add(title);
                     tab.OnButtonSelect+=_=>PaintTab(n,true);
@@ -451,7 +456,7 @@ namespace LevelBrowser
 
             void PaintTab(int i,bool hover)
             {
-                bool active=i==boundGroup;
+                bool active=!Diy && i==boundGroup;
                 tabs[i].Fill(hover?Amber:active?Rgb(0x3188b0):Rgb(0xb9e4f4),
                     hover?Rgb(0xf88329):active?Deep:Rgb(0xa5d8ed));
                 tabTitles[i].color=active||hover?Color.white:Ink;
@@ -566,6 +571,7 @@ namespace LevelBrowser
 
             void LinkTabs()
             {
+                if (Diy) return;
                 for (int i=0;i<packs.Count;i++)
                     packs[i].navigation=new Navigation {
                         mode=Navigation.Mode.Explicit,
@@ -573,6 +579,7 @@ namespace LevelBrowser
                         selectOnRight=i+1<packs.Count?packs[i+1]:null,
                         selectOnDown=levels.Count==0?null:levels[browser.index]
                     };
+                if (officialButton) LinkSources();
             }
 
             void LinkColumns()
@@ -627,6 +634,7 @@ namespace LevelBrowser
 
             void Hidden(BaseMenuBehaviour sender)
             {
+                CancelPreview();
                 open = false;
                 if (previousFocus && Owner && Owner.CachedEventSystem)
                     Owner.CachedEventSystem.SetSelectedGameObject(previousFocus);
@@ -650,6 +658,7 @@ namespace LevelBrowser
             {
                 var b = browser;
                 if (!open) return;
+                if (Diy) { RefreshDiy(); return; }
                 if (bound != b.rows)
                 {
                     if (!b.watching || boundGroup != b.group || !bound.SequenceEqual(b.rows)) Rebind();
@@ -668,6 +677,7 @@ namespace LevelBrowser
                 else if (levels.Count>0)
                     b.top=Mathf.Clamp(Mathf.RoundToInt(kitchens.m_ContentParent.anchoredPosition.y/Pitch),0,b.LastTop);
                 UpdateHighlight();
+                if (officialButton) PaintSources();
                 Control="Details";
                 var current=b.Current;
                 var state=current==null?default(CardState):b.Card(current);
@@ -688,6 +698,7 @@ namespace LevelBrowser
                 for (int col=0;col<5;col++)
                 for (int row=0;row<5;row++)
                     UpdateScore(current,state,col,row);
+                resetMedals=false;
                 Label(modeTitle,"Y   "+Words.Get(10+(int)b.mode));
             }
         }

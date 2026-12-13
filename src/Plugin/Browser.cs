@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.10")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.11")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -61,6 +61,7 @@ namespace LevelBrowser
         void InstallEntry()
         {
             Words.Refresh();
+            string label=DiyLibrary.Installed?DiyLibrary.Local("厨房速选","Kitchens"):Words.Get(0);
             foreach (var options in root.GetComponentsInChildren<FrontendCampaignTabOptions>(true))
             {
                 var parent = options.transform.Find("4Options") as RectTransform;
@@ -68,7 +69,7 @@ namespace LevelBrowser
                 var existing = parent.Find("LevelBrowserEntry");
                 if (existing)
                 {
-                    existing.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(Words.Get(0));
+                    existing.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(label);
                     return;
                 }
                 var source = parent.Find("Load Game");
@@ -79,7 +80,7 @@ namespace LevelBrowser
                 clone.name = "LevelBrowserEntry";
                 clone.onClick = new Button.ButtonClickedEvent();
                 clone.onClick.AddListener(() => Open());
-                clone.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(Words.Get(0));
+                clone.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(label);
                 clone.transform.SetSiblingIndex(source.GetSiblingIndex() + 1);
                 // Keep the top edge fixed while the vertical group lays out the extra row.
                 float height = ((RectTransform)source).rect.height;
@@ -193,6 +194,7 @@ namespace LevelBrowser
             if (Time.frameCount == opened) return;
             try
             {
+                if (panel!=null && panel.HandleDiyKeys()) return;
                 if (Current != null && !MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, mode)) CycleMode();
                 if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.JoystickButton8)) NextSlot();
                 else if (Input.GetKeyDown(KeyCode.JoystickButton4)) SelectGroup((group+packs.Count-1)%packs.Count);

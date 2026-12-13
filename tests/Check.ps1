@@ -155,3 +155,16 @@ foreach ($row in $translations) {
     if ($row.Count -ne 12 -or $row -contains '') { throw 'Incomplete translations' }
 }
 Assert-BrowserCheck ($translations.Count -ge 13) 'Language table'
+
+$diy = $plugin.GetType('LevelBrowser.DiyLibrary',$true)
+$move = $diy.GetMethod('MoveSlide',$flags)
+Assert-BrowserCheck ($move.Invoke($null,@(0,1,1)) -eq 0) 'Single kitchen stays still'
+Assert-BrowserCheck ($move.Invoke($null,@(0,6,-1)) -eq 5) 'Previous wraps to last kitchen'
+Assert-BrowserCheck ($move.Invoke($null,@(5,6,1)) -eq 0) 'Carousel returns to its first preview'
+Assert-BrowserCheck ($move.Invoke($null,@(2,6,1)) -eq 3) 'Advance through all kitchens'
+$category = $diy.GetMethod('Category',$flags)
+Assert-BrowserCheck ($category.Invoke($null,@(3,3,$false,$false,$false)) -eq 1) 'All remote players confirmed'
+Assert-BrowserCheck ($category.Invoke($null,@(3,2,$false,$false,$false)) -eq 4) 'Unreported player prevents ready status'
+Assert-BrowserCheck ($category.Invoke($null,@(3,1,$true,$true,$true)) -eq 2) 'Missing package takes priority'
+Assert-BrowserCheck ($category.Invoke($null,@(3,3,$false,$true,$false)) -eq 3) 'Version mismatch prevents ready status'
+Assert-BrowserCheck ($category.Invoke($null,@(3,2,$false,$false,$true)) -eq 4) 'Loading catalog remains pending'

@@ -87,7 +87,7 @@ namespace LevelBrowser
                 {
                     if (watching) LeaveView();
                     string view = "";
-                    if (visible && Owner && packs!=null)
+                    if (visible && Owner && packs!=null && !InDiy)
                     {
                         var selectedPins = rows.FindAll(l => pins.Contains(l.Key)).ConvertAll(l => l.Key);
                         view = (Current?.Key ?? "") + "|" + (int)mode + "|" + packs[group].Id + "|" +
@@ -102,7 +102,7 @@ namespace LevelBrowser
                         LeaveView();
                     else if (view != seenView && !Follow(view)) LeaveView();
                 }
-                if (!visible || Current == null)
+                if (!visible || InDiy || Current == null)
                 {
                     Publish(ScoreKey,"",ref sentScore);
                     remoteKey = null;
