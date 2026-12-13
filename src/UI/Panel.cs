@@ -34,7 +34,7 @@ namespace LevelBrowser
         {
             if (selecting && Time.unscaledTime < deniedUntil)
                 GUI.Box(new Rect(Screen.width/2-150,40,300,38),Words.Get(4)+" · "+Words.Get(2));
-            if (!visible || !root) return;
+            if (!visible || !root || panel != null) return;
             var matrix = GUI.matrix;
             var color = GUI.color;
             int depth = GUI.depth;

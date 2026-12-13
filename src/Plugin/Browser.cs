@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.2")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.3")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -35,6 +35,7 @@ namespace LevelBrowser
         void OnDestroy()
         {
             Close();
+            DestroyPanel();
             hooks.UnpatchSelf();
             instance = null;
         }
@@ -121,11 +122,13 @@ namespace LevelBrowser
             opened = Time.frameCount;
             if (block == null && root.CachedEventSystem) block = root.CachedEventSystem.Disable(this);
             visible = true;
+            ShowPanel();
         }
 
         void Close()
         {
             visible = false;
+            if (panel != null && panel.Container) panel.Container.gameObject.SetActive(false);
             if (block != null && root && root.CachedEventSystem) root.CachedEventSystem.ReleaseSuppressor(block);
             else block?.Release();
             block = null;
@@ -190,9 +193,18 @@ namespace LevelBrowser
                 return;
             }
             if (Time.frameCount == opened) return;
+            if (panel != null)
+            {
+                try { if (panel.Pointer()) return; }
+                catch (Exception error) { PanelFailed(error); }
+            }
             if (Current != null && !MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, mode)) CycleMode();
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1)) Back();
-            else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.JoystickButton0)) Accept();
+            else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.JoystickButton0))
+            {
+                if (panel != null) panel.Submit();
+                else Accept();
+            }
             else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);
             else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();
             else if (Input.GetKeyDown(KeyCode.LeftArrow) || Press(PlayerInputLookup.LogicalButtonID.UILeft)) { groups = true; cursor = group; Move(0); }

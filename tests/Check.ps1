@@ -28,7 +28,9 @@ try {
     }
 } finally { $module.Dispose() }
 
-foreach ($spec in @('FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked',
+foreach ($spec in @('T17Button.SetEventSystem','T17Button.OnSelect','T17Button.OnDeselect',
+        'T17Button.OnSubmit','T17Text.SetNonLocalizedText',
+        'FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked',
         'SaveSlotElement.ServerLoadCampaign','ServerCampaignFlowController.GetNextScene',
         'GameModes.Horde.ServerHordeFlowController.GetNextScene','ServerMessenger.SetupCoopSession',
         'ConnectionStatus.IsHost','ConnectionStatus.IsInSession','PCSaveManager.GetFileAddress')) {

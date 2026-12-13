@@ -110,21 +110,28 @@ namespace LevelBrowser
             return value;
         }
 
+        string ScoreText(Level level, int column, int row)
+        {
+            if (row == 0) return column == 0 ? Words.Get(3) : column+"P";
+            if (column == 0) return Words.Get(4)+" "+row;
+            if (level == null) return "—";
+            var users = ClientUserSystem.m_Users;
+            bool local = users.Count == 0 ? column == 1 :
+                column <= users.Count && users._items[column-1].IsLocal;
+            if (local) return GetSlots(level.Pack).Score(level,row-1);
+            return remoteKey == level.Key ? remote[column-1,row-1] ?? "—" : "—";
+        }
+
         void Scores(Level level)
         {
-            var slots = GetSlots(level.Pack);
-            var users = ClientUserSystem.m_Users;
             for (int column = 0; column <= 4; column++)
             {
-                bool local = column > 0 && (users.Count == 0 ? column == 1 :
-                    column <= users.Count && users._items[column-1].IsLocal);
                 float x = column == 0 ? 1434 : 1498 + 53*(column-1);
                 float width = column == 0 ? 63 : 52;
-                Cell(new Rect(x,487,width,33),column == 0 ? Words.Get(3) : column+"P",Deep,18);
+                Cell(new Rect(x,487,width,33),ScoreText(level,column,0),Deep,18);
                 for (int i = 0; i < 3; i++)
                 {
-                    string value = column == 0 ? Words.Get(4)+" " +(i+1) : local ? slots.Score(level,i) :
-                        remoteKey == level.Key ? remote[column-1,i] ?? "—" : "—";
+                    string value = ScoreText(level,column,i+1);
                     Cell(new Rect(x,521+i*54,width,53),value,column == 0 ? Deep : Blue,16);
                 }
             }
