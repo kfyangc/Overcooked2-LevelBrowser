@@ -92,8 +92,79 @@ namespace LevelBrowser
 
         sealed class NativePanel
         {
-            static readonly Color Blue = new Color32(90,150,188,255);
-            static readonly Color Deep = new Color32(55,111,145,255);
+            static readonly Color Ink=Rgb(0x144565), Deep=Rgb(0x216e98), Ice=Rgb(0xeefaff);
+            static readonly Color Amber=Rgb(0xff9b33), Rust=Rgb(0xcc661d);
+            static Color Rgb(int hex) => new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
+            const float Pitch=235, CardWidth=310, CardHeight=219, WallTop=228;
+            const float Left=84, Right=1836, Aside=1414, AsideWidth=Right-Aside;
+            const float PhotoWidth=CardWidth-16, PhotoHeight=170;
+            const float GridWidth=4*CardWidth+3*16, WallHeight=VisibleRows*Pitch-16;
+            readonly List<PanelGraphic> tabs=new List<PanelGraphic>();
+            readonly List<T17Text> tabTitles=new List<T17Text>();
+            PanelGraphic enterFace;
+            int highlighted=-1;
+
+            static PanelGraphic Box(Transform parent,string name,float x,float y,float w,float h,float radius,
+                Color top,Color? bottom=null,PanelGraphic.Shape shape=PanelGraphic.Shape.Box)
+            {
+                var go=new GameObject(name,typeof(RectTransform),typeof(CanvasRenderer),typeof(PanelGraphic));
+                go.layer=parent.gameObject.layer;
+                go.transform.SetParent(parent,false);
+                Place(go.transform,x,y,w,h);
+                var graphic=go.GetComponent<PanelGraphic>();
+                graphic.raycastTarget=false;
+                graphic.radius=radius;
+                graphic.shape=shape;
+                graphic.Fill(top,bottom??top);
+                return graphic;
+            }
+
+            static PanelGraphic Face(T17Button button,float w,float h,float radius,Color top,Color bottom,Color depth)
+            {
+                var shadow=Box(button.transform,"Depth",0,5,w,h,radius,depth);
+                shadow.transform.SetAsFirstSibling();
+                var face=Box(button.transform,"Face",0,0,w,h,radius,top,bottom);
+                face.transform.SetSiblingIndex(1);
+                face.raycastTarget=true;
+                button.targetGraphic=face;
+                return face;
+            }
+
+            RectTransform CreateBoard(RectTransform body)
+            {
+                body.GetComponent<Image>().enabled=false;
+                body.Find("HeaderBacker").gameObject.SetActive(false);
+                var stage=new GameObject("CardBoard",typeof(RectTransform));
+                stage.layer=body.gameObject.layer;
+                var board=(RectTransform)stage.transform;
+                board.SetParent(Menu.transform,false);
+                board.anchorMin=board.anchorMax=board.pivot=new Vector2(.5f,.5f);
+                board.sizeDelta=new Vector2(1920,1080);
+                board.anchoredPosition=Vector2.zero;
+                Box(board,"Backdrop",-1600,-800,5120,2680,0,Rgb(0x318f93),Rgb(0x00112d)).raycastTarget=true;
+                Box(board,"Depth",48,68,1824,888,36,Rgb(0x092e45));
+                Box(board,"Rim",48,56,1824,888,36,Rgb(0xf3fdff));
+                Box(board,"Panel",55,63,1810,874,30,Rgb(0xe6f8ff),Rgb(0x90cde9));
+                float bannerWidth=Words.Get(0).Length<=6?436:560;
+                var banner=Box(board,"Banner",30,31,bannerWidth,100,22,Rgb(0x48d0e1),Rgb(0x2099be));
+                var lip=Box(board,"BannerDepth",30,38,bannerWidth,100,22,Deep);
+                lip.transform.SetSiblingIndex(banner.transform.GetSiblingIndex());
+                banner.transform.localRotation=lip.transform.localRotation=Quaternion.Euler(0,0,1);
+                var t=banner.transform;
+                Box(t,"Hat",48,45,50,32,6,Color.white);
+                Box(t,"Hat",33,29,39,39,20,Color.white);
+                Box(t,"Hat",50,16,46,47,23,Color.white);
+                Box(t,"Hat",74,29,39,39,20,Color.white);
+                Box(t,"Seam",48,65,50,4,2,Rgb(0x35acca));
+                var title=TextAt(t,136,4,bannerWidth-166,90,52,Words.Get(0));
+                title.alignment=TextAnchor.MiddleLeft;
+                title.color=Color.white;
+                var shortcut=TextAt(board,1290,975,546,51,25,"LB / RB    DLC       F / X    "+Words.Get(1));
+                shortcut.alignment=TextAnchor.MiddleRight;
+                shortcut.color=Ice;
+                return board;
+            }
+
             readonly Browser browser;
             readonly BaseMenuBehaviour Owner;
             internal Transform canvas;
@@ -101,11 +172,10 @@ namespace LevelBrowser
             internal string Control = "GameOptions";
             T17ScrollView kitchens;
             T17Button template;
-            const float Pitch = 164f;
             T17Text caption, note, modeTitle, slotTitle, heading, enterTitle;
             int drawnRevision, shownRevision=-1, shownPlayers;
             readonly T17Text[,] cells = new T17Text[5,5];
-            readonly Image[,] tiles = new Image[5,5];
+            readonly PanelGraphic[,] tiles = new PanelGraphic[5,5];
             readonly List<T17Button> packs = new List<T17Button>();
             readonly List<T17Button> levels = new List<T17Button>();
             List<Level> bound;
@@ -130,23 +200,6 @@ namespace LevelBrowser
                 return rect;
             }
 
-            static Image ImageAt(Transform parent, string name, Color color, Image source = null)
-            {
-                var go = new GameObject(name, typeof(RectTransform), typeof(T17Image));
-                go.layer = parent.gameObject.layer;
-                go.transform.SetParent(parent,false);
-                var image = go.GetComponent<T17Image>();
-                image.color = color;
-                if (source)
-                {
-                    image.sprite = source.sprite;
-                    image.type = source.type;
-                    image.material = source.material;
-                    image.preserveAspect = source.preserveAspect;
-                }
-                return image;
-            }
-
             static void Label(T17Text label, string value)
             {
                 if (label.m_bNeedsLocalization || label.text != value) label.SetNonLocalizedText(value);
@@ -162,6 +215,7 @@ namespace LevelBrowser
                 text.fontSize = size;
                 text.raycastTarget = false;
                 text.supportRichText = false;
+                text.color=Ink;
                 text.gameObject.SetActive(true);
             }
 
@@ -190,13 +244,15 @@ namespace LevelBrowser
                 if (friends) Menu.transform.SetSiblingIndex(friends.GetSiblingIndex());
 
                 var body = Require<RectTransform>(Menu.transform,"SettingsBody");
-                Label(Require<T17Text>(body,"HeaderBacker/Header"),Words.Get(0));
+                Control="CardBoard";
+                var board=CreateBoard(body);
                 foreach (var name in new[] {"ContentConsole","Cancel","Confirm","VersionNumber"})
                 {
                     var item = body.Find(name);
                     if (item) item.gameObject.SetActive(false);
                 }
                 kitchens = Require<T17ScrollView>(body,"ContentPC");
+                kitchens.transform.SetParent(board,false);
                 Menu.m_ScrollView = kitchens;
                 while (kitchens.m_ContentParent.childCount != 0)
                     DestroyImmediate(kitchens.m_ContentParent.GetChild(0).gameObject);
@@ -214,9 +270,9 @@ namespace LevelBrowser
                 Menu.NavigateOnUICancel.m_DoThisOnUICancel = new UnityEvent();
                 Menu.NavigateOnUICancel.m_DoThisOnUICancel.AddListener(() => Guard(browser.Close));
 
-                CreateGroups(body);
+                CreateGroups(board);
                 CreateLevels(false);
-                CreateDetails(body);
+                CreateDetails(board);
             }
 
             BaseMenuBehaviour.BaseMenuBehaviourEvent RootHandler(string method)
@@ -232,18 +288,25 @@ namespace LevelBrowser
                 view.gameObject.SetActive(true);
                 view.m_ContentIsDynamic = true;
                 view.m_bSelectTopElementOnShow = false;
-                Place(view.transform,62,214,1324,VisibleRows*Pitch-6);
-                float divider = 1f - 28f/1324;
-                view.m_ViewPort.anchorMax = new Vector2(divider,1);
-                ((RectTransform)view.m_VerticalScrollBar.transform).anchorMin = new Vector2(divider,0);
+                const float width=GridWidth+29;
+                Place(view.transform,Left,WallTop,width,WallHeight+6);
+                view.m_ViewPort.anchorMax=new Vector2(GridWidth/width,1);
+                var bar=view.m_VerticalScrollBar;
+                ((RectTransform)bar.transform).anchorMin=new Vector2((GridWidth+12)/width,0);
+                bar.GetComponent<Image>().color=Rgb(0x98cfe5);
+                bar.transition=Selectable.Transition.None;
+                // The prefab references the handle rect, not a target graphic.
+                var handle=bar.handleRect.GetComponent<Image>();
+                handle.color=Deep;
+                bar.targetGraphic=handle;
                 var content = view.m_ContentParent;
                 DestroyImmediate(content.GetComponent<VerticalLayoutGroup>());
                 var grid = content.gameObject.AddComponent<T17GridLayoutGroup>();
                 grid.ourPadding = new RectOffset();
                 grid.constraint = T17GridLayoutGroup.Constraint.FixedColumnCount;
                 grid.constraintCount = grid.m_CellCountX = Columns;
-                grid.cellSize = new Vector2(316,Pitch-6);
-                grid.spacing = new Vector2(9,6);
+                grid.cellSize = new Vector2(CardWidth,CardHeight);
+                grid.spacing = new Vector2(16,Pitch-CardHeight);
                 grid.scalingFactor = Vector2.one;
                 var fit = content.GetComponent<ContentSizeFitter>() ?? content.gameObject.AddComponent<ContentSizeFitter>();
                 fit.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
@@ -260,38 +323,81 @@ namespace LevelBrowser
                 return text;
             }
 
-            T17Text ActionButton(Transform surface,string name,float x,float y,float width,Action click)
+            T17Text ActionButton(Transform surface,string name,float x,float y,float width,Action click,bool primary=false)
             {
-                var button = MakeButton(surface,name,click);
-                Place(button.transform,x,y,width,55);
-                button.navigation = new Navigation { mode = Navigation.Mode.None };
-                var title = Require<T17Text>(button.transform,"Title");
-                Configure(title,25);
-                Place(title.transform,4,0,width-8,55);
+                var button=MakeButton(surface,name,click);
+                float h=primary?72:57;
+                Place(button.transform,x,y,width,h);
+                button.navigation=new Navigation { mode=Navigation.Mode.None };
+                var face=primary
+                    ? Face(button,width,h,17,Rgb(0xffb745),Amber,Rust)
+                    : Face(button,width,h,28,Rgb(0x358cb3),Deep,Rgb(0x17557d));
+                if (primary) enterFace=face;
+                button.OnButtonPointerEnter+=_=>face.canvasRenderer.SetColor(new Color(.87f,.94f,1f));
+                button.OnButtonPointerExit+=_=>face.canvasRenderer.SetColor(Color.white);
+                var title=Require<T17Text>(button.transform,"Title");
+                Configure(title,primary?32:25);
+                title.color=Color.white;
+                Place(title.transform,12,0,width-24,h);
                 return title;
             }
 
+            readonly T17Text[,] medalLabels=new T17Text[5,5];
+
             void CreateDetails(Transform surface)
             {
-                Control = "Scores";
-                const int left=1410;
-                var frame = ImageAt(surface,"PlayerProgress",new Color(.14f,.4f,.56f,.4f));
-                Place(frame.transform,left,214,450,486);
-                heading = TextAt(surface,left+10,222,430,44,32);
-                note = TextAt(surface,left+6,267,438,52,21);
-                for (int col=0; col<5; col++)
-                for (int row=0; row<5; row++)
+                Control="Scores";
+                Box(surface,"Depth",Aside,WallTop+6,AsideWidth,WallHeight,23,Rgb(0x6eaacc));
+                var frame=Box(surface,"PlayerProgress",Aside,WallTop,AsideWidth,WallHeight,23,Color.white,Ice);
+                var t=frame.transform;
+                heading=TextAt(t,20,16,AsideWidth-40,60,36);
+                heading.alignment=TextAnchor.MiddleLeft;
+                note=TextAt(t,20,79,AsideWidth-40,62,22);
+                note.alignment=TextAnchor.MiddleLeft;
+                note.color=Rgb(0x427892);
+                Box(t,"Divider",20,151,AsideWidth-40,2,1,Rgb(0xcde7f1));
+                for (int col=0;col<5;col++)
+                for (int row=0;row<5;row++)
                 {
-                    int width = col == 0 ? 98 : 84;
-                    int height = row == 0 ? 40 : 62;
-                    var tile = tiles[col,row] = ImageAt(surface,"Score",Deep);
-                    Place(tile.transform,left+8+(col == 0 ? 0 : 98+(col-1)*84),
-                        322+(row == 0 ? 0 : 40+(row-1)*62),width-2,height-2);
-                    cells[col,row] = TextAt(tile.transform,1,0,width-4,height-2,23);
+                    float w=col==0?88:75;
+                    float h=row==0?54:row==4?60:91;
+                    bool header=col==0||row==0;
+                    var tile=tiles[col,row]=Box(t,"Score",17+(col==0?0:88+(col-1)*75),
+                        172+(row==0?0:54+(row-1)*91),w-4,h-4,8,Deep);
+                    var cell=cells[col,row]=TextAt(tile.transform,2,0,w-8,h-4,header?22:24);
+                    if (header) cell.color=Color.white;
+                    else if (row<4)
+                    {
+                        var medal=medalLabels[col,row]=TextAt(tile.transform,1,46,w-6,27,16);
+                        medal.color=Rgb(0xe39813);
+                    }
                 }
-                enterTitle = ActionButton(surface,"Enter",left+12,630,426,browser.ChooseSave);
-                slotTitle = ActionButton(surface,"PreviewSlot",1120,63,440,browser.NextSlot);
-                modeTitle = ActionButton(surface,"Mode",1570,63,286,browser.CycleMode);
+                enterTitle=ActionButton(t,"Enter",20,WallHeight-101,AsideWidth-40,browser.ChooseSave,true);
+                slotTitle=ActionButton(surface,"PreviewSlot",1120,77,424,browser.NextSlot);
+                modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode);
+            }
+
+            void UpdateScore(Level level,CardState state,int col,int row)
+            {
+                bool active=row==state.Slot+1 && level!=null;
+                Color fill=row==0?Deep:col==0?(active?Rust:Deep):active?Rgb(0xffedbe):
+                    row==4?Rgb(0xc9f1e6):Rgb(0xdceff9);
+                tiles[col,row].Fill(fill,fill);
+                string value=browser.ScoreText(level,col,row);
+                var text=cells[col,row];
+                var medals=medalLabels[col,row];
+                if (medals)
+                {
+                    int split=value.IndexOf('\n');
+                    string stars=split<0?"":value.Substring(split+1);
+                    if (split>=0) value=value.Substring(0,split);
+                    if (stars!=medals.text)
+                    {
+                        Label(medals,stars);
+                        Place(text.transform,2,stars.Length==0?0:6,67,stars.Length==0?87:43);
+                    }
+                }
+                Label(text,value);
             }
 
             void Guard(Action action)
@@ -306,6 +412,11 @@ namespace LevelBrowser
                 Control = name;
                 var button = Instantiate(template,parent,false);
                 button.name = name;
+                // Replace the settings row artwork while keeping T17 input and audio.
+                button.transition=Selectable.Transition.None;
+                var animator=button.GetComponent<Animator>();
+                if (animator) animator.enabled=false;
+                button.GetComponent<Image>().enabled=false;
                 button.m_bShowTooltip = false;
                 button.onClick = new Button.ButtonClickedEvent();
                 button.onClick.AddListener(() => Guard(click));
@@ -316,26 +427,56 @@ namespace LevelBrowser
 
             void CreateGroups(Transform body)
             {
-                float width = 1800f / browser.packs.Count;
+                float width=(Right-Left+10)/browser.packs.Count;
                 for (int i=0;i<browser.packs.Count;i++)
                 {
                     int n=i;
                     var tab=MakeButton(body,"Pack_"+browser.packs[n].Id,()=>browser.SelectGroup(n));
                     packs.Add(tab);
-                    Place(tab.transform,60+width*i,151,width-4,56);
+                    Place(tab.transform,Left+width*i,155,width-10,54);
+                    var face=Face(tab,width-10,54,13,Ice,Ice,Rgb(0x84bdd6));
+                    tabs.Add(face);
                     var title=Require<T17Text>(tab.transform,"Title");
-                    Configure(title,25);
-                    Place(title.transform,6,0,width-16,56);
+                    Configure(title,24);
+                    title.horizontalOverflow=HorizontalWrapMode.Wrap;
+                    Place(title.transform,6,2,width-22,50);
                     Label(title,browser.packs[i].Name);
+                    tabTitles.Add(title);
+                    tab.OnButtonSelect+=_=>PaintTab(n,true);
+                    tab.OnButtonDeselect+=_=>PaintTab(n,false);
+                    tab.OnButtonPointerEnter+=_=>PaintTab(n,true);
+                    tab.OnButtonPointerExit+=_=>PaintTab(n,false);
                 }
+            }
+
+            void PaintTab(int i,bool hover)
+            {
+                bool active=i==boundGroup;
+                tabs[i].Fill(hover?Amber:active?Rgb(0x3188b0):Rgb(0xb9e4f4),
+                    hover?Rgb(0xf88329):active?Deep:Rgb(0xa5d8ed));
+                tabTitles[i].color=active||hover?Color.white:Ink;
             }
 
             sealed class Tile
             {
-                internal Image photo, shade;
-                internal T17Text badge, stars, pin;
+                internal PanelGraphic photo, shade, face, heart;
+                internal T17Text badge,title;
+                internal PanelGraphic[] stars=new PanelGraphic[4];
+                internal int rating;
+
+                internal void Highlight(bool active)
+                {
+                    face.Fill(active?Rgb(0xffb841):Color.white,active?Rgb(0xff872a):Ice);
+                    title.color=active?Color.white:Ink;
+                    for (int i=0;i<4;i++)
+                    {
+                        bool lit=i<rating;
+                        stars[i].Fill(lit?Rgb(0xffed6a):active?Rgb(0xffb563):Rgb(0xc5dce8),
+                            lit?Rgb(0xffb119):active?Rgb(0xd56e22):Rgb(0x9fc2d8));
+                    }
+                }
             }
-            readonly List<Tile> cards = new List<Tile>();
+            readonly List<Tile> cards=new List<Tile>();
 
             void CreateLevels(bool live)
             {
@@ -353,28 +494,31 @@ namespace LevelBrowser
                     button.OnButtonSelect += _ => Guard(()=>Select(n));
                     button.OnButtonPointerEnter += _ => Guard(()=>Select(n));
                     levels.Add(button);
-                    var title=Require<T17Text>(button.transform,"Title");
-                    Configure(title,25);
-                    Place(title.transform,11,111,150,34);
-                    title.alignment=TextAnchor.MiddleLeft;
-                    Label(title,(boundGroup==0?level.Pack.Name+" ":"")+level.Name);
                     var card=new Tile();
                     cards.Add(card);
-                    card.photo=ImageAt(button.transform,"Kitchen",Color.white);
-                    card.photo.preserveAspect=true;
-                    card.photo.raycastTarget=false;
-                    Place(card.photo.transform,6,11,304,100);
-                    card.shade=ImageAt(button.transform,"Locked",new Color(.05f,.16f,.24f,.67f));
-                    card.shade.raycastTarget=false;
-                    Place(card.shade.transform,6,11,304,100);
-                    card.badge=TextAt(button.transform,13,28,290,64,30);
-                    card.stars=TextAt(button.transform,164,111,140,34,24);
-                    card.stars.color=new Color32(255,230,113,255);
-                    card.pin=TextAt(button.transform,267,9,45,45,33);
-                    card.pin.raycastTarget=true;
-                    var toggle=card.pin.gameObject.AddComponent<Button>();
+                    card.face=Face(button,CardWidth,CardHeight,18,Color.white,Ice,Rgb(0x68a4c4));
+                    var title=card.title=Require<T17Text>(button.transform,"Title");
+                    Configure(title,28);
+                    Place(title.transform,15,178,153,40);
+                    title.alignment=TextAnchor.MiddleLeft;
+                    Label(title,(boundGroup==0?level.Pack.Name+" ":"")+level.Name);
+                    card.photo=Box(button.transform,"Kitchen",8,8,PhotoWidth,PhotoHeight,12,Color.white);
+                    card.shade=Box(button.transform,"Locked",8,8,PhotoWidth,PhotoHeight,12,
+                        new Color(.03f,.24f,.35f,.48f),new Color(.02f,.16f,.25f,.83f));
+                    card.badge=TextAt(button.transform,15,52,280,80,32);
+                    card.badge.color=Color.white;
+                    for (int j=0;j<4;j++)
+                    {
+                        float x=174+31*j;
+                        Box(button.transform,"StarDepth",x,186,28,28,0,new Color(.42f,.29f,.1f,.26f),null,PanelGraphic.Shape.Star);
+                        card.stars[j]=Box(button.transform,"Star",x,184,28,28,0,Ice,null,PanelGraphic.Shape.Star);
+                    }
+                    var pin=Box(button.transform,"Favorite",256,15,39,39,14,Color.white);
+                    pin.raycastTarget=true;
+                    card.heart=Box(pin.transform,"Heart",7,7,25,25,0,Deep,null,PanelGraphic.Shape.Heart);
+                    var toggle=pin.gameObject.AddComponent<Button>();
                     toggle.navigation=new Navigation { mode=Navigation.Mode.None };
-                    toggle.targetGraphic=card.pin;
+                    toggle.targetGraphic=pin;
                     toggle.onClick.AddListener(()=>Guard(()=>browser.Pin(level)));
                     if (live) kitchens.AddNewObject(button.gameObject);
                 }
@@ -391,16 +535,26 @@ namespace LevelBrowser
                     var state=browser.Card(level);
                     var card=cards[i];
                     bool hidden=level.Scene.IsHidden && state.Locked;
-                    card.photo.sprite=hidden?null:level.Preview(playerCount);
-                    card.photo.enabled=card.photo.sprite!=null;
-                    card.shade.enabled=state.Locked;
+                    var sprite=hidden?null:level.Preview(playerCount);
+                    card.photo.Photo(sprite);
+                    card.photo.enabled=sprite!=null;
+                    card.shade.enabled=state.Locked || sprite==null;
                     Label(card.badge,hidden?"?":state.Badge(level));
-                    Label(card.pin,browser.ActivePins.Contains(level.Key)?"★":"☆");
-                    Label(card.stars,new string('★',state.Stars)+new string('☆',4-state.Stars));
+                    var favorite=browser.ActivePins.Contains(level.Key);
+                    card.heart.Fill(favorite?Rgb(0xff6977):Rgb(0xb8ccd9),favorite?Rgb(0xe3394e):Rgb(0x86a4bb));
+                    card.rating=state.Stars;
+                    card.Highlight(i==browser.index);
                 }
-                for (int i=0;i<packs.Count;i++)
-                    packs[i].transform.Find("Title").GetComponent<T17Text>().color =
-                        i==boundGroup ? (Color)new Color32(255,231,138,255) : Color.white;
+                highlighted=browser.index;
+                for (int i=0;i<packs.Count;i++) PaintTab(i,false);
+            }
+
+            void UpdateHighlight()
+            {
+                if (highlighted==browser.index) return;
+                if (highlighted>=0 && highlighted<cards.Count) cards[highlighted].Highlight(false);
+                highlighted=browser.index;
+                if (highlighted>=0 && highlighted<cards.Count) cards[highlighted].Highlight(true);
             }
 
             void Select(int n)
@@ -513,6 +667,7 @@ namespace LevelBrowser
                 }
                 else if (levels.Count>0)
                     b.top=Mathf.Clamp(Mathf.RoundToInt(kitchens.m_ContentParent.anchoredPosition.y/Pitch),0,b.LastTop);
+                UpdateHighlight();
                 Control="Details";
                 var current=b.Current;
                 var state=current==null?default(CardState):b.Card(current);
@@ -526,15 +681,13 @@ namespace LevelBrowser
                     int remembered;
                     bool active=current!=null && !b.watching && b.confirmedSlots.TryGetValue(current.Pack.Id,out remembered) && remembered==state.Slot;
                     Label(slotTitle,current==null?"":"S   "+Words.Get(active?13:16)+"  "+Words.Get(4)+" "+(state.Slot+1)+"    ★ "+state.Total);
+                    bool blocked=current==null || state.Locked || b.watching;
+                    enterFace.Fill(blocked?Rgb(0x82aec0):Rgb(0xffb949),blocked?Rgb(0x6293ae):Rgb(0xf88021));
                     Label(enterTitle,current==null?"":state.Locked?Words.Get(2):Words.Get(7));
                 }
                 for (int col=0;col<5;col++)
                 for (int row=0;row<5;row++)
-                {
-                    tiles[col,row].color=row==0||col==0?Deep:row==state.Slot+1?
-                        (Color)new Color32(49,139,149,255):Blue;
-                    Label(cells[col,row],b.ScoreText(current,col,row));
-                }
+                    UpdateScore(current,state,col,row);
                 Label(modeTitle,"Y   "+Words.Get(10+(int)b.mode));
             }
         }

@@ -28,6 +28,16 @@ try {
     }
     Assert-BrowserCheck $assigned 'ConnectionStatus initialized before lobby lookup'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
+    $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
+    $layout = @{}
+    foreach ($field in $panel.Fields) {
+        if ($field.HasConstant) { $layout[$field.Name] = $field.Constant }
+    }
+    Assert-BrowserCheck ($layout.PhotoWidth -ge 0.9 * $layout.CardWidth -and
+        $layout.PhotoHeight -ge 0.75 * $layout.CardHeight) 'Kitchen fills card width and height'
+    Assert-BrowserCheck ($layout.Left + $layout.GridWidth + 29 -lt $layout.Aside) 'Grid and scrollbar clear the score panel'
+    Assert-BrowserCheck ($layout.WallTop + 2 * $layout.Pitch + $layout.CardHeight + 6 -lt 937) 'Third row and shadow fit inside panel'
+    Assert-BrowserCheck ($module.GetType('LevelBrowser.PanelGraphic').BaseType.Name -eq 'MaskableGraphic') 'Card meshes participate in scroll masking'
     $members = $module.GetMemberReferences() | ForEach-Object { $_.DeclaringType.Name + '.' + $_.Name }
     foreach ($required in @('FrontendOptionsMenu.m_ScrollView','BaseMenuBehaviour.OnShow',
             'BaseMenuBehaviour.OnHide','T17NavigableGrid.m_ContentIsDynamic','T17NavigableGrid.AddNewObject',
