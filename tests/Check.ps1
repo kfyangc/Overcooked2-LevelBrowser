@@ -28,6 +28,17 @@ try {
     }
     Assert-BrowserCheck $assigned 'ConnectionStatus initialized before lobby lookup'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
+    $members = $module.GetMemberReferences() | ForEach-Object { $_.DeclaringType.Name + '.' + $_.Name }
+    foreach ($required in @('FrontendOptionsMenu.m_ScrollView','BaseMenuBehaviour.OnShow',
+            'BaseMenuBehaviour.OnHide','T17NavigableGrid.m_ContentIsDynamic','T17NavigableGrid.AddNewObject',
+            'T17ScrollView.ScrollToEntry','T17Button.OnButtonSelect','T17Button.OnButtonPointerEnter',
+            'Button.set_onClick')) {
+        Assert-BrowserCheck ($members -contains $required) "Native browser binding $required"
+    }
+    foreach ($manual in @('Input.get_mousePosition','Input.get_mouseScrollDelta','Input.GetMouseButtonDown',
+            'RectTransformUtility.RectangleContainsScreenPoint','T17Button.OnSubmit','T17Button.OnSelect')) {
+        Assert-BrowserCheck ($members -notcontains $manual) "No manual routing via $manual"
+    }
     foreach ($library in @('mscorlib','System','System.Core')) {
         $runtime = [Mono.Cecil.ModuleDefinition]::ReadModule("$managed/$library.dll")
         try {
@@ -41,7 +52,10 @@ try {
     }
 } finally { $module.Dispose() }
 
-foreach ($spec in @('T17Button.SetEventSystem','T17Button.OnSelect','T17Button.OnDeselect',
+foreach ($spec in @('FrontendOptionsMenu.Show','FrontendOptionsMenu.Hide','FrontendOptionsMenu.ResetOptions',
+        'FrontendRootMenu.OnMenuShow','FrontendRootMenu.OnMenuHide','FrontendRootMenu.DoNavigateOnUICancel',
+        'T17ScrollView.Show','T17ScrollView.ScrollToEntry','T17ScrollView.ResetSelection',
+        'T17NavigableGrid.ClearContents','T17NavigableGrid.AddNewObject','T17Button.SetEventSystem','T17Button.OnSelect','T17Button.OnDeselect',
         'T17Button.OnSubmit','T17Text.SetNonLocalizedText',
         'FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked',
         'SaveSlotElement.ServerLoadCampaign','ServerCampaignFlowController.GetNextScene',
@@ -54,7 +68,8 @@ foreach ($spec in @('T17Button.SetEventSystem','T17Button.OnSelect','T17Button.O
 $load = $asm.GetType('ServerMessenger').GetMethod('LoadLevel',$flags,$null,
     [Type[]]@([uint32],[uint32],[GameState],[GameState]),$null)
 Assert-BrowserCheck ($null -ne $load) 'Load by level index'
-foreach ($pair in @('SaveSlotElement:m_bTriggeredLoad','T17FrontendFlow:m_CoopGameSessionPrefabs',
+foreach ($pair in @('FrontendOptionsMenu:m_SyncOptions','FrontendOptionsMenu:m_ConsoleTopSelectable',
+        'SaveSlotElement:m_bTriggeredLoad','T17FrontendFlow:m_CoopGameSessionPrefabs',
         'Team17.Online.SteamOnlineMultiplayerSessionCoordinator:m_lobbyId',
         'ConnectionStatus:m_iOnlineMultiplayerSessionCoordinator')) {
     $name,$field = $pair.Split(':')
@@ -98,20 +113,3 @@ foreach ($row in $translations) {
     if ($row.Count -ne 12 -or $row -contains '') { throw 'Incomplete translations' }
 }
 Assert-BrowserCheck ($translations.Count -ge 13) 'Language table'
-$navigation = $plugin.GetType('LevelBrowser.ListNavigation')
-$pointer = $navigation.GetMethod('PointerChanged',$flags)
-Assert-BrowserCheck (!$pointer.Invoke($null,@($false,$false,[single]0))) 'Stationary pointer leaves controller focus alone'
-Assert-BrowserCheck ($pointer.Invoke($null,@($true,$false,[single]0))) 'Hover without clicking'
-Assert-BrowserCheck ($pointer.Invoke($null,@($false,$true,[single]0))) 'Click without prior mouse motion'
-Assert-BrowserCheck ($pointer.Invoke($null,@($false,$false,[single]-1))) 'Wheel updates hovered row'
-function Test-BrowserPosition($Count,$Scroll,$Target,$First,$Selected,$ExpectedTop,$ExpectedIndex) {
-    $values = [object[]]@($Count,8,$Scroll,$Target,$First,$Selected)
-    $navigation.GetMethod('Position',$flags).Invoke($null,$values)
-    Assert-BrowserCheck ($values[4] -eq $ExpectedTop -and $values[5] -eq $ExpectedIndex) "List top $ExpectedTop selection $ExpectedIndex"
-}
-Test-BrowserPosition 42 $false 8 0 7 1 8
-Test-BrowserPosition 42 $false 6 7 7 6 6
-Test-BrowserPosition 42 $true 50 0 2 34 34
-Test-BrowserPosition 42 $true 0 32 38 0 7
-Test-BrowserPosition 3 $true 1 0 2 0 2
-Test-BrowserPosition 0 $false 1 1 1 0 0

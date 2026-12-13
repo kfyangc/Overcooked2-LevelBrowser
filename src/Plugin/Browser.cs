@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.5")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.6")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -18,7 +18,7 @@ namespace LevelBrowser
         bool visible, groups;
         List<Pack> packs;
         List<Level> rows = new List<Level>();
-        int group, cursor, index, top, opened, groupTop;
+        int group, index, top, opened;
         Level Current => rows.Count == 0 ? null : rows[index];
         static int Players => Mathf.Clamp(ClientUserSystem.m_Users.Count, 1, 4);
         static bool Host => !(bool)AccessTools.Method(Status, "IsInSession").Invoke(null, null)
@@ -72,7 +72,7 @@ namespace LevelBrowser
                 var clone = Instantiate(button, parent, false);
                 clone.name = "LevelBrowserEntry";
                 clone.onClick = new Button.ButtonClickedEvent();
-                clone.onClick.AddListener(Open);
+                clone.onClick.AddListener(() => Open());
                 clone.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(Words.Get(0));
                 clone.transform.SetSiblingIndex(source.GetSiblingIndex() + 1);
                 // Keep the top edge fixed while the vertical group lays out the extra row.
@@ -100,35 +100,52 @@ namespace LevelBrowser
             Logger.LogInfo("Story button not found. Use F8 on the main menu.");
         }
 
-        void Open()
+        void Open(string restoreKey = null)
         {
             if (!root || visible || !Host || selecting) return;
-            Words.Refresh();
-            packs = Pack.Read(T17FrontendFlow.Instance);
-            if (packs.Count == 0) { Logger.LogWarning("No campaign directories found"); return; }
-            mode = GameModes.Kind.Campaign;
-            progress.Clear();
-            packs.Insert(0, new Pack { Id = -2, Name = Words.Get(1) });
-            SelectGroup(1);
-            index = rows.IndexOf(packs[1].Levels[0]);
-            Move(0);
-            Show();
+            try
+            {
+                Words.Refresh();
+                packs = Pack.Read(T17FrontendFlow.Instance);
+                if (packs.Count == 0) throw new InvalidOperationException("No campaign directories found");
+                progress.Clear();
+                packs.Insert(0, new Pack { Id = -2, Name = Words.Get(1) });
+                int previousTop = top;
+                SelectGroup(restoreKey != null && group < packs.Count ? group : 1);
+                if (restoreKey == null)
+                {
+                    mode = GameModes.Kind.Campaign;
+                    index = rows.IndexOf(packs[1].Levels[0]);
+                }
+                else
+                {
+                    index = Math.Max(0,rows.FindIndex(l => l.Key == restoreKey));
+                    top = previousTop;
+                }
+                KeepVisible();
+                Show();
+            }
+            catch (Exception error) { PanelFailed("Catalog",error); }
         }
 
         void Show()
         {
             opened = Time.frameCount;
-            heldDirection = 0;
-            inputModule = root.CachedEventSystem ? root.CachedEventSystem.GetComponent<T17StandaloneInputModule>() : null;
-            if (block == null && root.CachedEventSystem) block = root.CachedEventSystem.Disable(this);
             visible = true;
             ShowPanel();
+            if (visible && watching && root.CachedEventSystem)
+                block = root.CachedEventSystem.Disable(this);
         }
 
         void Close()
         {
+            try { panel?.Deactivate(); }
+            finally { PanelHidden(); }
+        }
+
+        void PanelHidden()
+        {
             visible = false;
-            panel?.Deactivate();
             if (block != null && root && root.CachedEventSystem) root.CachedEventSystem.ReleaseSuppressor(block);
             else block?.Release();
             block = null;
@@ -136,86 +153,27 @@ namespace LevelBrowser
 
         void SelectGroup(int n)
         {
-            cursor = group = n;
+            group = n;
             rows = VisibleLevels(n);
             groups = false;
             top = index = 0;
-            ListNavigation.Position(packs.Count,7,false,cursor,ref groupTop,ref cursor);
         }
 
-        void ScrollLevels(int start)
+        void KeepVisible()
         {
-            ListNavigation.Position(rows.Count,8,true,start,ref top,ref index);
-        }
-
-        void Move(int delta)
-        {
-            if (groups)
-                ListNavigation.Position(packs.Count,7,false,cursor+delta,ref groupTop,ref cursor);
-            else
-                ListNavigation.Position(rows.Count,8,false,index+delta,ref top,ref index);
-        }
-
-        void Back()
-        {
-            if (groups) Close();
-            else { groups = true; cursor = group; Move(0); }
-        }
-
-        void Accept()
-        {
-            if (groups) SelectGroup(cursor);
-            else ChooseSave();
-        }
-
-        T17StandaloneInputModule inputModule;
-        int heldDirection;
-        float nextMove;
-
-        static bool Held(PlayerInputLookup.LogicalButtonID id)
-        {
-            var button = PlayerInputLookup.GetUIButton(id);
-            return button != null && (button.JustPressed() || button.IsDown());
-        }
-
-        int Direction()
-        {
-            if (Input.GetKey(KeyCode.LeftArrow) || Held(PlayerInputLookup.LogicalButtonID.UILeft)) return -2;
-            if (Input.GetKey(KeyCode.RightArrow) || Held(PlayerInputLookup.LogicalButtonID.UIRight)) return 2;
-            if (Input.GetKey(KeyCode.DownArrow) || Held(PlayerInputLookup.LogicalButtonID.UIDown)) return 1;
-            if (Input.GetKey(KeyCode.UpArrow) || Held(PlayerInputLookup.LogicalButtonID.UIUp)) return -1;
-            float x = PlayerInputLookup.GetUIValue(PlayerInputLookup.LogicalValueID.MovementX)?.GetValue() ?? 0;
-            float y = PlayerInputLookup.GetUIValue(PlayerInputLookup.LogicalValueID.MovementY)?.GetValue() ?? 0;
-            if (inputModule && inputModule.InvertYAxis) y = -y;
-            if (Mathf.Max(Mathf.Abs(x),Mathf.Abs(y)) < .55f) return 0;
-            if (Mathf.Abs(x) > Mathf.Abs(y)) return x < 0 ? -2 : 2;
-            return y > 0 ? -1 : 1;
-        }
-
-        void Navigate()
-        {
-            int direction = Direction();
-            bool repeat = heldDirection == direction;
-            heldDirection = direction;
-            if (direction == 0 || (repeat && Time.unscaledTime < nextMove)) return;
-            float delay = inputModule ? inputModule.repeatDelay : .4f;
-            float rate = inputModule ? inputModule.inputActionsPerSecond : 8f;
-            nextMove = Time.unscaledTime + (repeat ? 1f/Mathf.Max(1f,rate) : delay);
-            if (direction == -2) { if (!groups) Back(); }
-            else if (direction == 2) { groups = false; Move(0); }
-            else Move(direction);
+            top = Mathf.Clamp(top,Math.Max(0,index-7),Math.Min(index,Math.Max(0,rows.Count-8)));
         }
 
         void Update()
         {
             Poll();
-            if (watching) return;
             if (!root || !root.isActiveAndEnabled)
             {
                 if (visible) Close();
                 if (!root) { pending = null; selecting = null; resume = false; }
                 return;
             }
+            if (watching) return;
             if (!visible)
             {
                 if (returning) Restore();
@@ -224,22 +182,13 @@ namespace LevelBrowser
                 return;
             }
             if (Time.frameCount == opened) return;
-            try { HandleInput(); }
-            catch (Exception error) { PanelFailed("Input", error); }
-        }
-
-        void HandleInput()
-        {
-            if (panel.Pointer()) return;
-            if (Current != null && !MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, mode)) CycleMode();
-            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1)) Back();
-            else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.JoystickButton0))
+            try
             {
-                panel.Submit();
+                if (Current != null && !MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, mode)) CycleMode();
+                if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);
+                else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();
             }
-            else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);
-            else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();
-            else Navigate();
+            catch (Exception error) { PanelFailed("Shortcut",error); }
         }
     }
 }

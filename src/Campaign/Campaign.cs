@@ -105,18 +105,7 @@ namespace LevelBrowser
             returning = false;
             var key = returnKey;
             returnKey = null;
-            int oldTop = top;
-            int oldGroup = group;
-            var oldMode = mode;
-            Open();
-            if (!visible) return;
-            if (oldGroup < packs.Count) SelectGroup(oldGroup);
-            int position = rows.FindIndex(l => l.Key == key);
-            if (position < 0) return;
-            index = position;
-            top = oldTop;
-            Move(0);
-            mode = oldMode;
+            Open(key);
         }
     }
 }
