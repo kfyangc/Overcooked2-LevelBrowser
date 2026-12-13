@@ -46,6 +46,11 @@ namespace LevelBrowser
             {
                 if (!__result || !instance) return;
                 instance.root = __instance;
+                instance.guestPickerOpen=false;
+                instance.guestSelection=false;
+                instance.mapReady=false;
+                instance.mapPending=false;
+                instance.mapRoot=null;
                 if (!instance.returning) instance.returnKey = null;
                 try { instance.InstallEntry(); }
                 catch (Exception error) { instance.Logger.LogWarning(error); }
@@ -114,6 +119,8 @@ namespace LevelBrowser
                 SelectGroup(restoreKey != null && group < packs.Count ? group : 1);
                 if (restoreKey == null)
                 {
+                    previews.Clear();
+                    confirmedSlots.Clear();
                     mode = GameModes.Kind.Campaign;
                     index = rows.IndexOf(packs[1].Levels[0]);
                 }
@@ -133,8 +140,8 @@ namespace LevelBrowser
             opened = Time.frameCount;
             visible = true;
             ShowPanel();
-            if (visible && watching && root.CachedEventSystem)
-                block = root.CachedEventSystem.Disable(this);
+            if (visible && watching && Owner.CachedEventSystem)
+                block = Owner.CachedEventSystem.Disable(this);
         }
 
         void Close()
@@ -146,7 +153,7 @@ namespace LevelBrowser
         void PanelHidden()
         {
             visible = false;
-            if (block != null && root && root.CachedEventSystem) root.CachedEventSystem.ReleaseSuppressor(block);
+            if (block != null && Owner && Owner.CachedEventSystem) Owner.CachedEventSystem.ReleaseSuppressor(block);
             else block?.Release();
             block = null;
         }
@@ -167,7 +174,7 @@ namespace LevelBrowser
         void Update()
         {
             Poll();
-            if (!root || !root.isActiveAndEnabled)
+            if (!Owner || !Owner.isActiveAndEnabled)
             {
                 if (visible) Close();
                 if (!root) { pending = null; selecting = null; resume = false; }
@@ -176,6 +183,7 @@ namespace LevelBrowser
             if (watching) return;
             if (!visible)
             {
+                if (mapRoot) return;
                 if (returning) Restore();
                 else if (resume) { resume = false; Show(); }
                 else if (!selecting && Input.GetKeyDown(KeyCode.F8) && !root.IsChildMenuOpen()) Open();

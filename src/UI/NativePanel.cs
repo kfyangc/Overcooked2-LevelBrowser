@@ -41,7 +41,8 @@ namespace LevelBrowser
 
         void DestroyPanel()
         {
-            if (panel != null && panel.Menu) Destroy(panel.Menu.gameObject);
+            if (panel != null && panel.Menu && !panel.canvas) Destroy(panel.Menu.gameObject);
+            if (panel!=null && panel.canvas) Destroy(panel.canvas.gameObject);
             panel = null;
         }
 
@@ -94,7 +95,8 @@ namespace LevelBrowser
             static readonly Color Blue = new Color32(90,150,188,255);
             static readonly Color Deep = new Color32(55,111,145,255);
             readonly Browser browser;
-            readonly FrontendRootMenu Owner;
+            readonly BaseMenuBehaviour Owner;
+            internal Transform canvas;
             internal FrontendOptionsMenu Menu;
             internal string Control = "GameOptions";
             T17ScrollView kitchens;
@@ -115,7 +117,7 @@ namespace LevelBrowser
             internal NativePanel(Browser owner)
             {
                 browser = owner;
-                Owner = owner.root;
+                Owner = owner.Owner;
             }
 
             static RectTransform Place(Transform t, float x, float y, float w, float h)
@@ -176,10 +178,12 @@ namespace LevelBrowser
             internal void Build()
             {
                 const string path = "FixedAspectRootCanvas/ScreenSpaceCanvas/GameOptions";
-                var source = Require<FrontendOptionsMenu>(Owner.transform,path);
+                var source = browser.mapRoot ? browser.mapTemplate : Require<FrontendOptionsMenu>(Owner.transform,path);
+                if (!browser.mapRoot) browser.CacheTemplate(source);
+                else canvas=browser.MapCanvas();
                 template = Require<T17Button>(source.transform,"SettingsBody/ContentPC/Viewport/Content/ScreenAdjuster");
                 caption = Require<T17Text>(template.transform,"Title");
-                Menu = Instantiate(source,source.transform.parent,false);
+                Menu = Instantiate(source,canvas?canvas:source.transform.parent,false);
                 Menu.name = "OfficialLevelBrowser";
                 Menu.gameObject.SetActive(false);
                 var friends = source.transform.parent.Find("Friends");
@@ -206,6 +210,7 @@ namespace LevelBrowser
                 Menu.OnShow += RootHandler("OnMenuShow");
                 Menu.OnHide += RootHandler("OnMenuHide");
                 Menu.OnHide += Hidden;
+                Menu.m_bShouldBlockParentCancelHandler=true;
                 Menu.NavigateOnUICancel.m_DoThisOnUICancel = new UnityEvent();
                 Menu.NavigateOnUICancel.m_DoThisOnUICancel.AddListener(() => Guard(browser.Close));
 
@@ -218,7 +223,7 @@ namespace LevelBrowser
             {
                 return (BaseMenuBehaviour.BaseMenuBehaviourEvent)Delegate.CreateDelegate(
                     typeof(BaseMenuBehaviour.BaseMenuBehaviourEvent), Owner,
-                    AccessTools.Method(typeof(FrontendRootMenu),method));
+                    AccessTools.Method(Owner.GetType(),method));
             }
 
             void SetupView(T17ScrollView view)
@@ -390,7 +395,7 @@ namespace LevelBrowser
                     card.photo.enabled=card.photo.sprite!=null;
                     card.shade.enabled=state.Locked;
                     Label(card.badge,hidden?"?":state.Badge(level));
-                    Label(card.pin,browser.ActivePins.Contains(level.Key)?"♥":"♡");
+                    Label(card.pin,browser.ActivePins.Contains(level.Key)?"★":"☆");
                     Label(card.stars,new string('★',state.Stars)+new string('☆',4-state.Stars));
                 }
                 for (int i=0;i<packs.Count;i++)
@@ -517,7 +522,9 @@ namespace LevelBrowser
                     shownPlayers=playerCount;
                     Label(heading,current==null?Words.Get(1):current.Pack.Name+"  "+current.Name);
                     Label(note,current==null?"":state.Locked?Hint(current,state):Words.Get(5));
-                    Label(slotTitle,current==null?"":"S   "+Words.Get(16)+"  "+Words.Get(4)+" "+(state.Slot+1)+"    ★ "+state.Total);
+                    int remembered;
+                    bool active=current!=null && !b.watching && b.confirmedSlots.TryGetValue(current.Pack.Id,out remembered) && remembered==state.Slot;
+                    Label(slotTitle,current==null?"":"S   "+Words.Get(active?13:16)+"  "+Words.Get(4)+" "+(state.Slot+1)+"    ★ "+state.Total);
                     Label(enterTitle,current==null?"":state.Locked?Words.Get(2):Words.Get(7));
                 }
                 for (int col=0;col<5;col++)

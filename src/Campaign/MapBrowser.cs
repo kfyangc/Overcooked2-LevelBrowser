@@ -1,0 +1,137 @@
+using System;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+using Team17.Online.Multiplayer.Messaging;
+
+namespace LevelBrowser
+{
+    public sealed partial class Browser
+    {
+        FrontendOptionsMenu mapTemplate;
+        InGameRootMenu mapRoot;
+        bool mapPending, mapReady, chooseAfterReturn;
+        BaseMenuBehaviour Owner => mapRoot ? (BaseMenuBehaviour)mapRoot : root;
+
+        // The frontend scene is gone by the time the compatibility map opens.
+        // Keep only the inactive options prefab, not a live frontend or event system.
+        void CacheTemplate(FrontendOptionsMenu source)
+        {
+            if (mapTemplate) return;
+            var holder = new GameObject("LevelBrowserTemplates",typeof(RectTransform));
+            holder.SetActive(false);
+            holder.transform.SetParent(transform,false);
+            mapTemplate=Instantiate(source,holder.transform,false);
+            mapTemplate.gameObject.SetActive(false);
+        }
+
+        Transform MapCanvas()
+        {
+            var canvas=new GameObject("OfficialLevelCanvas",typeof(RectTransform),typeof(Canvas),
+                typeof(CanvasScaler),typeof(GraphicRaycaster));
+            canvas.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;
+            canvas.GetComponent<Canvas>().sortingOrder=25;
+            var scaler=canvas.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution=new Vector2(1920,1080);
+            scaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
+            return canvas.transform;
+        }
+
+        [HarmonyPatch(typeof(ClientWorldMapFlowController),"OnGameStateChanged")]
+        static class MapState
+        {
+            static void Postfix(Serialisable __1)
+            {
+                var b=instance;
+                if (!b || (b.returnKey==null && !b.guestSelection)) return;
+                if (((GameStateMessage)__1).m_State==GameState.InMap) b.mapReady=true;
+            }
+        }
+
+        [HarmonyPatch(typeof(ClientWorldMapFlowController),"UpdateSynchronising")]
+        static class AfterMapIntro
+        {
+            static void Postfix(System.Collections.IEnumerator ___m_popupRoutine)
+            {
+                var b=instance;
+                if (!b || !b.mapReady || ___m_popupRoutine!=null || !T17InGameFlow.Instance ||
+                    LoadingScreenFlow.IsLoading || T17DialogBoxManager.HasAnyOpenDialogs() ||
+                    GameUtils.RequireManager<SaveManager>().IsSaving) return;
+                var menu=T17InGameFlow.Instance.m_Rootmenu;
+                if (!menu || menu.CurrentGamepadUser==null || !menu.CachedEventSystem || menu.GetCurrentOpenMenu()) return;
+                b.mapReady=false;
+                if (!b.mapTemplate || b.packs==null) return;
+                b.mapRoot=menu;
+                b.progress.Clear();
+                b.revision++;
+                if (!Host) return;
+                b.mapPending=false;
+                b.returnKey=null;
+                b.KeepVisible();
+                b.Show();
+            }
+        }
+
+        [HarmonyPatch(typeof(InGameRootMenu),"DoNavigateOnUICancel")]
+        static class CancelMapPanel
+        {
+            static bool Prefix(InGameRootMenu __instance)
+            {
+                var b=instance;
+                if (!b || !b.visible || b.mapRoot!=__instance) return true;
+                if (!b.watching) b.Close();
+                return false;
+            }
+        }
+
+        void SelectFromMap(Level level)
+        {
+            var session=GameUtils.GetGameSession();
+            var variant=level.Scene.GetSceneVarient(Players);
+            if (!session || variant==null || string.IsNullOrEmpty(variant.SceneName)) return;
+            if (session.DLC!=level.Pack.Id || session.SaveSlot!=PreviewSlot(level.Pack))
+            {
+                // The real save picker belongs to StartScreen.
+                Close();
+                returnKey=level.Key;
+                chooseAfterReturn=returning=true;
+                GameUtils.QuitLevel();
+                return;
+            }
+            var save=session.Progress.SaveData;
+            if (!Slots.CanPlay(level,save) || GameUtils.RequireManager<SaveManager>().IsSaving) return;
+            Close();
+            if (session.GameModeKind!=mode)
+            {
+                session.GameModeKind=mode;
+                session.CommitGameModeSessionConfig();
+            }
+            session.LevelSettings=new GameSession.GameLevelSettings { SceneDirectoryVarientEntry=variant };
+            session.Progress.SetLastLevelEntered(level.Index);
+            GameUtils.GetMetaGameProgress().SetLastPlayedTheme(level.Scene.Theme);
+            BeginRound(level);
+            StartCoroutine(SaveBeforeMapLaunch(session,level,variant.PlayerCount));
+        }
+
+        System.Collections.IEnumerator SaveBeforeMapLaunch(GameSession session,Level level,int players)
+        {
+            var manager=GameUtils.RequireManager<SaveManager>();
+            while (manager.IsSaving) yield return null;
+            if (!session || !mapRoot) yield break;
+            SaveLoadResult? result=null;
+            session.SaveSession(s=>{
+                if (s.Status==SaveSystemStatus.SaveStatus.Complete) result=s.Result;
+            });
+            while (!result.HasValue && session) yield return null;
+            if (!session || !mapRoot) yield break;
+            if (result!=SaveLoadResult.Exists)
+            {
+                returnKey=null;
+                PanelFailed("Map save",new InvalidOperationException(result.ToString()));
+                yield break;
+            }
+            Load.Invoke(null,new object[]{(uint)level.Index,(uint)(players>0?players:Players),GameState.LoadKitchen,GameState.RunKitchen});
+        }
+    }
+}
