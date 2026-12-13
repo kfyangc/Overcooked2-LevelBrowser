@@ -50,6 +50,8 @@ th{background:#287da2;color:white}
 td .stars{display:block;font-size:.76em}
 tr.active td{background:#ffedc1}
 tr.active th{background:#bd6019}
+.session-scores td{height:2.5em;background:#c0eddf;color:#125851}
+.session-scores th{background:#23796f}
 .primary{background:linear-gradient(#ffae41,#fa8024);color:white;font-size:1.16em;box-shadow:0 .2em #c56116;text-shadow:0 1px #bb631c}
 .primary:disabled{background:#6599b0;box-shadow:0 .2em #46758d}
 aside .primary{margin-top:auto}

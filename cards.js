@@ -51,7 +51,7 @@ const currentPack = () => atlas ? pack : sessionPack
 let sessionPack=1
 const unlocked = (l,s=slot) => l.n < (l.pack===1?[28,14,5]:[10,6,2])[s]
 function score(l,s,p) {
-  if(p===2 || !unlocked(l,s)) return null
+  if(!unlocked(l,s)) return null
   const key=l.id+'-'+s
   if(!p && results.has(key)) return results.get(key)
   return 570+((l.n+3)*739+l.pack*71+s*277+p*413)%1450
@@ -70,12 +70,20 @@ function details() {
   const l=selected
   if(!l) return '<p>在其他分组按 F 收藏厨房。</p>'
   const rows=[0,1,2].map(s=>`<tr class="${slot===s?'active':''}"><th>档 ${s+1}</th>${[0,1,2,3].map(p=>{
-    const v=score(l,s,p)
-    return '<td>'+(v?v+stars(v):'—')+'</td>'
+    // Vanilla peers never publish numbered slots or saved stars.
+    const v=p===2?null:score(l,s,p)
+    return '<td>'+(v!=null?v+stars(v):'—')+'</td>'
   }).join('')}</tr>`).join('')
+  // The map session starts after everyone has chosen a save. Model the
+  // vanilla message with a score only, independent of the host's slot.
+  const vanillaScore=l.n<18 ? 720+(l.pack*113+l.n*347)%1250 : null
+  const current=atlas?'':`<tr class="session-scores"><th>当前</th>${[
+    score(l,mapSlot,0),score(l,1,1),vanillaScore,score(l,2,3)
+  ].map(v=>'<td>'+(v??'—')+'</td>').join('')}</tr>`
   return `<div class="line"><strong>${packs[l.pack]} ${l.name}</strong>${btn('pin',pins.has(l.id)?'♥ 已收藏':'♡ 收藏',role)}</div>
-  <div class="line">玩家最高分<small>3P 未同步</small></div>
-  <table><tr><th>存档</th><th>1P</th><th>2P</th><th>3P</th><th>4P</th></tr>${rows}</table>
+  <div class="line">玩家最高分<small>3P 未装 Mod</small></div>
+  <table><tr><th>存档</th><th>1P</th><th>2P</th><th>3P</th><th>4P</th></tr>${rows}${current}</table>
+  <small>${atlas?'3P 尚未选档，选档后仅共享当前存档分数。':'「当前」为各自选用的存档。3P 仅共享这一行的分数。'}</small>
   <small>卡片显示 ${role+1}P 的存档 ${slot+1} 成绩<br>锁定状态以房主存档为准</small>
   ${btn('enter',role?'跟随房主选关':atlas?'选择存档 ›':unlocked(l)?'进入厨房 ›':'当前存档未解锁',role||(!atlas&&!unlocked(l)),'primary')}`
 }
