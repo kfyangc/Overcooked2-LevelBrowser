@@ -253,11 +253,13 @@ namespace LevelBrowser
             void CreateDetails(Transform surface)
             {
                 Control = "KitchenPreview";
+                const int previewHeight = 190;
+                const float scoresTop = ContentTop + previewHeight + 14;
                 var frame = ImageAt(surface,"KitchenPreview",new Color(0.15f,0.32f,0.4f,.25f));
-                Place(frame.transform,1560,ContentTop,300,246);
+                Place(frame.transform,1560,ContentTop,300,previewHeight);
                 preview = ImageAt(frame.transform,"Screenshot",Color.white);
                 preview.preserveAspect = true;
-                Place(preview.transform,10,8,280,230);
+                Place(preview.transform,10,8,280,previewHeight-16);
                 for (int col=0; col<5; col++)
                 for (int row=0; row<4; row++)
                 {
@@ -265,14 +267,14 @@ namespace LevelBrowser
                     int height = row == 0 ? 36 : 58;
                     var tile = ImageAt(surface,"Score",col == 0 || row == 0 ? Deep : Blue);
                     Place(tile.transform,1560+(col == 0 ? 0 : 72+(col-1)*57),
-                        ContentTop+260+(row == 0 ? 0 : 36+(row-1)*58),width-1,height-1);
+                        scoresTop+(row == 0 ? 0 : 36+(row-1)*58),width-1,height-1);
                     var text = cells[col,row] = Instantiate(caption,tile.transform,false);
                     Configure(text,20);
                     Place(text.transform,1,0,width-3,height-1);
                 }
                 note = Instantiate(caption,surface,false);
                 Configure(note,19);
-                Place(note.transform,1560,ContentTop+476,300,42);
+                Place(note.transform,1560,scoresTop+216,300,42);
             }
 
             void Guard(Action action)
