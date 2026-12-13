@@ -37,7 +37,13 @@ h1 svg{width:1.22em}
 .current .stars i{color:#bd672b}
 .pin,.lock{position:absolute;top:.55em;right:.58em;padding:.08em .4em;border-radius:.45em;background:#fff;color:#e64e51}
 .lock{right:auto;left:.58em;color:white;background:#123950d9;font-size:.85em}
-.locked .art{filter:saturate(.4) brightness(.75)}
+.locked .art{filter:saturate(.5) brightness(.65)}
+[hidden]{display:none!important}
+#room{font:inherit;padding:.48em .65em;border-radius:.5em;background:#164962;color:white;border:1px solid #669bb1}
+.mystery{aspect-ratio:260/144;display:grid;place-items:center;background:repeating-linear-gradient(135deg,#257398 0 18px,#20678b 18px 36px);color:white}
+.locked .mystery{filter:none}
+.mystery span{font-size:3.5em}
+.reason{background:#ffebc5;color:#815120;border-radius:.5em;padding:.5em;font-size:.9em}
 aside{background:#ecfaff;border-radius:1em;box-shadow:0 .25em #75aecb;padding:1.08em;display:flex;flex-direction:column;gap:.65em}
 .line{justify-content:space-between}
 .line strong{font-size:1.6em}
@@ -58,13 +64,24 @@ aside .primary{margin-top:auto}
 footer{background:#1c6287;color:white;padding:.65em 2%;border-radius:0 0 1.15em 1.15em;flex-wrap:wrap;gap:.3em 1.25em}
 footer button{padding:.2em}
 kbd{display:inline-block;font:700 .86em sans-serif;border-radius:.32em;padding:.18em .44em;background:white;color:var(--ink);box-shadow:0 .15em #8cb2c8;margin-right:.4em}
-#status{text-align:center;color:#c7e6f1;font-weight:400;font-size:.9em}
+#status{text-align:center;color:#c7e6f1;font-weight:400;font-size:.9em;padding:0 1em .6em}
+#scene button:disabled:not(.primary){opacity:.55}
 @media(min-width:1101px){
-  main{margin:3.8vh auto 2vh}
+  main{margin:2.6vh auto 1.2vh}
   #wall{height:33.6em;max-height:62vh;position:relative}
   .card .art{height:min(7.05em,12.4vh)}
 }
 #wall{position:relative}
+@media(min-width:1101px) and (max-aspect-ratio:19/10){
+  #wall{max-height:59vh}
+  .card .art{height:min(7.05em,11.8vh)}
+  aside{gap:.45em;padding:.8em}
+}
+@media(max-width:760px){
+  #roles{order:5;width:100%;justify-content:space-evenly}
+  #roles button{font-size:.95em}
+  #hint{display:none}
+}
 #scene{text-align:center;padding:1.5em 4%;min-height:55vh}
 #scene .art,#scene .map{max-width:38em;margin:auto;display:block;width:100%}
 #scene p{margin:1.6em 0}
