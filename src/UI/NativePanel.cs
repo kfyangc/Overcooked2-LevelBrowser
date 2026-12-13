@@ -94,13 +94,26 @@ namespace LevelBrowser
             Level shown;
             int playerCount;
             bool dragging;
+            Vector2 previousPointer;
+            GameObject legend;
+            bool restoreLegend;
 
             internal void Activate()
             {
                 focused = null;
                 focusedIndex = -1;
                 dragging = false;
+                previousPointer = Input.mousePosition;
+                restoreLegend = legend && legend.activeSelf;
+                if (restoreLegend) legend.SetActive(false);
                 Container.gameObject.SetActive(true);
+            }
+
+            internal void Deactivate()
+            {
+                if (restoreLegend && legend) legend.SetActive(true);
+                restoreLegend = false;
+                if (Container) Container.gameObject.SetActive(false);
             }
 
             internal NativePanel(Browser owner)
@@ -166,6 +179,7 @@ namespace LevelBrowser
             internal void Build()
             {
                 var canvas = Require<Canvas>(Owner.transform,"FixedAspectRootCanvas/ScreenSpaceCanvas");
+                legend = Require<Transform>(canvas.transform,"Legend").gameObject;
                 var backdrop = Require<Image>(canvas.transform,"GameOptions");
                 var options = backdrop.transform;
                 var background = Require<Image>(options,"SettingsBody");
@@ -231,9 +245,13 @@ namespace LevelBrowser
                 note = Instantiate(caption,surface,false);
                 Configure(note,19);
                 Place(note.transform,1560,686,300,42);
-                actions[0] = ButtonAt(surface,"Accept",70,875,220,54,28);
-                actions[1] = ButtonAt(surface,"Back",300,875,220,54,28);
-                actions[2] = ButtonAt(surface,"Favorite",530,875,340,54,28);
+                var strip = Require<Image>(legend.transform,"Background");
+                var footer = ImageAt(surface,"BrowserLegend",strip.color,strip);
+                Place(footer.transform,0,858,1100,62);
+                actions[0] = ButtonAt(footer.transform,"Accept",110,4,220,54,28);
+                actions[1] = ButtonAt(footer.transform,"Back",340,4,220,54,28);
+                actions[2] = ButtonAt(footer.transform,"Favorite",570,4,430,54,28);
+                for (int i=0; i<3; i++) actions[i].Button.GetComponent<Image>().enabled = false;
                 actions[3] = ButtonAt(surface,"Mode",70,691,290,46,24);
             }
 
@@ -344,14 +362,17 @@ namespace LevelBrowser
                 Control = "Pointer";
                 var b = browser;
                 Vector2 point = Input.mousePosition;
+                bool moved = point != previousPointer;
+                previousPointer = point;
+                bool click = Input.GetMouseButtonDown(0);
                 var track = (RectTransform)scroll.transform;
-                if (Input.GetMouseButtonDown(0)) dragging = RectTransformUtility.RectangleContainsScreenPoint(track,point,camera);
+                if (click) dragging = RectTransformUtility.RectangleContainsScreenPoint(track,point,camera);
                 if (!Input.GetMouseButton(0)) dragging = false;
                 if (dragging)
                 {
                     Vector2 local;
                     if (RectTransformUtility.ScreenPointToLocalPointInRectangle(track,point,camera,out local))
-                        b.top = Mathf.Clamp(Mathf.RoundToInt((.5f-local.y/track.rect.height)*b.rows.Count-4),0,Mathf.Max(0,b.rows.Count-8));
+                        b.ScrollLevels(Mathf.RoundToInt((.5f-local.y/track.rect.height)*b.rows.Count-4));
                     return true;
                 }
                 float wheel = Input.mouseScrollDelta.y;
@@ -361,29 +382,38 @@ namespace LevelBrowser
                     Vector2 local;
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(packs[0].Rect,point,camera,out local);
                     if (local.x < packs[0].Rect.rect.xMax)
-                        b.groupTop = Mathf.Clamp(b.groupTop+step,0,Mathf.Max(0,b.packs.Count-7));
-                    else b.top = Mathf.Clamp(b.top+step,0,Mathf.Max(0,b.rows.Count-8));
-                    return true;
+                        ListNavigation.Position(b.packs.Count,7,true,b.groupTop+step,ref b.groupTop,ref b.cursor);
+                    else b.ScrollLevels(b.top+step);
                 }
-                if (!Input.GetMouseButtonDown(0)) return false;
+                if (!ListNavigation.PointerChanged(moved,click,wheel)) return false;
                 for (int i=0; i<packs.Length; i++)
-                    if (Hit(packs[i],point)) { b.SelectGroup(b.groupTop+i); return true; }
+                {
+                    if (!Contains(packs[i],point) || b.groupTop+i >= b.packs.Count) continue;
+                    b.groups = true;
+                    b.cursor = b.groupTop+i;
+                    if (click)
+                    {
+                        packs[i].Button.OnSubmit(input);
+                        b.SelectGroup(b.cursor);
+                    }
+                    return click;
+                }
                 for (int i=0; i<levels.Length; i++)
                 {
                     var row = levels[i];
-                    if (!Hit(row,point)) continue;
+                    if (!Contains(row,point)) continue;
                     int n = b.top+i;
+                    if (n >= b.rows.Count) continue;
+                    b.groups = false;
+                    b.index = n;
+                    if (!click) return false;
+                    row.Button.OnSubmit(input);
                     if (RectTransformUtility.RectangleContainsScreenPoint((RectTransform)row.Pin.transform,point,camera))
                         b.Pin(b.rows[n]);
-                    else
-                    {
-                        bool again = !b.groups && b.index == n;
-                        b.groups = false;
-                        b.index = n;
-                        if (again) b.Accept();
-                    }
+                    else b.Accept();
                     return true;
                 }
+                if (!click) return false;
                 if (Hit(actions[0],point)) b.Accept();
                 else if (Hit(actions[1],point)) b.Back();
                 else if (Hit(actions[2],point)) b.Pin(b.Current);
@@ -391,9 +421,14 @@ namespace LevelBrowser
                 return true;
             }
 
+            bool Contains(Row row, Vector2 point)
+            {
+                return row.Button.isActiveAndEnabled && RectTransformUtility.RectangleContainsScreenPoint(row.Rect,point,camera);
+            }
+
             bool Hit(Row row, Vector2 point)
             {
-                if (!row.Button.isActiveAndEnabled || !RectTransformUtility.RectangleContainsScreenPoint(row.Rect,point,camera)) return false;
+                if (!Contains(row,point)) return false;
                 row.Button.OnSubmit(input);
                 return true;
             }

@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.4")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.5")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -118,6 +118,8 @@ namespace LevelBrowser
         void Show()
         {
             opened = Time.frameCount;
+            heldDirection = 0;
+            inputModule = root.CachedEventSystem ? root.CachedEventSystem.GetComponent<T17StandaloneInputModule>() : null;
             if (block == null && root.CachedEventSystem) block = root.CachedEventSystem.Disable(this);
             visible = true;
             ShowPanel();
@@ -126,7 +128,7 @@ namespace LevelBrowser
         void Close()
         {
             visible = false;
-            if (panel != null && panel.Container) panel.Container.gameObject.SetActive(false);
+            panel?.Deactivate();
             if (block != null && root && root.CachedEventSystem) root.CachedEventSystem.ReleaseSuppressor(block);
             else block?.Release();
             block = null;
@@ -138,21 +140,20 @@ namespace LevelBrowser
             rows = VisibleLevels(n);
             groups = false;
             top = index = 0;
-            groupTop = Mathf.Clamp(groupTop, cursor - 6, cursor);
+            ListNavigation.Position(packs.Count,7,false,cursor,ref groupTop,ref cursor);
+        }
+
+        void ScrollLevels(int start)
+        {
+            ListNavigation.Position(rows.Count,8,true,start,ref top,ref index);
         }
 
         void Move(int delta)
         {
             if (groups)
-            {
-                cursor = Mathf.Clamp(cursor + delta, 0, packs.Count - 1);
-                groupTop = Mathf.Clamp(groupTop, cursor - 6, cursor);
-            }
-            else if (rows.Count > 0)
-            {
-                index = Mathf.Clamp(index + delta, 0, rows.Count - 1);
-                top = Mathf.Clamp(top, index - 7, index);
-            }
+                ListNavigation.Position(packs.Count,7,false,cursor+delta,ref groupTop,ref cursor);
+            else
+                ListNavigation.Position(rows.Count,8,false,index+delta,ref top,ref index);
         }
 
         void Back()
@@ -167,10 +168,42 @@ namespace LevelBrowser
             else ChooseSave();
         }
 
-        static bool Press(PlayerInputLookup.LogicalButtonID id)
+        T17StandaloneInputModule inputModule;
+        int heldDirection;
+        float nextMove;
+
+        static bool Held(PlayerInputLookup.LogicalButtonID id)
         {
             var button = PlayerInputLookup.GetUIButton(id);
-            return button != null && button.JustPressed();
+            return button != null && (button.JustPressed() || button.IsDown());
+        }
+
+        int Direction()
+        {
+            if (Input.GetKey(KeyCode.LeftArrow) || Held(PlayerInputLookup.LogicalButtonID.UILeft)) return -2;
+            if (Input.GetKey(KeyCode.RightArrow) || Held(PlayerInputLookup.LogicalButtonID.UIRight)) return 2;
+            if (Input.GetKey(KeyCode.DownArrow) || Held(PlayerInputLookup.LogicalButtonID.UIDown)) return 1;
+            if (Input.GetKey(KeyCode.UpArrow) || Held(PlayerInputLookup.LogicalButtonID.UIUp)) return -1;
+            float x = PlayerInputLookup.GetUIValue(PlayerInputLookup.LogicalValueID.MovementX)?.GetValue() ?? 0;
+            float y = PlayerInputLookup.GetUIValue(PlayerInputLookup.LogicalValueID.MovementY)?.GetValue() ?? 0;
+            if (inputModule && inputModule.InvertYAxis) y = -y;
+            if (Mathf.Max(Mathf.Abs(x),Mathf.Abs(y)) < .55f) return 0;
+            if (Mathf.Abs(x) > Mathf.Abs(y)) return x < 0 ? -2 : 2;
+            return y > 0 ? -1 : 1;
+        }
+
+        void Navigate()
+        {
+            int direction = Direction();
+            bool repeat = heldDirection == direction;
+            heldDirection = direction;
+            if (direction == 0 || (repeat && Time.unscaledTime < nextMove)) return;
+            float delay = inputModule ? inputModule.repeatDelay : .4f;
+            float rate = inputModule ? inputModule.inputActionsPerSecond : 8f;
+            nextMove = Time.unscaledTime + (repeat ? 1f/Mathf.Max(1f,rate) : delay);
+            if (direction == -2) { if (!groups) Back(); }
+            else if (direction == 2) { groups = false; Move(0); }
+            else Move(direction);
         }
 
         void Update()
@@ -206,10 +239,7 @@ namespace LevelBrowser
             }
             else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);
             else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();
-            else if (Input.GetKeyDown(KeyCode.LeftArrow) || Press(PlayerInputLookup.LogicalButtonID.UILeft)) { groups = true; cursor = group; Move(0); }
-            else if (Input.GetKeyDown(KeyCode.RightArrow) || Press(PlayerInputLookup.LogicalButtonID.UIRight)) groups = false;
-            else if (Input.GetKeyDown(KeyCode.DownArrow) || Press(PlayerInputLookup.LogicalButtonID.UIDown)) Move(1);
-            else if (Input.GetKeyDown(KeyCode.UpArrow) || Press(PlayerInputLookup.LogicalButtonID.UIUp)) Move(-1);
+            else Navigate();
         }
     }
 }

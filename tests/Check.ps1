@@ -98,3 +98,20 @@ foreach ($row in $translations) {
     if ($row.Count -ne 12 -or $row -contains '') { throw 'Incomplete translations' }
 }
 Assert-BrowserCheck ($translations.Count -ge 13) 'Language table'
+$navigation = $plugin.GetType('LevelBrowser.ListNavigation')
+$pointer = $navigation.GetMethod('PointerChanged',$flags)
+Assert-BrowserCheck (!$pointer.Invoke($null,@($false,$false,[single]0))) 'Stationary pointer leaves controller focus alone'
+Assert-BrowserCheck ($pointer.Invoke($null,@($true,$false,[single]0))) 'Hover without clicking'
+Assert-BrowserCheck ($pointer.Invoke($null,@($false,$true,[single]0))) 'Click without prior mouse motion'
+Assert-BrowserCheck ($pointer.Invoke($null,@($false,$false,[single]-1))) 'Wheel updates hovered row'
+function Test-BrowserPosition($Count,$Scroll,$Target,$First,$Selected,$ExpectedTop,$ExpectedIndex) {
+    $values = [object[]]@($Count,8,$Scroll,$Target,$First,$Selected)
+    $navigation.GetMethod('Position',$flags).Invoke($null,$values)
+    Assert-BrowserCheck ($values[4] -eq $ExpectedTop -and $values[5] -eq $ExpectedIndex) "List top $ExpectedTop selection $ExpectedIndex"
+}
+Test-BrowserPosition 42 $false 8 0 7 1 8
+Test-BrowserPosition 42 $false 6 7 7 6 6
+Test-BrowserPosition 42 $true 50 0 2 34 34
+Test-BrowserPosition 42 $true 0 32 38 0 7
+Test-BrowserPosition 3 $true 1 0 2 0 2
+Test-BrowserPosition 0 $false 1 1 1 0 0
