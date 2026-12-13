@@ -29,6 +29,10 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./tests/Check.ps1
 
 ## HTML 原型
 
+打开 [卡片墙联机原型](cards.html) 可在房主、已安装插件的队友和原版队友之间切换。用方向键选关，Enter 确认，Esc 返回地图。点击「查看全局图鉴」可体验跨 DLC 选关，按 S 切换预览存档。厨房布局、成绩、联机及结算均为本地模拟，刷新页面重置。
+
+### 旧版列表
+
 用浏览器直接打开 [index.html](index.html) 即可试用中文选关原型。页面不启动游戏，不读取游戏存档，也不连接网络。
 
 ![](<preview.png>)

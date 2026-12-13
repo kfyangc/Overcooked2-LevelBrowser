@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>厨房速选 · 联机体验原型</title>
+<link rel="stylesheet" href="cards.css">
+<body>
+<header>
+  <b>联机模拟</b>
+  <nav id="roles"><button>1P　房主</button><button>2P　已装 Mod</button><button>3P　未装 Mod</button></nav>
+  <span id="hint"></span>
+  <a href="index.html">对照旧版 ↗</a>
+</header>
+<main>
+  <div class="title"><h1><svg viewBox="0 0 56 48"><path d="M10 27C-4 24 0 3 16 8Q28-6 40 8C56 3 60 24 46 27L44 44H12Z" fill="white"/><path d="M12 36H44M22 36L20 23M34 36L36 23" stroke="#35aaca" stroke-width="4"/></svg><span id="heading"></span></h1>
+  <button id="switch"></button><span id="session"></span></div>
+  <section id="browser">
+    <nav id="tabs"></nav>
+    <div class="split">
+      <div id="wall"></div>
+      <aside id="details"></aside>
+    </div>
+  </section>
+  <section hidden id="scene"></section>
+  <footer id="controls"></footer>
+</main>
+<div id="status" role="status"></div>
+<script src="cards.js"></script>
+</body></html>
