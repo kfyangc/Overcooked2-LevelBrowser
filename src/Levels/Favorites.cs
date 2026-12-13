@@ -36,8 +36,6 @@ namespace LevelBrowser
             favorites.Value = string.Join(",", new List<string>(pins).ToArray());
             rows = VisibleLevels(group);
             index = rows.Contains(level) ? rows.IndexOf(level) : Mathf.Max(0,Mathf.Min(index,rows.Count-1));
-            top = Mathf.Min(top,Mathf.Max(0,rows.Count-8));
-            groups = false;
             KeepVisible();
         }
     }

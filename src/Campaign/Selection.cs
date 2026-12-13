@@ -13,7 +13,7 @@ namespace LevelBrowser
         void ChooseSave()
         {
             var level = Current;
-            if (level == null || !Host || !GetSlots(level.Pack).Allowed(level)) return;
+            if (level == null || !Host || Card(level).Locked) return;
             if (!MaskUtils.HasFlag(level.Scene.m_supportedGameModes, mode)) CycleMode();
             if (!MaskUtils.HasFlag(level.Scene.m_supportedGameModes, mode)) return;
             var variant = level.Scene.GetSceneVarient(Players);

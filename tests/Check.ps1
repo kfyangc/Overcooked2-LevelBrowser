@@ -32,7 +32,8 @@ try {
     foreach ($required in @('FrontendOptionsMenu.m_ScrollView','BaseMenuBehaviour.OnShow',
             'BaseMenuBehaviour.OnHide','T17NavigableGrid.m_ContentIsDynamic','T17NavigableGrid.AddNewObject',
             'T17ScrollView.ScrollToEntry','T17Button.OnButtonSelect','T17Button.OnButtonPointerEnter',
-            'Button.set_onClick')) {
+            'Button.set_onClick','T17GridLayoutGroup.set_constraintCount','T17GridLayoutGroup.set_cellSize',
+            'MetaGameProgress.GetLastSaveSlot','HighScoreRepository.GetScore')) {
         Assert-BrowserCheck ($members -contains $required) "Native browser binding $required"
     }
     foreach ($manual in @('Input.get_mousePosition','Input.get_mouseScrollDelta','Input.GetMouseButtonDown',

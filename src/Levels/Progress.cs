@@ -12,6 +12,7 @@ namespace LevelBrowser
     {
         internal readonly Data[] Saves = new Data[3];
         internal readonly bool[] Missing = new bool[3];
+        internal readonly int[] Totals = new int[3];
         readonly Dictionary<int,string[]> scores = new Dictionary<int,string[]>();
         readonly Dictionary<int,bool[]> access = new Dictionary<int,bool[]>();
 
@@ -35,6 +36,7 @@ namespace LevelBrowser
                     }
                     save.FillOut(pack.Directory);
                     Saves[slot] = save;
+                    Totals[slot] = save.GetStarTotal();
                 }
                 catch (FileNotFoundException) { Missing[slot] = true; }
                 catch (DirectoryNotFoundException) { Missing[slot] = true; }
@@ -140,11 +142,20 @@ namespace LevelBrowser
         string ScoreText(Level level, int column, int row)
         {
             if (row == 0) return column == 0 ? Words.Get(3) : column+"P";
-            if (column == 0) return Words.Get(4)+" "+row;
+            if (column == 0) return row==4 ? Words.Get(13) : Words.Get(4)+" "+row;
             if (level == null) return "—";
             var users = ClientUserSystem.m_Users;
             bool local = users.Count == 0 ? column == 1 :
                 column <= users.Count && users._items[column-1].IsLocal;
+            if (row==4)
+            {
+                var session=GameUtils.GetGameSession();
+                if (!session || session.DLC!=level.Pack.Id || column>users.Count) return "—";
+                GameProgress.HighScores.Score score=null;
+                if (session.HighScoreRepository.GetScore(users._items[column-1].Machine,level.Index,ref score) &&
+                    score!=null && score.iHighScore>=0 && score.iHighScore!=65535) return score.iHighScore.ToString();
+                return "—";
+            }
             if (local) return GetSlots(level.Pack).Score(level,row-1);
             return remoteKey == level.Key ? remote[column-1,row-1] ?? "—" : "—";
         }

@@ -11,7 +11,7 @@ namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        const string ViewKey = "oc2.lb.view.1", ScoreKey = "oc2.lb.score.1";
+        const string ViewKey = "oc2.lb.view.2", ScoreKey = "oc2.lb.score.1";
         // Partial class file order is unspecified. Keep dependent initializers together.
         static readonly Type Status = typeof(GameSession).Assembly.GetType("ConnectionStatus", true);
         static readonly FieldInfo Coordinator = AccessTools.Field(Status, "m_iOnlineMultiplayerSessionCoordinator");
@@ -21,7 +21,7 @@ namespace LevelBrowser
         float pollAfter;
         string sentView, sentScore, seenView, remoteKey;
         bool watching;
-        HashSet<string> sharedPins, hostLocks;
+        HashSet<string> sharedPins;
         HashSet<string> ActivePins => watching ? sharedPins : pins;
 
         void Publish(string key, string value, ref string previous)
@@ -60,19 +60,16 @@ namespace LevelBrowser
                     string view = "";
                     if (visible && root && Current != null)
                     {
-                        var locks = new List<string>();
-                        for (int i = top; i < Math.Min(rows.Count, top+8); i++)
-                            if (!GetSlots(rows[i].Pack).Allowed(rows[i])) locks.Add(rows[i].Key);
                         var selectedPins = rows.FindAll(l => pins.Contains(l.Key)).ConvertAll(l => l.Key);
                         view = Current.Key + "|" + (int)mode + "|" + packs[group].Id + "|" +
-                            string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + string.Join(",",locks.ToArray());
+                            string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + EncodeCards();
                     }
                     Publish(ViewKey,view,ref sentView);
                 }
                 else
                 {
                     string view = SteamMatchmaking.GetLobbyMemberData(id,owner,ViewKey);
-                    if (!root || !root.isActiveAndEnabled || string.IsNullOrEmpty(view) || view.Length > 3072)
+                    if (!root || !root.isActiveAndEnabled || string.IsNullOrEmpty(view) || view.Length > 8000)
                         LeaveView();
                     else if (view != seenView && !Follow(view)) LeaveView();
                 }
@@ -120,6 +117,39 @@ namespace LevelBrowser
             }
         }
 
+        string EncodeCards()
+        {
+            var cards = new List<string>();
+            foreach (var level in rows)
+            {
+                var state = Card(level);
+                int flags = state.Stars + (state.Locked ? 8 : 0) + (state.Owned ? 16 : 0);
+                cards.Add(level.Key+":"+state.Slot+":"+state.Total+":"+flags);
+            }
+            return string.Join(",",cards.ToArray());
+        }
+
+        bool ReadCards(string value)
+        {
+            var incoming = new Dictionary<string,CardState>();
+            if (value.Length>0)
+            foreach (var entry in value.Split(','))
+            {
+                var fields = entry.Split(':');
+                int slot,total,flags;
+                if (fields.Length!=5 || !int.TryParse(fields[2],out slot) || slot<0 || slot>2 ||
+                    !int.TryParse(fields[3],out total) || total<0 || total>65535 ||
+                    !int.TryParse(fields[4],out flags) || flags<0 || flags>31 || (flags&7)>4) return false;
+                incoming[fields[0]+":"+fields[1]]=new CardState {
+                    Slot=slot,Total=total,Stars=flags&7,Locked=(flags&8)!=0,Owned=(flags&16)!=0
+                };
+            }
+            hostCards.Clear();
+            foreach (var pair in incoming) hostCards.Add(pair.Key,pair.Value);
+            revision++;
+            return true;
+        }
+
         bool Follow(string view)
         {
             var parts = view.Split('|');
@@ -136,13 +166,13 @@ namespace LevelBrowser
             int selected = packs.FindIndex(p => p.Id == id);
             if (selected < 0) return false;
             sharedPins = new HashSet<string>(parts[3].Split(','));
-            hostLocks = new HashSet<string>(parts[5].Split(','));
+            if (!ReadCards(parts[5])) return false;
             watching = true;
             SelectGroup(selected);
             index = rows.FindIndex(l => l.Key == parts[0]);
             if (index < 0) return false;
             mode = (Kind)kind;
-            top = Mathf.Clamp(scroll,0,Mathf.Max(0,rows.Count-8));
+            top = Mathf.Clamp(scroll,0,LastTop);
             seenView = view;
             if (!visible) Show();
             return true;
