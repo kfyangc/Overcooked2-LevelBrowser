@@ -135,16 +135,36 @@ function thumbnail(l) {
     const svg=kitchen(l).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')
     thumbnails.set(l.id,URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})))
   }
-  return '<img loading="lazy" alt="" src="'+thumbnails.get(l.id)+'">'
+  return thumbnails.get(l.id)
 }
+let previewTimer
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+let frame=0
+function schedulePreview(delay) {
+  clearTimeout(previewTimer)
+  if(!paused&&!document.hidden&&page==='wall'&&!vanilla()&&browsing()&&selected?.items.length>1)
+    previewTimer=setTimeout(()=>showFrame(1),delay)
+}
+function showFrame(step) {
+  const cover=$('wall').querySelector('.current .cover')
+  if(!cover) return
+  const items=selected.items
+  frame=(frame+step+items.length)%items.length
+  const image=cover.querySelector('img')
+  image.src=thumbnail(items[frame])
+  cover.querySelector('span').textContent=(frame+1)+' / '+items.length
+  $('previewName').textContent=items[frame].name
+  if(!paused) image.animate([{opacity:.45},{opacity:1}],{duration:250})
+  schedulePreview(2000)
+}
+document.addEventListener('visibilitychange',()=>schedulePreview(1000))
 function groupCard(g) {
   const a=availability(g)
-  const samples=g.items.slice(0,4)
   const art=g.remote?'<div class="art mystery">仅队友安装</div>':
-    '<div class="art mosaic tiles'+samples.length+'">'+samples.map(thumbnail).join('')+'</div>'
-  const count=g.remote?'':progress(g)+' / '+g.items.length
-  return btn('pick'+g.id,art+'<div class="meta"><b>'+g.name+'</b>'+count+'</div>'+
-    '<div class="state '+a.kind+'">'+(g.remote?labels.remote:a.text)+'</div>',role,'card collection'+(selected===g?' current':''))
+    `<div class="art cover"><img loading="lazy" alt="" src="${thumbnail(g.items[0])}"><span>${selected===g?'1 / '+g.items.length:g.items.length+' 关'}</span></div>`
+  const count=g.remote?'':'通关 '+progress(g)+'/'+g.items.length
+  return btn('pick'+g.id,'<div class="paper">'+art+'<div class="meta"><b>'+g.name+'</b>'+count+'</div>'+
+    '<div class="state '+a.kind+'">'+(g.remote?labels.remote:a.text)+'</div></div>',role,'card collection'+(g.remote?'':' stack')+(selected===g?' current':''))
 }
 function groupDetails(g) {
   const a=availability(g)
@@ -155,6 +175,10 @@ function groupDetails(g) {
     '<div class="line">房主通关进度 <b>'+progress(g)+' / '+g.items.length+'</b></div><progress max="'+g.items.length+'" value="'+progress(g)+'"></progress>'}
     <table class="versions"><tr><th>玩家</th><th>版本</th><th>安装状态</th></tr>${rows}</table>
     <small>${a.kind==='unknown'?'未上报的玩家需要自行核对关卡集。':a.blocked?'安装状态尚未满足开局条件。':a.warn?'版本不同，进入前需再次确认。':'可选择关卡查看各存档成绩。'}</small>
+    ${g.items.length>1?`<div class="slides"><span id="previewName">${g.items[0].name}</span>
+      <button data-do="previousSlide" aria-label="上一张">‹</button>
+      <button data-do="pauseSlide">${paused?'播放':'暂停'}</button>
+      <button data-do="nextSlide" aria-label="下一张">›</button></div>`:''}
     ${btn('enter',g.remote?'房主未安装':'浏览关卡 ›',role||g.remote,'primary')}`
 }
 function score(l,s,p) {
@@ -279,6 +303,8 @@ function scene() {
   <h2>${packs[mapLevel.pack]} · 世界地图</h2><p>已按原版流程模拟保存，等待房主选择下一关。</p>`
 }
 function render() {
+  clearTimeout(previewTimer)
+  frame=0
   if(page==='wall') updateList()
   const show=page==='wall'&&!vanilla()
   $('roles').innerHTML=members.map((label,i)=>btn('role'+i,i===2&&!mixed()?'3P　已装 Mod':label,false,i===role?'on':'')).join('')
@@ -297,7 +323,10 @@ function render() {
   }
   $('browser').hidden=!show
   $('scene').hidden=show
-  if(show) wall()
+  if(show) {
+    wall()
+    schedulePreview(1000)
+  }
   else {
     $('scene').innerHTML=scene()
     $('controls').innerHTML=role?'切回 1P 继续体验房主操作。':page==='play'?hot('finish','Enter','结算')+hot('back','Esc','中途退出'):
@@ -330,6 +359,13 @@ function leaveKitchen(finished) {
     (finished?'结算保存':'中途退出')+' → 主菜单 → 恢复选关，未加载地图'
 }
 function act(key) {
+  if(key==='pauseSlide') {
+    paused=!paused
+    $('details').querySelector('[data-do="pauseSlide"]').textContent=paused?'播放':'暂停'
+    schedulePreview(2000)
+    return
+  }
+  if(key==='previousSlide'||key==='nextSlide') return showFrame(key==='nextSlide'?1:-1)
   if(key.startsWith('role')) {
     role=+key[4]
     render()
