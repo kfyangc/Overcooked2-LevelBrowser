@@ -99,6 +99,8 @@ namespace LevelBrowser
             internal string Control = "GameOptions";
             T17ScrollView kitchens, categories;
             T17Button template;
+            const float ContentTop = 162f;
+            float rowHeight;
             T17Text caption, note, modeTitle;
             Image preview;
             readonly T17Text[,] cells = new T17Text[5,4];
@@ -177,6 +179,8 @@ namespace LevelBrowser
                 var source = Require<FrontendOptionsMenu>(Owner.transform,path);
                 template = Require<T17Button>(source.transform,"SettingsBody/ContentPC/Viewport/Content/ScreenAdjuster");
                 caption = Require<T17Text>(template.transform,"Title");
+                rowHeight = ((RectTransform)template.transform).rect.height;
+                if (rowHeight <= 0) throw new InvalidOperationException("Invalid ScreenAdjuster row height");
                 Menu = Instantiate(source,source.transform.parent,false);
                 Menu.name = "OfficialLevelBrowser";
                 Menu.gameObject.SetActive(false);
@@ -199,8 +203,8 @@ namespace LevelBrowser
                 // scrollbar, border links and native navigation state.
                 categories = Instantiate(kitchens,body,false);
                 categories.name = "CampaignGroups";
-                SetupView(categories,70,290,461);
-                SetupView(kitchens,386,1149,518);
+                SetupView(categories,70,290,7);
+                SetupView(kitchens,386,1149,8);
 
                 Control = "FrontendOptionsMenu";
                 Menu.m_bSelectTopElementOnShow = false;
@@ -216,7 +220,7 @@ namespace LevelBrowser
                 CreateGroups();
                 CreateLevels(false);
                 var modeButton = MakeButton(body,"Mode",browser.CycleMode);
-                Place(modeButton.transform,70,691,290,46);
+                Place(modeButton.transform,70,ContentTop+8*rowHeight-46,290,46);
                 modeButton.navigation = new Navigation { mode = Navigation.Mode.None };
                 modeTitle = Require<T17Text>(modeButton.transform,"Title");
                 Configure(modeTitle,24);
@@ -231,17 +235,18 @@ namespace LevelBrowser
                     AccessTools.Method(typeof(FrontendRootMenu),method));
             }
 
-            void SetupView(T17ScrollView view,int x,int width,int height)
+            void SetupView(T17ScrollView view,int x,int width,int visibleRows)
             {
                 Control = view.name;
                 view.gameObject.SetActive(true);
                 view.m_ContentIsDynamic = true;
                 view.m_bSelectTopElementOnShow = false;
-                Place(view.transform,x,210,width,height);
+                Place(view.transform,x,ContentTop,width,visibleRows*rowHeight);
                 var divider = 1f - 26f/width;
                 view.m_ViewPort.anchorMax = new Vector2(divider,1);
                 ((RectTransform)view.m_VerticalScrollBar.transform).anchorMin = new Vector2(divider,0);
-                view.m_ContentParent.GetComponent<VerticalLayoutGroup>().spacing = 6;
+                // ScreenAdjuster already includes the visual gap in its artwork.
+                view.m_ContentParent.GetComponent<VerticalLayoutGroup>().spacing = 0;
                 view.DoSingleTimeInitialize();
             }
 
@@ -249,7 +254,7 @@ namespace LevelBrowser
             {
                 Control = "KitchenPreview";
                 var frame = ImageAt(surface,"KitchenPreview",new Color(0.15f,0.32f,0.4f,.25f));
-                Place(frame.transform,1560,210,300,246);
+                Place(frame.transform,1560,ContentTop,300,246);
                 preview = ImageAt(frame.transform,"Screenshot",Color.white);
                 preview.preserveAspect = true;
                 Place(preview.transform,10,8,280,230);
@@ -260,14 +265,14 @@ namespace LevelBrowser
                     int height = row == 0 ? 36 : 58;
                     var tile = ImageAt(surface,"Score",col == 0 || row == 0 ? Deep : Blue);
                     Place(tile.transform,1560+(col == 0 ? 0 : 72+(col-1)*57),
-                        470+(row == 0 ? 0 : 36+(row-1)*58),width-1,height-1);
+                        ContentTop+260+(row == 0 ? 0 : 36+(row-1)*58),width-1,height-1);
                     var text = cells[col,row] = Instantiate(caption,tile.transform,false);
                     Configure(text,20);
                     Place(text.transform,1,0,width-3,height-1);
                 }
                 note = Instantiate(caption,surface,false);
                 Configure(note,19);
-                Place(note.transform,1560,686,300,42);
+                Place(note.transform,1560,ContentTop+476,300,42);
             }
 
             void Guard(Action action)
@@ -293,9 +298,7 @@ namespace LevelBrowser
             T17Button AddRow(T17ScrollView view,string name,string label,Action select,Action click)
             {
                 var button = MakeButton(view.m_ContentParent,name,click);
-                var rect = (RectTransform)button.transform;
-                rect.sizeDelta = new Vector2(0,60);
-                var text = Require<T17Text>(rect,"Title");
+                var text = Require<T17Text>(button.transform,"Title");
                 Configure(text,view == kitchens ? 32 : 25);
                 var area = (RectTransform)text.transform;
                 area.anchorMin = Vector2.zero;
@@ -481,7 +484,7 @@ namespace LevelBrowser
                     }
                 }
                 else if (levels.Count > 0)
-                    b.top = Mathf.Clamp(Mathf.RoundToInt(kitchens.m_ContentParent.anchoredPosition.y/66f),0,Mathf.Max(0,levels.Count-8));
+                    b.top = Mathf.Clamp(Mathf.RoundToInt(kitchens.m_ContentParent.anchoredPosition.y/rowHeight),0,Mathf.Max(0,levels.Count-8));
                 Control = "Details";
                 var current = b.Current;
                 if (current != shown || Players != playerCount)
