@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.14")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.15")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;

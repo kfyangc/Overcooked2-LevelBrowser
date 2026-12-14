@@ -34,7 +34,8 @@ namespace LevelBrowser
                 panel.Activate();
                 panel.Refresh();
                 panelError = null;
-                Logger.LogInfo("[NativePanel] Opened " + Info.Metadata.Version);
+                Logger.LogInfo("[NativePanel] Opened " + Info.Metadata.Version +
+                    " surface=" + (mapRoot ? "map" : "frontend") + " watching=" + watching);
             }
             catch (Exception error) { PanelFailed("Open",error); }
         }
@@ -230,6 +231,33 @@ namespace LevelBrowser
             }
 
 
+            FrontendOptionsMenu CloneMapMenu(FrontendOptionsMenu source)
+            {
+                // The map has its own canvas. The cached template's parent and
+                // the frontend Friends overlay have no role in this hierarchy.
+                Control = "MapCanvas/Clone GameOptions";
+                if (!canvas) throw new InvalidOperationException("Missing map canvas");
+                var clone = Instantiate(source.gameObject,canvas,false);
+                if (!clone) throw new InvalidOperationException("Could not clone cached GameOptions");
+                Control = "MapCanvas/GameOptions (FrontendOptionsMenu)";
+                var menu = clone.GetComponent<FrontendOptionsMenu>();
+                if (!menu) throw new InvalidOperationException("Missing " + Control);
+                return menu;
+            }
+
+            FrontendOptionsMenu CloneFrontendMenu(FrontendOptionsMenu source)
+            {
+                Control = "ScreenSpaceCanvas/Clone GameOptions";
+                var parent = source.transform.parent;
+                if (!parent) throw new InvalidOperationException("Missing frontend canvas");
+                var menu = Instantiate(source,parent,false);
+                if (!menu) throw new InvalidOperationException("Could not clone frontend GameOptions");
+                Control = "ScreenSpaceCanvas/Friends";
+                var friends = parent.Find("Friends");
+                if (friends) menu.transform.SetSiblingIndex(friends.GetSiblingIndex());
+                return menu;
+            }
+
             internal void Build()
             {
                 const string path = "FixedAspectRootCanvas/ScreenSpaceCanvas/GameOptions";
@@ -238,11 +266,10 @@ namespace LevelBrowser
                 else canvas=browser.MapCanvas();
                 template = Require<T17Button>(source.transform,"SettingsBody/ContentPC/Viewport/Content/ScreenAdjuster");
                 caption = Require<T17Text>(template.transform,"Title");
-                Menu = Instantiate(source,canvas?canvas:source.transform.parent,false);
+                Menu = browser.mapRoot ? CloneMapMenu(source) : CloneFrontendMenu(source);
+                Control = "OfficialLevelBrowser/Initialize";
                 Menu.name = "OfficialLevelBrowser";
                 Menu.gameObject.SetActive(false);
-                var friends = source.transform.parent.Find("Friends");
-                if (friends) Menu.transform.SetSiblingIndex(friends.GetSiblingIndex());
 
                 var body = Require<RectTransform>(Menu.transform,"SettingsBody");
                 Control="CardBoard";

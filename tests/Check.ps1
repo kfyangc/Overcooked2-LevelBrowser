@@ -29,6 +29,14 @@ try {
     Assert-BrowserCheck $assigned 'ConnectionStatus initialized before lobby lookup'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
+    # The cached template can outlive the frontend hierarchy. Only the
+    # frontend path may use its parent and Friends for sibling ordering.
+    $build = ($panel.Methods | Where-Object Name -eq 'Build').Body.Instructions
+    $mapClone = ($panel.Methods | Where-Object Name -eq 'CloneMapMenu').Body.Instructions
+    Assert-BrowserCheck ($mapClone -and ($build.Operand.Name -contains 'CloneMapMenu') -and
+        ($build.Operand -notcontains 'Friends') -and ($mapClone.Operand.Name -notcontains 'get_parent') -and
+        ($mapClone.Operand -notcontains 'Friends')) 'Map browser does not depend on frontend siblings'
+    Assert-BrowserCheck (($mapClone | Where-Object { $_.Operand.Name -eq 'Instantiate' }).Operand.GenericArguments.Name -eq 'GameObject') 'Map browser clones the template object before resolving its menu component'
     $layout = @{}
     foreach ($field in $panel.Fields) {
         if ($field.HasConstant) { $layout[$field.Name] = $field.Constant }
