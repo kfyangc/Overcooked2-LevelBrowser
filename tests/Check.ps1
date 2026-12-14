@@ -78,6 +78,7 @@ foreach ($spec in @('FrontendOptionsMenu.Show','FrontendOptionsMenu.Hide','Front
         'T17Button.OnSubmit','T17Text.SetNonLocalizedText',
         'InGameRootMenu.OnMenuShow','InGameRootMenu.OnMenuHide','InGameRootMenu.DoNavigateOnUICancel',
         'ClientWorldMapFlowController.OnGameStateChanged','ClientWorldMapFlowController.UpdateSynchronising',
+        'AssetBundles.AssetBundleManager.UnloadAssetBundle','AssetBundles.AssetBundleManager.GetLoadedAssetBundle',
         'ClientFlowControllerBase.RunLevelEnd','GameUtils.QuitLevel','GameSession.SaveSession',
         'SelectSaveDialog.ShowSlotElements','T17FrontendFlow.ShowClientSaveDialog','SaveSlotElement.OnSaveGameReady',
         'FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked',
@@ -106,6 +107,25 @@ Assert-BrowserCheck ($null -ne $sceneLoad) 'Return via named scene'
 foreach ($name in @('BepInEx','0Harmony')) {
     [void][Reflection.Assembly]::LoadFrom("$GameDir/BepInEx/core/$name.dll")
 }
+# Reproduce the native manager sweeping non-current scene bundles after
+# loading the kitchen, InGameMenu, and then WorldMap. A single extra reference
+# would be lost on the second sweep. The next StartScreen load adds one.
+$leaseType = $plugin.GetType('LevelBrowser.Browser+MapAssets')
+Assert-BrowserCheck ($null -ne $leaseType) 'Map template retains its StartScreen scripts across scene unloads'
+$lease = [Activator]::CreateInstance($leaseType,$true)
+$defer = $leaseType.GetMethod('Defer',$flags)
+$finish = $leaseType.GetMethod('Finish',$flags)
+Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Normal campaign unload stays native'
+Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen_base',1,$true))) 'Other bundles stay native'
+Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',2,$true))) 'Allow redundant StartScreen references to drain'
+foreach ($scene in @('Kitchen','InGameMenu','Loading','WorldMap','InGameMenu','NextKitchen')) {
+    Assert-BrowserCheck ($defer.Invoke($lease,@('startscreen',1,($scene -eq 'Kitchen')))) "Keep template scripts through $scene"
+}
+Assert-BrowserCheck ($finish.Invoke($lease,@(2))) 'Release one deferred reference on frontend reload'
+Assert-BrowserCheck (!$finish.Invoke($lease,@(2))) 'Repeated menu show cannot release twice'
+Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return restores ordinary scene cleanup'
+[void]$defer.Invoke($lease,@('startscreen',1,$true))
+Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
 $cards = $decode.Invoke($null,@('-1:5:0:18:20,3:2:2:9:24'))
 Assert-BrowserCheck ($cards.Count -eq 2) 'Multiple DLCs in shared favorites'

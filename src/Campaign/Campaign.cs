@@ -117,7 +117,9 @@ namespace LevelBrowser
                 if (!b.AllSaved())
                 {
                     b.mapPending=true;
-                    b.Logger.LogInfo("[Return] Keeping original map: missing local or remote save confirmation.");
+                    string missing=b.round==null ? "round token" :
+                        b.savedRound!=b.round ? "local save confirmation" : "remote save confirmation";
+                    b.Logger.LogInfo("[Return] Keeping original map: missing "+missing+".");
                     return;
                 }
                 b.PrepareFrontend();

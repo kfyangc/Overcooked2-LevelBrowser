@@ -1,4 +1,5 @@
 using System;
+using AssetBundles;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,19 +10,82 @@ namespace LevelBrowser
     public sealed partial class Browser
     {
         FrontendOptionsMenu mapTemplate;
+        GameObject templateHolder;
+        readonly MapAssets mapAssets = new MapAssets();
         InGameRootMenu mapRoot;
         bool mapPending, mapReady, chooseAfterReturn, mapLaunching;
         BaseMenuBehaviour Owner => mapRoot ? (BaseMenuBehaviour)mapRoot : root;
 
-        // The frontend scene is gone by the time the compatibility map opens.
-        // Keep only the inactive options prefab, not a live frontend or event system.
+        // The template survives a scene change, but its MonoScripts are owned by
+        // StartScreen.sharedAssets. The game sweeps every inactive scene bundle
+        // after EVERY scene load, including additive loads. Defer the last
+        // Unload(true) until StartScreen owns a reference again.
+        [HarmonyPatch(typeof(AssetBundleManager),nameof(AssetBundleManager.UnloadAssetBundle))]
+        sealed class MapAssets
+        {
+            const string Bundle = "startscreen";
+            bool held;
+
+            internal bool Defer(string name,int references,bool needed)
+            {
+                if (name!=Bundle || references!=1 || (!held && !needed)) return false;
+                held=true;
+                return true;
+            }
+
+            internal bool Finish(int references)
+            {
+                bool release=held && references>1;
+                held=false;
+                return release;
+            }
+
+            static int References()
+            {
+                string error;
+                var bundle=AssetBundleManager.GetLoadedAssetBundle(Bundle,out error);
+                return bundle?.m_ReferencedCount ?? 0;
+            }
+
+            static bool Prefix(string __0)
+            {
+                var b=instance;
+                if (__0!=Bundle || !b) return true;
+                int count=References();
+                bool starting=b.mapTemplate && (b.returnKey!=null || b.guestSelection);
+                bool alreadyHeld=b.mapAssets.held;
+                if (b.mapAssets.Defer(__0,count,starting))
+                {
+                    if (!alreadyHeld) b.Logger.LogInfo("[Return] Retaining StartScreen scripts for map browser.");
+                    return false;
+                }
+                if (count<=1) b.DiscardTemplate();
+                return true;
+            }
+
+            internal void FrontendLoaded()
+            {
+                if (!held || !Finish(References())) return;
+                AssetBundleManager.UnloadAssetBundle(Bundle);
+                instance.Logger.LogInfo("[Return] Released retained StartScreen reference.");
+            }
+        }
+
+        void DiscardTemplate()
+        {
+            if (templateHolder) Destroy(templateHolder);
+            templateHolder=null;
+            mapTemplate=null;
+        }
+
         void CacheTemplate(FrontendOptionsMenu source)
         {
             if (mapTemplate) return;
-            var holder = new GameObject("LevelBrowserTemplates",typeof(RectTransform));
-            holder.SetActive(false);
-            holder.transform.SetParent(transform,false);
-            mapTemplate=Instantiate(source,holder.transform,false);
+            DiscardTemplate();
+            templateHolder = new GameObject("LevelBrowserTemplates",typeof(RectTransform));
+            templateHolder.SetActive(false);
+            templateHolder.transform.SetParent(transform,false);
+            mapTemplate=Instantiate(source,templateHolder.transform,false);
             mapTemplate.gameObject.SetActive(false);
         }
 

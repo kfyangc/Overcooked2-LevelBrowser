@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.15")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.16")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -37,6 +37,7 @@ namespace LevelBrowser
         {
             Close();
             DestroyPanel();
+            DiscardTemplate();
             hooks.UnpatchSelf();
             instance = null;
         }
@@ -47,6 +48,7 @@ namespace LevelBrowser
             static void Postfix(FrontendRootMenu __instance, bool __result)
             {
                 if (!__result || !instance) return;
+                instance.mapAssets.FrontendLoaded();
                 instance.root = __instance;
                 instance.guestPickerOpen=false;
                 instance.guestSelection=false;
