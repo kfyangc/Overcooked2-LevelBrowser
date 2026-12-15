@@ -16,7 +16,7 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.26")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.27")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -252,7 +252,7 @@ namespace LevelBrowser
             if (Time.frameCount == opened) return;
             try
             {
-                if (panel==null || Frozen) return;
+                if (panel==null || !panel.SamplePad() || Frozen) return;
                 if (!watching && CampaignLevel != null && !MaskUtils.HasFlag(CampaignLevel.Scene.m_supportedGameModes, mode)) CycleMode();
                 panel.HandleShortcuts();
             }

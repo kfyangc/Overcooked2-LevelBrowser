@@ -51,7 +51,6 @@ namespace LevelBrowser
             void RefreshShortcuts()
             {
                 if (!legend||legend.m_LocalizationTag!=legendTag) return;
-                bool keyboard=KeyboardUtils.IsKeyboard(PlayerInputLookup.Player.One);
                 var state=browser.Frozen||Typing?Hint.None:
                     browser.SlotSubmitted?Hint.Waiting:
                     Selected==modeButton.gameObject?Hint.Mode:

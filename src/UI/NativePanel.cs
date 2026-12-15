@@ -453,7 +453,7 @@ namespace LevelBrowser
 
             void Guard(Action action,bool promptAction=false)
             {
-                if (!open || browser.mapLaunching || !browser.visible) return;
+                if (!open || browser.mapLaunching || !browser.visible || InputBlocked) return;
                 if (!promptAction&&action!=Back&&(browser.watching||browser.Frozen)) return;
                 try { action(); }
                 catch (Exception e) { browser.PanelFailed("Event",e); }
@@ -706,6 +706,7 @@ namespace LevelBrowser
 
             internal void Refresh()
             {
+                if (!open||!SyncInput()) return;
                 RefreshContent();
                 if (!open) return;
                 RefreshLevelControls();
@@ -714,6 +715,8 @@ namespace LevelBrowser
                 foreach (var paint in paintTabs) paint();
                 PaintCurrentCard();
                 RefreshShortcuts();
+                var selected=Selected;
+                if (selected&&selected.transform.IsChildOf(Menu.transform)) lastFocus=selected;
             }
 
             void RefreshContent()

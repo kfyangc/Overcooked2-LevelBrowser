@@ -145,14 +145,14 @@ namespace LevelBrowser
             internal void HandleShortcuts()
             {
                 if (browser.Target==null||browser.SlotSubmitted||Typing) return;
-                if (Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.JoystickButton3))
+                if (keyboard?Input.GetKeyDown(KeyCode.E):padSave)
                 {
                     OpenSlots(false);
                     return;
                 }
                 var selected=Selected;
                 if (browser.watching||(selected?selected!=CurrentCard?.gameObject:headerFocused)) return;
-                if (Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.JoystickButton2))
+                if (keyboard?Input.GetKeyDown(KeyCode.F):padFavorite)
                 {
                     if (Diy) ToggleKitchen(diyCards[diyIndex]);
                     else browser.Pin(browser.Target);

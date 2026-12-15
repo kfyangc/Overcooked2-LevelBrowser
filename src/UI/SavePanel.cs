@@ -83,7 +83,7 @@ namespace LevelBrowser
 
             void PersonalAction(Action action)
             {
-                if (!open||!browser.visible||browser.mapLaunching||browser.Frozen||browser.SlotSubmitted) return;
+                if (!open||!browser.visible||browser.mapLaunching||browser.Frozen||browser.SlotSubmitted||InputBlocked) return;
                 try { action(); }
                 catch(Exception e) { browser.PanelFailed("Slot",e); }
             }

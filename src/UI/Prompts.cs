@@ -15,7 +15,7 @@ namespace LevelBrowser
         sealed partial class NativePanel
         {
             GameObject activePrompt, exitPrompt, slotPrompt;
-            T17Button exitCancel, promptFocus;
+            T17Button leave,exitCancel, promptFocus;
             readonly T17Button[] slotOptions=new T17Button[4];
             readonly T17Text[] slotLabels=new T17Text[3];
             T17Text slotContext;
@@ -64,7 +64,7 @@ namespace LevelBrowser
             void CreatePrompts(Transform board)
             {
                 var exit=CreatePrompt(board,"ExitPrompt",Local("退出选关？","Exit browser?"),248,out exitPrompt);
-                var leave=Option(exit,"Exit",Local("退出","Exit"),42,94,258,browser.ExitBrowser);
+                leave=Option(exit,"Exit",Local("退出","Exit"),42,94,258,browser.ExitBrowser);
                 exitCancel=Option(exit,"Cancel",Local("取消","Cancel"),320,94,258,DismissPrompt);
                 LinkOptions(new[]{leave,exitCancel},true);
 

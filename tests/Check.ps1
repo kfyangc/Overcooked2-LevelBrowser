@@ -39,8 +39,13 @@ try {
     Assert-BrowserCheck (($legendCalls -contains 'm_t17LegendText') -and ($legendCalls -notcontains 'TextAt') -and
         ($legendCalls -notcontains 'set_overrideSorting')) 'Shortcuts share the original legend without an overlay'
     $hintCalls=($panel.Methods | Where-Object Name -eq 'RefreshShortcuts').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($hintCalls -contains 'IsKeyboard') -and ($hintCalls -contains 'CheckMarkup') -and
+    Assert-BrowserCheck (($hintCalls -contains 'keyboard') -and ($hintCalls -contains 'CheckMarkup') -and
         ($hintCalls -notcontains 'SetNonLocalizedText')) 'Keep native legend localization and device markup'
+    $deviceCalls=($panel.Methods | Where-Object Name -eq 'SyncInput').Body.Instructions.Operand.Name
+    foreach ($required in 'HasAnyOpenDialogs','GetPadForPlayer','IsKeyboard','SetEventSystem','LinkColumns',
+            'LinkOptions','SetLocalisedTextCatchAll','Convert','RefreshImage') {
+        Assert-BrowserCheck ($deviceCalls -contains $required) "Switching 1P restores browser input and legend using $required"
+    }
     foreach ($method in 'Hidden','DestroyPanel') {
         $owner=if ($method -eq 'Hidden') { $panel } else { $browser }
         Assert-BrowserCheck (($owner.Methods | Where-Object Name -eq $method).Body.Instructions.Operand.Name -contains 'ReleaseLegend') "$method releases legend changes"
@@ -63,9 +68,11 @@ try {
             }
         }
     }
-    $expectedKeys='E','F','JoystickButton2','JoystickButton3'
+    $expectedKeys='E','F'
     Assert-BrowserCheck ((($rawKeys | ForEach-Object { $_.ToString() } | Sort-Object) -join ',') -eq
-        ($expectedKeys -join ',')) 'Only E/Y for saves and F/X for favorites poll raw keys'
+        ($expectedKeys -join ',')) 'Only E and F use raw Unity keys'
+    $padCalls=($panel.Methods | Where-Object Name -eq 'SamplePad').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($padCalls -contains 'IsDown') -and ($padCalls -contains 'Pressed')) 'Pad shortcuts use the engaged game input provider'
     $confirm=($panel.Methods | Where-Object Name -eq 'Confirm').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($confirm -contains 'Approved') -and ($confirm -contains 'OpenSlots') -and
         ($confirm -contains 'BeginPreparation')) 'Card activation routes through slot consent or immediate preparation'
@@ -270,6 +277,11 @@ $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',
 $stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
 $tabState=$plugin.GetType('LevelBrowser.Browser').GetMethod('ResolveTab',$flags)
 $wall=$plugin.GetType('LevelBrowser.Browser+NativePanel')
+$edge=$wall.GetMethod('Pressed',$flags)
+foreach ($sample in @(@(0,3,$true,0),@(3,3,$false,0),@(3,0,$false,0),@(0,1,$false,1),@(1,3,$false,2),@(3,3,$false,0),@(3,0,$true,0))) {
+    $result=$edge.Invoke($null,@($sample[0],$sample[1],$sample[2]))
+    Assert-BrowserCheck ($result -eq $sample[3]) "X/Y transition $($sample[0]) to $($sample[1]) suppressed=$($sample[2])"
+}
 $icon=$wall.GetMethod('Icon',$flags)
 $buttons=[ControlPadInput+Button[]]@('A','B','Y','X')
 foreach ($button in $buttons) {
