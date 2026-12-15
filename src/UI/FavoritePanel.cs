@@ -184,7 +184,7 @@ namespace LevelBrowser
                 {
                     checkScoresAt=Time.unscaledTime+1;
                     var report=library.Check(row.DiySet,library.Context(row.DiySet),RemotePlayers());
-                    ShowKitchenScores(row.DiySet,row.Kitchen,report);
+                    ShowKitchenScores(row,report);
                     PaintEnter(report.Blocked);
                 }
                 return true;

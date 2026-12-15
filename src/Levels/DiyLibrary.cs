@@ -154,8 +154,7 @@ namespace LevelBrowser
 
         internal int Stars(Kitchen kitchen,int slot)
         {
-            string value=LocalResults(kitchen)[slot];
-            return value==null?0:value.Length-value.IndexOf('\n')-1;
+            return LocalResults(kitchen)[slot]?.Stars??0;
         }
 
         // Only consume the return queued by our own OnLevelSelected call.
@@ -221,32 +220,23 @@ namespace LevelBrowser
             }
         }
 
-        internal string[,] Scores(Collection set,Kitchen item)
+        internal LevelScore[,] SharedScores(Collection set,Kitchen item)
         {
-            var result=new string[4,3];
-            if (scores==null) return result;
-            var local=(Array)read.Invoke(scores,new object[]{item.Scene});
+            if (scores==null) return null;
             var key=scoreKey.Invoke(null,new object[]{set.Uid,item.Scene});
-            var slots=(Array)players.GetValue(sharing,null);
-            foreach (var slot in slots)
+            if (key==null) return null;
+            var result=new LevelScore[4,3];
+            foreach (var slot in (Array)players.GetValue(sharing,null))
             {
-                if (slot==null) continue;
-                var data=(bool)Field(slot,"IsLocal")?local:key==null?null:
-                    (Array)getScores.Invoke(sharing,new[]{Field(slot,"SourceId"),key});
-                WriteScores(result,(int)Field(slot,"Slot"),data);
+                if (slot==null||(bool)Field(slot,"IsLocal")) continue;
+                int player=(int)Field(slot,"Slot");
+                if (player<0||player>=4) continue;
+                var records=(Array)getScores.Invoke(sharing,new[]{Field(slot,"SourceId"),key});
+                if (records==null) continue;
+                for(int i=0;i<Math.Min(records.Length,3);i++)
+                    result[player,i]=ReadRecord(records.GetValue(i));
             }
             return result;
-        }
-
-        static void WriteScores(string[,] result,int player,Array records)
-        {
-            if (player<0||player>=4||records==null) return;
-            for(int i=0;i<Math.Min(records.Length,3);i++)
-            {
-                var record=records.GetValue(i);
-                if (record!=null&&Field(record,"Status").ToString()=="Record")
-                    result[player,i]=Field(record,"Score")+"\n"+new string('★',Mathf.Clamp((int)Field(record,"Stars"),0,4));
-            }
         }
 
         internal sealed class Report

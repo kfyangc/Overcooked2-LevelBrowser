@@ -10,31 +10,28 @@ namespace LevelBrowser
     {
         // The optional experience plugin normally supplies cached local scores.
         // Without it, read the same DIYLevel save model without starting a session.
-        readonly Dictionary<string,string[]> localResults=new Dictionary<string,string[]>();
+        readonly Dictionary<string,LevelScore[]> localResults=new Dictionary<string,LevelScore[]>();
 
-        internal string[] LocalResults(Kitchen item)
+        internal LevelScore[] LocalResults(Kitchen item)
         {
-            string[] values;
+            LevelScore[] values;
             if (scores==null&&!checkedSlots) Empty(0);
             if (localResults.TryGetValue(item.Scene,out values)) return values;
-            values=new string[3];
+            values=new LevelScore[3];
             if (scores!=null)
             {
                 var records=(Array)read.Invoke(scores,new object[]{item.Scene});
                 if (records!=null)
                     for(int i=0;i<Math.Min(3,records.Length);i++)
-                    {
-                        var record=records.GetValue(i);
-                        if (record!=null&&Field(record,"Status").ToString()=="Record")
-                            values[i]=Format((int)Field(record,"Score"),(int)Field(record,"Stars"));
-                    }
+                        values[i]=ReadRecord(records.GetValue(i));
             }
             localResults[item.Scene]=values;
             return values;
         }
 
-        static string Format(int score,int stars) =>
-            score<0||stars<0||stars>4?null:score+"\n"+new string('★',stars);
+        static LevelScore ReadRecord(object record) =>
+            record!=null && Field(record,"Status").ToString()=="Record"
+                ? LevelScore.Create((int)Field(record,"Score"),(int)Field(record,"Stars")) : null;
 
         void ReadLocalFile(Type manager,string file,int slot)
         {
@@ -42,17 +39,17 @@ namespace LevelBrowser
             {
                 var data=JsonUtility.FromJson(File.ReadAllText(file),AccessTools.Inner(manager,"DIYLevelSaveData"));
                 var levelType=AccessTools.Inner(manager,"LevelData");
-                var entries=new Dictionary<string,string>();
+                var entries=new Dictionary<string,LevelScore>();
                 foreach(string json in (string[])Field(data,"levelDataJson"))
                 {
                     object level=JsonUtility.FromJson(json,levelType);
                     string scene=Text(level,"sceneName");
                     if (string.IsNullOrEmpty(scene)) continue;
-                    entries[scene]=entries.ContainsKey(scene)?null:Format((int)Field(level,"highScore"),(int)Field(level,"stars"));
+                    entries[scene]=entries.ContainsKey(scene)?null:LevelScore.Create((int)Field(level,"highScore"),(int)Field(level,"stars"));
                 }
                 foreach(var pair in entries)
                 {
-                    if (!localResults.ContainsKey(pair.Key)) localResults[pair.Key]=new string[3];
+                    if (!localResults.ContainsKey(pair.Key)) localResults[pair.Key]=new LevelScore[3];
                     localResults[pair.Key][slot]=pair.Value;
                 }
             }

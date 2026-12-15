@@ -452,44 +452,19 @@ namespace LevelBrowser
                 else
                 {
                     Label(packageVersions,"");
-                    ShowKitchenScores(set,active.item,report);
+                    ShowKitchenScores(TargetKitchen,report);
                 }
                 bool blocked=active.item==null||openedSet!=null&&report.Blocked;
                 PaintEnter(blocked);
             }
 
-            void ShowKitchenScores(Collection set,Kitchen item,Report report)
+            void ShowKitchenScores(Level level,Report report)
             {
-                Label(heading,item.Name);
+                Label(heading,level.Name);
                 if (warning==null||Time.unscaledTime>warningUntil)
-                    Label(note,set.Name+"  ·  "+report.Status);
+                    Label(note,level.DiySet.Name+"  ·  "+report.Status);
                 Label(enterTitle,report.Blocked?report.Status:Words.Get(7));
-                var values=library.Scores(set,item);
-                for(int p=0;p<Players;p++)
-                for(int s=0;s<3;s++)
-                {
-                    if (LocalColumn(p)) values[p,s]=library.LocalResults(item)[s];
-                    else if (browser.remoteKey==item.Key&&browser.remote[p,s]!=null)
-                        values[p,s]=browser.remote[p,s];
-                }
-                for(int col=0;col<5;col++)
-                for(int row=0;row<5;row++)
-                {
-                    var tile=tiles[col,row];
-                    tile.gameObject.SetActive(row<4);
-                    if (row==4) continue;
-                    var color=col==0||row==0?Deep:Rgb(0xdceff9);
-                    tile.Fill(color,color);
-                    string value=row==0?(col==0?Words.Get(3):col+"P"):
-                        col==0?Words.Get(4)+" "+row:!LocalColumn(col-1)&&browser.peerSlots[col-1]<0?"—":values[col-1,row-1]??"—";
-                    var parts=value.Split('\n');
-                    Label(cells[col,row],parts[0]);
-                    if (medalLabels[col,row])
-                    {
-                        Label(medalLabels[col,row],parts.Length>1?parts[1]:"");
-                        Place(cells[col,row].transform,2,parts.Length>1?3:0,67,parts.Length>1?34:68);
-                    }
-                }
+                ShowScores(level);
             }
 
             void PaintEnter(bool blocked)

@@ -16,7 +16,7 @@ namespace LevelBrowser
         static readonly Type Status = typeof(GameSession).Assembly.GetType("ConnectionStatus", true);
         static readonly FieldInfo Coordinator = AccessTools.Field(Status, "m_iOnlineMultiplayerSessionCoordinator");
         static readonly FieldInfo Room = AccessTools.Field(typeof(SteamOnlineMultiplayerSessionCoordinator), "m_lobbyId");
-        readonly string[,] remote = new string[4,3];
+        readonly LevelScore[,] remote = new LevelScore[4,3];
         CSteamID lobby;
         float pollAfter;
         string sentView, sentScore, seenView, remoteKey;
@@ -120,19 +120,8 @@ namespace LevelBrowser
                     return;
                 }
                 var level = Target;
-                var slots = level.IsDiy?null:GetSlots(level.Pack);
-                string data = level.Key;
-                for (int i = 0; i < 3; i++)
-                {
-                    if (level.IsDiy)
-                    {
-                        string cell=diyCatalog.LocalResults(level.Kitchen)[i];
-                        data+=cell==null?"|-":"|"+cell.Split('\n')[0]+","+diyCatalog.Stars(level.Kitchen,i);
-                        continue;
-                    }
-                    var record = slots.Saves[i]?.GetLevelProgress(level.Index);
-                    data += record == null || record.HighScore < 0 || record.HighScore == GameProgress.GameProgressData.LevelProgress.InvalidScore ? "|-" : "|" + record.HighScore + "," + record.ScoreStars;
-                }
+                string data=level.Key;
+                for(int i=0;i<3;i++) data+="|"+(LocalScore(level,i)?.Encode()??"-");
                 Publish(ScoreKey,data,ref sentScore);
                 var users = ClientUserSystem.m_Users;
                 Array.Clear(remote,0,remote.Length);
@@ -145,14 +134,8 @@ namespace LevelBrowser
                     if (string.IsNullOrEmpty(payload) || payload.Length > 1024) continue;
                     var fields = payload.Split('|');
                     if (fields.Length != 4 || fields[0] != remoteKey) continue;
-                    for (int slot = 0; slot < 3; slot++)
-                    {
-                        var pair = fields[slot+1].Split(',');
-                        int score, stars;
-                        if (pair.Length == 2 && int.TryParse(pair[0],out score) && score >= 0 && score <= GameProgress.GameProgressData.LevelProgress.MaxScore &&
-                            int.TryParse(pair[1],out stars) && stars >= 0 && stars <= 4)
-                            remote[i,slot] = score + "\n" + new string('★',stars);
-                    }
+                    for(int slot=0;slot<3;slot++)
+                        remote[i,slot]=LevelScore.Decode(fields[slot+1]);
                 }
             }
             catch (Exception error)

@@ -228,10 +228,20 @@ Assert-BrowserCheck ((Invoke-SavePlan Get @(15,0)) -eq 2) 'Leaving lobby remembe
 $parse=$plugin.GetType('LevelBrowser.Browser').GetMethod('ReadPlan',$flags)
 $sceneToken=$plugin.GetType('LevelBrowser.Browser').GetMethod('SceneToken',$flags)
 $encoded=$sceneToken.Invoke($null,@('kit:chen|1,2'))
-$formatScore=$plugin.GetType('LevelBrowser.DiyLibrary').GetMethod('Format',$flags)
+$scoreType=$plugin.GetType('LevelBrowser.LevelScore',$true)
+$formatScore=$scoreType.GetMethod('Create',$flags)
 Assert-BrowserCheck ($null -eq $formatScore.Invoke($null,@([int]::MinValue,0))) 'Missing DIY record is not a zero score'
 Assert-BrowserCheck ($null -eq $formatScore.Invoke($null,@(500,5))) 'Reject invalid DIY star count'
-Assert-BrowserCheck ($formatScore.Invoke($null,@(1500,4)).Length -eq 9) 'DIY score keeps four stars'
+$encodeScore=$scoreType.GetMethod('Encode',$flags)
+$decodeScore=$scoreType.GetMethod('Decode',$flags)
+foreach ($example in @('0,0','1500,4','65534,3')) {
+    $record=$decodeScore.Invoke($null,@($example))
+    Assert-BrowserCheck ($encodeScore.Invoke($record,@()) -eq $example) "Shared official and DIY score round trip $example"
+    Assert-BrowserCheck ($scoreType.GetField('Medals',$flags).GetValue($record).Length -eq [int]$example.Split(',')[1]) "Star count for $example"
+}
+foreach ($example in @('-','65535,1','400,-1','400,5','-1,2','1,1,1')) {
+    Assert-BrowserCheck ($null -eq $decodeScore.Invoke($null,@($example))) "No fabricated result for $example"
+}
 Assert-BrowserCheck ($encoded -notmatch '[:,|]' -and [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded)) -eq 'kit:chen|1,2') 'DIY view preserves scene identity across catalog ordering'
 $reply=[object[]]@('15|2|1|fresh',15,'fresh',0,$false)
 Assert-BrowserCheck ($parse.Invoke($null,$reply) -and $reply[3] -eq 2 -and $reply[4]) 'Request matches and requires reload'

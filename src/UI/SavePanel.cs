@@ -137,7 +137,6 @@ namespace LevelBrowser
                         var tile=tiles[p+1,s+1];
                         var fill=picked==s?Rgb(0xa4ead5):local?Rgb(0xc0e6fa):Rgb(0xdceff9);
                         tile.Fill(fill,fill);
-                        if (level.IsDiy&&local&&b.Empty(level,s)) Label(cells[p+1,s+1],Local("空档","Empty"));
                     }
                 }
                 Label(status,summary.TrimEnd());

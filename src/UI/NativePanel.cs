@@ -419,29 +419,41 @@ namespace LevelBrowser
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode);
             }
 
-            void UpdateScore(Level level,int col,int row)
+            void ShowScores(Level level)
             {
-                if (row==0||col==0||row==4||level==null)
+                bool diy=level?.IsDiy==true;
+                var shared=diy?library.SharedScores(level.DiySet,level.Kitchen):null;
+                for(int col=0;col<5;col++)
+                for(int row=0;row<5;row++)
                 {
-                    var fill=row==0||col==0?Deep:row==4?Rgb(0xc9f1e6):Rgb(0xdceff9);
-                    tiles[col,row].Fill(fill,fill);
-                }
-                string value=level!=null&&col>0&&row>0&&row<4&&LocalColumn(col-1)&&browser.GetSlots(level.Pack).Missing[row-1]
-                    ?DiyLibrary.Local("空档","Empty"):browser.ScoreText(level,col,row);
-                var text=cells[col,row];
-                var medals=medalLabels[col,row];
-                if (medals)
-                {
-                    int split=value.IndexOf('\n');
-                    string stars=split<0?"":value.Substring(split+1);
-                    if (split>=0) value=value.Substring(0,split);
-                    if (stars!=medals.text || resetMedals)
+                    var tile=tiles[col,row];
+                    bool show=!diy||row<4;
+                    if (tile.gameObject.activeSelf!=show) tile.gameObject.SetActive(show);
+                    if (!show) continue;
+                    if (row==0||col==0||row==4||level==null)
                     {
-                        Label(medals,stars);
-                        Place(text.transform,2,stars.Length==0?0:3,67,stars.Length==0?68:34);
+                        var fill=row==0||col==0?Deep:row==4?Rgb(0xc9f1e6):Rgb(0xdceff9);
+                        tile.Fill(fill,fill);
+                    }
+                    var text=cells[col,row];
+                    if (row==0) Label(text,col==0?Words.Get(3):col+"P");
+                    else if (col==0) Label(text,row==4?Words.Get(13):Words.Get(4)+" "+row);
+                    else if (row==4) Label(text,level==null?"—":CurrentScore(level,col-1));
+                    else
+                    {
+                        bool empty=level!=null&&LocalColumn(col-1)&&browser.Empty(level,row-1);
+                        var score=level==null||empty?null:browser.ScoreAt(level,col-1,row-1,shared);
+                        Label(text,empty?DiyLibrary.Local("空档","Empty"):score?.Points??"—");
+                        var medals=medalLabels[col,row];
+                        string stars=score?.Medals??"";
+                        if (stars!=medals.text || resetMedals)
+                        {
+                            Label(medals,stars);
+                            Place(text.transform,2,stars.Length==0?0:3,67,stars.Length==0?68:34);
+                        }
                     }
                 }
-                Label(text,value);
+                resetMedals=false;
             }
 
             void Guard(Action action)
@@ -759,10 +771,7 @@ namespace LevelBrowser
                     enterFace.Fill(blocked?Rgb(0x82aec0):Rgb(0xffb949),blocked?Rgb(0x6293ae):Rgb(0xf88021));
                     Label(enterTitle,current==null?"":state.Locked?Words.Get(2):Words.Get(7));
                 }
-                for (int col=0;col<5;col++)
-                for (int row=0;row<5;row++)
-                    UpdateScore(current,col,row);
-                resetMedals=false;
+                ShowScores(current);
                 Label(modeTitle,"Y   "+Words.Get(10+(int)b.mode));
             }
         }

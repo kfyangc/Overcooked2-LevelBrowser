@@ -8,12 +8,38 @@ using Data = GameProgress.GameProgressData;
 
 namespace LevelBrowser
 {
+    internal sealed class LevelScore
+    {
+        internal readonly string Points, Medals;
+        internal readonly int Stars;
+
+        LevelScore(int score,int stars)
+        {
+            Points=score.ToString();
+            Stars=stars;
+            Medals=new string('★',stars);
+        }
+
+        internal static LevelScore Create(int score,int stars) =>
+            score<0 || stars<0 || stars>4 ? null : new LevelScore(score,stars);
+
+        internal string Encode() => Points+","+Stars;
+
+        internal static LevelScore Decode(string value)
+        {
+            var pair=value.Split(',');
+            int score,stars;
+            return pair.Length==2 && int.TryParse(pair[0],out score) && score<=Data.LevelProgress.MaxScore &&
+                int.TryParse(pair[1],out stars) ? Create(score,stars) : null;
+        }
+    }
+
     internal sealed class Slots
     {
         internal readonly Data[] Saves = new Data[3];
         internal readonly bool[] Missing = new bool[3];
         internal readonly int[] Totals = new int[3];
-        readonly Dictionary<int,string[]> scores = new Dictionary<int,string[]>();
+        readonly Dictionary<int,LevelScore[]> scores = new Dictionary<int,LevelScore[]>();
         readonly Dictionary<int,bool[]> access = new Dictionary<int,bool[]>();
 
         internal static string FileAddress(int dlc,int slot)
@@ -63,7 +89,7 @@ namespace LevelBrowser
             foreach (var level in pack.Levels)
             {
                 var allowed = access[level.Index] = new bool[3];
-                var labels = scores[level.Index] = new string[3];
+                var labels = scores[level.Index] = new LevelScore[3];
                 for (int i = 0; i < 3; i++)
                 {
                     var save = Saves[i];
@@ -108,13 +134,13 @@ namespace LevelBrowser
             return slot == -1 ? flags[0] || flags[1] || flags[2] : slot >= 0 && slot < 3 && flags[slot];
         }
 
-        internal string Score(Level level, int slot) => scores[level.Index][slot];
+        internal LevelScore Score(Level level, int slot) => scores[level.Index][slot];
 
-        string FormatScore(Level level, int slot)
+        LevelScore FormatScore(Level level, int slot)
         {
             var data = Saves[slot]?.GetLevelProgress(level.Index);
-            if (data == null || data.HighScore < 0 || data.HighScore == Data.LevelProgress.InvalidScore) return "—";
-            return data.HighScore + "\n" + new string('★', Mathf.Clamp(data.ScoreStars, 0, 4));
+            if (data==null || data.HighScore==Data.LevelProgress.InvalidScore) return null;
+            return LevelScore.Create(data.HighScore,Mathf.Clamp(data.ScoreStars,0,4));
         }
     }
 
@@ -131,26 +157,27 @@ namespace LevelBrowser
 
         int revision;
 
-        string ScoreText(Level level, int column, int row)
+        LevelScore LocalScore(Level level,int slot) => level.IsDiy
+            ? diyCatalog.LocalResults(level.Kitchen)[slot] : GetSlots(level.Pack).Score(level,slot);
+
+        LevelScore ScoreAt(Level level,int player,int slot,LevelScore[,] shared)
         {
-            if (row == 0) return column == 0 ? Words.Get(3) : column+"P";
-            if (column == 0) return row==4 ? Words.Get(13) : Words.Get(4)+" "+row;
-            if (level == null) return "—";
-            var users = ClientUserSystem.m_Users;
-            bool local = users.Count == 0 ? column == 1 :
-                column <= users.Count && users._items[column-1].IsLocal;
-            if (row==4)
-            {
-                var session=GameUtils.GetGameSession();
-                if (!session || session.DLC!=level.Pack.Id || column>users.Count) return "—";
-                GameProgress.HighScores.Score score=null;
-                if (session.HighScoreRepository.GetScore(users._items[column-1].Machine,level.Index,ref score) &&
-                    score!=null && score.iHighScore>=0 && score.iHighScore!=65535) return score.iHighScore.ToString();
-                return "—";
-            }
-            if (local) return GetSlots(level.Pack).Score(level,row-1);
-            return remoteKey == level.Key ? remote[column-1,row-1] ?? "—" : "—";
+            if (LocalColumn(player)) return LocalScore(level,slot);
+            if (peerSlots[player]<0) return null;
+            var record=remoteKey==level.Key?remote[player,slot]:null;
+            return record??shared?[player,slot];
         }
 
+        static string CurrentScore(Level level,int player)
+        {
+            var users=ClientUserSystem.m_Users;
+            var session=GameUtils.GetGameSession();
+            if (!session || session.DLC!=level.StorageId || player>=users.Count) return "—";
+            GameProgress.HighScores.Score score=null;
+            if (session.HighScoreRepository.GetScore(users._items[player].Machine,level.Index,ref score) &&
+                score!=null && score.iHighScore>=0 && score.iHighScore!=Data.LevelProgress.InvalidScore)
+                return score.iHighScore.ToString();
+            return "—";
+        }
     }
 }
