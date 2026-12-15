@@ -59,7 +59,7 @@ namespace LevelBrowser
                     foreach(var set in diyCatalog.Sets)
                         foreach(var item in set.Items)
                             if (pins.Contains(item.Key))
-                                list.Add(new Level {Key=item.Key,Name=item.Name,DiySet=set,Kitchen=item});
+                                list.Add(Level.FromKitchen(set,item));
                 }
                 return OrderedFavorites(pinOrder,list,favoriteFilter);
             }

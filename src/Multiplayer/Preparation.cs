@@ -49,15 +49,14 @@ namespace LevelBrowser
         readonly SavePlan plan=new SavePlan();
         readonly int[] peerSlots={-1,-1,-1,-1};
         readonly bool[] peersReady=new bool[4];
-        string request, sentRequest, sentPlan, targetKey, guestRequest;
-        string submittedKey;
+        LaunchRequest request;
+        string sentRequest, sentPlan, guestRequest, submitted;
         bool preparing => request!=null;
         bool exiting;
         bool Frozen => preparing||exiting;
         bool reloadGuests;
         int waitingFor;
         Level Target => InDiy?panel.TargetKitchen:SelectedRow;
-        static int Storage(Level l) => l.IsDiy?15:l.Pack.Id;
         int LocalSlot(int dlc)
         {
             int slot;
@@ -68,28 +67,28 @@ namespace LevelBrowser
         bool Empty(Level l,int slot) => l.IsDiy?diyCatalog.Empty(slot):GetSlots(l.Pack).Missing[slot];
         bool Approved(Level l)
         {
-            int id=Storage(l), slot=LocalSlot(id);
+            int id=l.StorageId, slot=LocalSlot(id);
             return plan.Matches(id,slot,Empty(l,slot));
         }
         void Pick(int slot)
         {
             var l=Target;
             if (l==null||Frozen||SlotSubmitted||!visible) return;
-            plan.Select(Storage(l),slot);
+            plan.Select(l.StorageId,slot);
             revision++;
             panel?.SlotChanged();
         }
         void StepSlot(int direction)
         {
             var l=Target;
-            if (l!=null) Pick((LocalSlot(Storage(l))+direction+3)%3);
+            if (l!=null) Pick((LocalSlot(l.StorageId)+direction+3)%3);
         }
         void NextSlot() => StepSlot(1);
         void Approve()
         {
             var l=Target;
             if (l==null||!visible||Frozen) return;
-            int dlc=Storage(l), slot=LocalSlot(dlc);
+            int dlc=l.StorageId, slot=LocalSlot(dlc);
             if (!l.IsDiy&&GetSlots(l.Pack).Saves[slot]==null&&!Empty(l,slot)) return;
             plan.Approve(dlc,Empty(l,slot));
             revision++;
@@ -102,17 +101,19 @@ namespace LevelBrowser
             return users.Count==0?p==0:p<users.Count&&users._items[p].IsLocal;
         }
 
-        void BeginPreparation(Level level)
+        void BeginPreparation()
         {
+            var level=Target;
             if (Frozen||!Host||level==null||!Approved(level)) return;
-            request=Guid.NewGuid().ToString("N");
-            targetKey=level.Key;
+            var next=new LaunchRequest(level.Key);
+            if (!CanLaunch(level,next,true)) return;
+            request=next;
             pollAfter=0;
         }
 
         void CancelPreparation()
         {
-            request=targetKey=null;
+            request=null;
             waitingFor=0;
             exiting=false;
             pollAfter=0;
@@ -145,28 +146,27 @@ namespace LevelBrowser
         void SyncPlan()
         {
             var l=visible?Target:null;
-            if (preparing&&(l==null||!Host||targetKey!=l.Key||!Approved(l))) CancelPreparation();
+            if (preparing&&(l==null||!Host||request.Key!=l.Key||!Approved(l))) CancelPreparation();
             waitingFor=0;
             reloadGuests=false;
             if (HasLobby)
             {
                 var owner=SteamMatchmaking.GetLobbyOwner(lobby);
-                if (Host) Publish(RequestKey,preparing?request+"|"+targetKey:"",ref sentRequest);
+                if (Host) Publish(RequestKey,request?.Message??"",ref sentRequest);
                 else
                 {
                     var message=SteamMatchmaking.GetLobbyMemberData(lobby,owner,RequestKey);
-                    guestRequest=l!=null&&watching&&message!=null&&message.Length==33+l.Key.Length&&
-                        message.Substring(32)=="|"+l.Key?message.Substring(0,32):null;
+                    guestRequest=l!=null&&watching&&LaunchRequest.Matches(message,l.Key)?message.Substring(0,32):null;
                 }
                 string data="";
-                int dlc=l==null?0:Storage(l);
+                int dlc=l==null?0:l.StorageId;
                 if (l!=null)
                 {
                     int slot=LocalSlot(dlc);
                     var session=GameUtils.GetGameSession();
                     bool reload=mapRoot&&(!session||session.DLC!=dlc||session.SaveSlot!=slot);
-                    data=dlc+"|"+slot+"|"+(reload?"1":"0")+"|"+(Approved(l)?(request??guestRequest??"+"):"-");
-                    if (watching) submittedKey=SlotSubmitted?l.Key:null;
+                    data=dlc+"|"+slot+"|"+(reload?"1":"0")+"|"+(Approved(l)?(request?.Token??guestRequest??"+"):"-");
+                    if (watching) submitted=SlotSubmitted?guestRequest+"|"+l.Key:null;
                 }
                 Publish(PlanKey,data,ref sentPlan);
                 var users=ClientUserSystem.m_Users;
@@ -178,7 +178,7 @@ namespace LevelBrowser
                     var id=users._items[i].PlatformID.m_steamId;
                     var raw=SteamMatchmaking.GetLobbyMemberData(lobby,id,PlanKey);
                     bool reload;
-                    peersReady[i]=ReadPlan(raw,dlc,request??guestRequest,out peerSlots[i],out reload);
+                    peersReady[i]=ReadPlan(raw,dlc,request?.Token??guestRequest,out peerSlots[i],out reload);
                     if (!preparing) continue;
                     if (!SupportsPlan(id)) continue;
                     if (!peersReady[i]&&waitingFor==0) waitingFor=i+1;
@@ -186,9 +186,10 @@ namespace LevelBrowser
                 }
             }
             if (!preparing||waitingFor!=0) return;
+            var ready=request;
             CancelPreparation();
-            if (l.IsDiy) panel.LaunchKitchen(l.DiySet,l.Kitchen);
-            else ChooseSave();
+            try { LaunchPrepared(ready); }
+            catch (Exception error) { PanelFailed("Launch",error); }
         }
     }
 }

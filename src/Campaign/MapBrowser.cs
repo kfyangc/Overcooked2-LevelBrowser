@@ -13,7 +13,7 @@ namespace LevelBrowser
         GameObject templateHolder;
         readonly MapAssets mapAssets = new MapAssets();
         InGameRootMenu mapRoot;
-        bool mapPending, mapReady, chooseAfterReturn, mapLaunching;
+        bool mapPending, mapReady, mapLaunching, mapSaveNotice;
         BaseMenuBehaviour Owner => mapRoot ? (BaseMenuBehaviour)mapRoot : root;
 
         // The template survives a scene change, but its MonoScripts are owned by
@@ -52,7 +52,7 @@ namespace LevelBrowser
                 var b=instance;
                 if (__0!=Bundle || !b) return true;
                 int count=References();
-                bool starting=b.mapTemplate && (b.returnKey!=null || b.guestSelection);
+                bool starting=b.mapTemplate && ((b.returnKey!=null && b.round!=null) || b.guestSelection);
                 bool alreadyHeld=b.mapAssets.held;
                 if (b.mapAssets.Defer(__0,count,starting))
                 {
@@ -135,7 +135,7 @@ namespace LevelBrowser
                 // ClientSavePicker.Hide. The map now owns the guest's focus.
                 b.guestPickerOpen=b.guestAuto=false;
                 b.seenView=null;
-                b.submittedKey=null;
+                b.submitted=null;
                 b.progress.Clear();
                 b.revision++;
                 if (!Host) return;
@@ -145,6 +145,13 @@ namespace LevelBrowser
                 if (b.group==0) b.RefreshFavorites();
                 b.KeepVisible();
                 b.Show();
+                if (b.mapSaveNotice && b.visible)
+                {
+                    b.mapSaveNotice=false;
+                    b.panelError=DiyLibrary.Local("未收齐存档确认，已返回原版地图保存。",
+                        "Save acknowledgement missing. Returned to the map for native saving.");
+                    b.errorUntil=Time.unscaledTime+8;
+                }
             }
         }
 
@@ -160,25 +167,11 @@ namespace LevelBrowser
             }
         }
 
-        void ChangeCampaign(string key)
-        {
-            Close();
-            returnKey=key;
-            chooseAfterReturn=returning=true;
-            GameUtils.QuitLevel();
-        }
-
         void SelectFromMap(Level level)
         {
             var session=GameUtils.GetGameSession();
             var variant=level.Scene.GetSceneVarient(Players);
             if (!session || variant==null || string.IsNullOrEmpty(variant.SceneName)) return;
-            if (reloadGuests || session.DLC!=level.Pack.Id || session.SaveSlot!=PreviewSlot(level.Pack))
-            {
-                // The real save picker belongs to StartScreen.
-                ChangeCampaign(level.Key);
-                return;
-            }
             var save=session.Progress.SaveData;
             if (!Slots.CanPlay(level,save) || GameUtils.RequireManager<SaveManager>().IsSaving) return;
             if (mapLaunching) return;

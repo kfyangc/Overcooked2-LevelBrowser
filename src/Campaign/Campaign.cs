@@ -13,8 +13,6 @@ namespace LevelBrowser
         static readonly MethodInfo Load = AccessTools.Method(Messenger, "LoadLevel",
             new[] { typeof(uint), typeof(uint), typeof(GameState), typeof(GameState) });
         Kind mode;
-        string returnKey;
-        bool returning;
 
         void CycleMode()
         {
@@ -34,12 +32,10 @@ namespace LevelBrowser
             static bool Prefix(SaveSlotElement __instance, GameSession session, ref bool ___m_bTriggeredLoad)
             {
                 var b = instance;
-                if (!b || !b.selecting || b.pending == null || !Host ||
+                if (!b || !b.selecting || b.pending == null || b.pending.IsDiy || !Host ||
                     !__instance.transform.IsChildOf(b.selecting.transform)) return true;
                 var level = b.pending;
-                b.SetPicker("");
-                b.pending = null;
-                b.selecting = null;
+                b.EndPicker();
                 if (__instance.DLC != level.Pack.Id || session.DLC != level.Pack.Id ||
                     session.SaveSlot != __instance.Slot || !b.GetSlots(level.Pack).Allowed(level, session.SaveSlot) ||
                     session.Progress.GetSceneDirectory() != level.Pack.Directory)
@@ -98,7 +94,7 @@ namespace LevelBrowser
             static void Postfix(ref string __result, ref GameState __0, ref GameState __1)
             {
                 var b = instance;
-                if (!b || b.returnKey == null) return;
+                if (!b || b.returnKey == null || b.round == null) return;
                 if (__0==GameState.LoadKitchen)
                 {
                     if (b.Current!=null) b.BeginRound(b.Current);
@@ -116,9 +112,10 @@ namespace LevelBrowser
                 if (!b.AllSaved())
                 {
                     b.mapPending=true;
-                    string missing=!b.AllModded() ? "compatible player plugin" : b.round==null ? "round token" :
+                    string missing=!b.AllModded() ? "compatible player plugin" :
                         b.savedRound!=b.round ? "local save confirmation" : "remote save confirmation";
                     b.Logger.LogInfo("[Return] Keeping original map: missing "+missing+".");
+                    if (b.AllModded()) b.mapSaveNotice=true;
                     return;
                 }
                 b.PrepareFrontend();
@@ -130,31 +127,5 @@ namespace LevelBrowser
             }
         }
 
-        void Restore()
-        {
-            returning = false;
-            var key = returnKey;
-            returnKey = null;
-            Open(key);
-            if (key!=null&&key.StartsWith("diy:",StringComparison.Ordinal))
-            {
-                bool launch=chooseAfterReturn;
-                chooseAfterReturn=false;
-                if (!visible) return;
-                try
-                {
-                    if (!panel.GoToKitchen(key))
-                        throw new InvalidOperationException("DIY kitchen unavailable after returning to frontend");
-                    if (launch&&Target?.Key==key&&Approved(Target)) panel.LaunchKitchen(Target.DiySet,Target.Kitchen);
-                }
-                catch(Exception error) { PanelFailed("Restore DIY",error); }
-                return;
-            }
-            if (chooseAfterReturn)
-            {
-                chooseAfterReturn=false;
-                if (visible && Current?.Key==key) ChooseSave();
-            }
-        }
     }
 }

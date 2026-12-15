@@ -1,0 +1,115 @@
+using System;
+
+namespace LevelBrowser
+{
+    // Keep only stable data while crossing scenes. Catalog objects belong to
+    // the old scene and must be resolved again before launching.
+    internal sealed class LaunchRequest
+    {
+        internal readonly string Key;
+        internal readonly string Token=Guid.NewGuid().ToString("N");
+        internal string Message => Token+"|"+Key;
+        string confirmedReport;
+
+        internal LaunchRequest(string key) { Key=key; }
+
+        internal static bool Matches(string message,string key) =>
+            message!=null && key!=null && message.Length==33+key.Length &&
+            message.EndsWith("|"+key,StringComparison.Ordinal);
+
+        internal bool AcceptReport(string warning,bool confirmed)
+        {
+            if (confirmed) confirmedReport=warning;
+            return warning==null||warning==confirmedReport;
+        }
+
+        internal static bool CanReuseSession(bool diy,bool reload,int storage,int slot,int loadedStorage,int loadedSlot)
+            => !diy && !reload && storage==loadedStorage && slot==loadedSlot;
+    }
+
+    public sealed partial class Browser
+    {
+        LaunchRequest continuation;
+        string returnKey;
+        bool returning, returnToLibrary;
+
+        void ReadCatalog()
+        {
+            Words.Refresh();
+            if (!mapRoot)
+            {
+                packs=Pack.Read(T17FrontendFlow.Instance);
+                if (packs.Count==0) throw new InvalidOperationException("No campaign directories found");
+                packs.Insert(0,new Pack { Id=-2, Name=Words.Get(1) });
+            }
+            progress.Clear();
+        }
+
+        bool CanLaunch(Level level,LaunchRequest launch,bool confirming)
+        {
+            if (level.IsDiy) return panel.CheckCollection(level,launch,confirming);
+            if (Card(level).Locked) return false;
+            if (!MaskUtils.HasFlag(level.Scene.m_supportedGameModes,mode)) CycleMode();
+            var variant=level.Scene.GetSceneVarient(Players);
+            return variant!=null && !string.IsNullOrEmpty(variant.SceneName) &&
+                MaskUtils.HasFlag(level.Scene.m_supportedGameModes,mode);
+        }
+
+        void LaunchPrepared(LaunchRequest launch)
+        {
+            var level=Target;
+            if (!visible||!Host||level==null||level.Key!=launch.Key||!Approved(level)||
+                !CanLaunch(level,launch,false)) return;
+            if (!mapRoot)
+            {
+                ChooseSave(level,launch);
+                return;
+            }
+            var session=GameUtils.GetGameSession();
+            if (session && LaunchRequest.CanReuseSession(level.IsDiy,reloadGuests,level.StorageId,
+                LocalSlot(level.StorageId),session.DLC,session.SaveSlot))
+            {
+                SelectFromMap(level);
+                return;
+            }
+            // Only StartScreen can create the next session and open its picker.
+            RememberTarget(level);
+            continuation=launch;
+            returning=true;
+            Close();
+            GameUtils.QuitLevel();
+        }
+
+        void RememberTarget(Level level)
+        {
+            returnKey=level.Key;
+            returnToLibrary=InDiy;
+        }
+
+        void Restore()
+        {
+            var key=returnKey;
+            var launch=continuation;
+            returning=false;
+            continuation=null;
+            returnKey=null;
+            Open(key);
+            if (!visible) return;
+            try
+            {
+                // A DIY favorite can already be selected in the mixed grid.
+                // Only navigate into its collection for a library-origin launch.
+                if ((returnToLibrary && !panel.GoToKitchen(key)) || Target?.Key!=key)
+                {
+                    Logger.LogWarning("[Return] Target unavailable after catalog refresh: "+key);
+                    panelError=DiyLibrary.Local("找不到上次选择的关卡，请重新选择。",
+                        "Previous kitchen unavailable. Select another kitchen.");
+                    errorUntil=UnityEngine.Time.unscaledTime+8;
+                    return;
+                }
+                if (launch!=null) LaunchPrepared(launch);
+            }
+            catch (Exception error) { PanelFailed("Restore",error); }
+        }
+    }
+}

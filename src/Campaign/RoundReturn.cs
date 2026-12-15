@@ -21,7 +21,13 @@ namespace LevelBrowser
 
         void BeginRound(Level level)
         {
-            returnKey=level.Key;
+            RememberTarget(level);
+            if (level.IsDiy)
+            {
+                // DIYLevel owns its save and its transition to StartScreen.
+                round=savedRound=null;
+                return;
+            }
             round=returnKey+"|"+Guid.NewGuid().ToString("N");
             savedRound=null;
             if (HasLobby) SteamMatchmaking.SetLobbyMemberData(lobby,RoundKey,round);

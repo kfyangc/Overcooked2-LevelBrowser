@@ -17,7 +17,8 @@ namespace LevelBrowser
         void ExitBrowser()
         {
             CancelPreparation();
-            returning=chooseAfterReturn=mapReady=mapPending=false;
+            returning=mapReady=mapPending=false;
+            continuation=null;
             returnKey=null;
             Close();
             if (mapRoot) GameUtils.QuitLevel();
@@ -35,7 +36,7 @@ namespace LevelBrowser
                     if (!Diy||dirtyGrid||openedSet==null||diyIndex>=diyCards.Count) return null;
                     var card=diyCards[diyIndex];
                     if (focusedKitchen?.Kitchen!=card.item)
-                        focusedKitchen=new Level {Key=card.item.Key,Name=card.item.Name,DiySet=card.set,Kitchen=card.item};
+                        focusedKitchen=Level.FromKitchen(card.set,card.item);
                     return focusedKitchen;
                 }
             }
@@ -116,7 +117,7 @@ namespace LevelBrowser
                     return;
                 }
                 if (level==null) { Label(status,""); return; }
-                int dlc=Storage(level),slot=b.LocalSlot(dlc);
+                int dlc=level.StorageId,slot=b.LocalSlot(dlc);
                 bool approved=b.Approved(level);
                 bool empty=b.Empty(level,slot);
                 bool invalid=!level.IsDiy&&!empty&&b.GetSlots(level.Pack).Saves[slot]==null;

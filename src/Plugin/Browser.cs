@@ -67,11 +67,12 @@ namespace LevelBrowser
         [HarmonyPatch(typeof(FrontendRootMenu), "Show")]
         static class MenuPatch
         {
-            static void Prefix()
+            static void Prefix(FrontendRootMenu __instance)
             {
                 var b=instance;
-                if (!b||b.diyReturn==null) return;
-                try { DiyLibrary.ConsumeReturn(b.diyReturn); }
+                if (!b||b.root==__instance||b.continuation!=null||b.returnKey==null||
+                    !b.returnKey.StartsWith("diy:",StringComparison.Ordinal)) return;
+                try { DiyLibrary.ConsumeReturn(b.returnKey); }
                 catch(Exception error) { b.Logger.LogWarning("[DIY] Return integration: "+error); }
             }
 
@@ -79,23 +80,20 @@ namespace LevelBrowser
             {
                 if (!__result || !instance) return;
                 instance.mapAssets.FrontendLoaded();
-                if (instance.root!=__instance) instance.diyCatalog=null;
+                if (instance.root!=__instance)
+                {
+                    instance.diyCatalog=null;
+                    instance.returning=instance.returnKey!=null;
+                    instance.mapSaveNotice=false;
+                }
                 instance.root = __instance;
                 instance.rootShown = Time.frameCount;
-                if (instance.diyReturn!=null)
-                {
-                    instance.returnKey=instance.diyReturn;
-                    instance.returning=true;
-                    instance.diyReturn=null;
-                    instance.SetPicker("");
-                }
                 instance.guestPickerOpen=instance.guestAuto=false;
                 instance.guestSelection=false;
                 instance.mapReady=false;
                 instance.mapPending=false;
                 instance.mapLaunching=false;
                 instance.mapRoot=null;
-                if (!instance.returning) instance.returnKey = null;
                 try { instance.InstallEntry(); }
                 catch (Exception error) { instance.Logger.LogWarning(error); }
             }
@@ -155,15 +153,17 @@ namespace LevelBrowser
             if (!FrontendReady || visible || !Host || selecting) return;
             try
             {
-                Words.Refresh();
-                packs = Pack.Read(T17FrontendFlow.Instance);
-                if (packs.Count == 0) throw new InvalidOperationException("No campaign directories found");
-                progress.Clear();
-                packs.Insert(0, new Pack { Id = -2, Name = Words.Get(1) });
+                ReadCatalog();
                 diyCatalog=null;
-                favoriteFilter=0;
+                if (restoreKey==null) favoriteFilter=0;
                 int previousTop = top;
-                SelectGroup(restoreKey != null && group < packs.Count ? group : 1);
+                int selected=1;
+                if (restoreKey!=null)
+                {
+                    selected=group==0?0:packs.FindIndex(p=>p.Levels.Exists(l=>l.Key==restoreKey));
+                    if (selected<0) selected=1;
+                }
+                SelectGroup(selected);
                 if (restoreKey == null)
                 {
                     mode = GameModes.Kind.Campaign;
@@ -220,7 +220,7 @@ namespace LevelBrowser
             if (!Owner || !Owner.isActiveAndEnabled)
             {
                 if (visible) Close();
-                if (!root) { pending = null; selecting = null; resume = false; }
+                if (!root && pending!=null) EndPicker();
                 return;
             }
             if (mapLaunching) return;
@@ -231,7 +231,6 @@ namespace LevelBrowser
                 {
                     if (!selecting && Host && !T17DialogBoxManager.HasAnyOpenDialogs()) Restore();
                 }
-                else if (resume) { resume = false; Show(); }
                 else if (!selecting && Input.GetKeyDown(KeyCode.F8) && !root.IsChildMenuOpen()) Open();
                 return;
             }

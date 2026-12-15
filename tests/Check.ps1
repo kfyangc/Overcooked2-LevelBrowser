@@ -161,6 +161,29 @@ Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return r
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
 $planType=$plugin.GetType('LevelBrowser.SavePlan',$true)
+$launchType=$plugin.GetType('LevelBrowser.LaunchRequest',$true)
+$reuse=$launchType.GetMethod('CanReuseSession',$flags)
+Assert-BrowserCheck ($reuse.Invoke($null,@($false,$false,-1,1,-1,1))) 'Same campaign and slot reuse the map session'
+Assert-BrowserCheck (!$reuse.Invoke($null,@($false,$false,2,1,-1,1))) 'Switching DLC requires the frontend'
+Assert-BrowserCheck (!$reuse.Invoke($null,@($false,$false,2,0,2,1))) 'Switching slots requires the frontend'
+Assert-BrowserCheck (!$reuse.Invoke($null,@($false,$true,2,1,2,1))) 'Guest slot change requires the frontend'
+Assert-BrowserCheck (!$reuse.Invoke($null,@($true,$false,15,1,15,1))) 'DIYLevel owns DIY session creation'
+$acceptReport=$launchType.GetMethod('AcceptReport',$flags)
+$message=$launchType.GetProperty('Message',$flags)
+$matchesKey=$launchType.GetMethod('Matches',$flags)
+foreach ($key in @('-1:1','diy:YWJj:ZGVm')) {
+    $first=[Activator]::CreateInstance($launchType,$flags,$null,@($key),$null)
+    $next=[Activator]::CreateInstance($launchType,$flags,$null,@($key),$null)
+    Assert-BrowserCheck ($message.GetValue($first,$null) -ne $message.GetValue($next,$null)) "Distinct requests for the same kitchen $key"
+    $wrongKey=$key+'x'
+    Assert-BrowserCheck ($matchesKey.Invoke($null,@($message.GetValue($first,$null),$key)) -and
+        !$matchesKey.Invoke($null,@($message.GetValue($first,$null),$wrongKey))) "Bind picker request to kitchen $key"
+}
+Assert-BrowserCheck ($acceptReport.Invoke($first,@($null,$false))) 'Matching DIY versions require no additional confirmation'
+Assert-BrowserCheck (!$acceptReport.Invoke($first,@('mismatch',$false))) 'New version warning during preparation stops launch'
+Assert-BrowserCheck ($acceptReport.Invoke($first,@('mismatch',$true)) -and $acceptReport.Invoke($first,@('mismatch',$false))) 'Confirmed warning survives the frontend transition'
+Assert-BrowserCheck (!$acceptReport.Invoke($first,@('new version',$false))) 'Different reports require confirmation again'
+Assert-BrowserCheck (!$acceptReport.Invoke($next,@('mismatch',$false))) 'Confirmation does not carry over to a new request'
 $focusType=$plugin.GetType('LevelBrowser.MapFocus',$true)
 $focus=[Activator]::CreateInstance($focusType,$true)
 function Test-Focus([string]$Key,[single]$Time) {

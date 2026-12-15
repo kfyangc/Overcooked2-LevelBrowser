@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using HarmonyLib;
 using Team17.Online;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,32 +10,6 @@ namespace LevelBrowser
     public sealed partial class Browser
     {
         bool InDiy => panel!=null && panel.Diy;
-        bool invokingDiy, diyPickerShown;
-
-        // DIYLevel normally opens its picker from the DLC carousel. Supply the
-        // active root instead only during our explicit OnLevelSelected call.
-        [HarmonyPatch(typeof(SelectSaveDialog),"Show")]
-        static class DiyPicker
-        {
-            [HarmonyPriority(Priority.Last)]
-            static void Prefix(SelectSaveDialog __instance,ref GamepadUser __0,ref BaseMenuBehaviour __1)
-            {
-                var b=instance;
-                if (!b||!b.invokingDiy||__instance.DLC!=15) return;
-                __0=b.root.CurrentGamepadUser;
-                __1=b.root;
-                // Removing a menu below the top of the root stack also closes
-                // every newer menu, so pop the browser before pushing the picker.
-                b.selecting=__instance;
-                b.Close();
-            }
-            static void Postfix(SelectSaveDialog __instance,bool __result)
-            {
-                var b=instance;
-                if (b&&b.invokingDiy&&__instance.DLC==15&&__result) b.diyPickerShown=true;
-            }
-        }
-
         sealed partial class NativePanel
         {
             bool HasDiy => Installed;
@@ -223,80 +196,44 @@ namespace LevelBrowser
             void Confirm()
             {
                 if (browser.exiting) { browser.ExitBrowser(); return; }
-                if (!Diy)
+                if (Diy && openedSet==null)
                 {
-                    var row=browser.SelectedRow;
-                    if (row!=null&&row.IsDiy) ConfirmKitchen(row.DiySet,row.Kitchen);
-                    else if (row!=null&&!browser.Card(row).Locked) browser.BeginPreparation(row);
-                    return;
-                }
-                if (dirtyGrid||!Host||SelectedSet==null||SelectedSet.Items.Count==0) return;
-                if (openedSet==null)
-                {
+                    if (dirtyGrid||!Host||SelectedSet==null||SelectedSet.Items.Count==0) return;
                     setIndex=diyIndex;
                     openedSet=SelectedSet;
                     kitchenQuery=openedSet.MatchesMetadata(libraryQuery)?"":libraryQuery;
                     dirtyGrid=true;
                     return;
                 }
-                ConfirmKitchen(openedSet,diyCards[diyIndex].item);
+                browser.BeginPreparation();
             }
 
-            void ConfirmKitchen(Collection set,Kitchen item)
+            internal bool CheckCollection(Level level,LaunchRequest launch,bool confirming)
             {
-                if (!Host) return;
                 if (library.Refresh())
                 {
                     if (Diy) OpenLibrary(); else browser.RefreshFavorites();
-                    return;
+                    return false;
                 }
+                var set=level.DiySet;
                 var report=library.Check(set,library.Context(set),RemotePlayers(),true);
-                if (report.Blocked) { Label(note,report.Status); return; }
-                string confirm=item.Key+"|"+report.Status+"|"+report.Details;
-                if (report.Warn&&(warning!=confirm||Time.unscaledTime>warningUntil))
+                if (report.Blocked)
                 {
-                    warning=confirm;
+                    warning=null;
+                    Label(note,report.Status);
+                    return false;
+                }
+                string detail=report.Warn?level.Key+"|"+report.Status+"|"+report.Details:null;
+                bool accepted=confirming&&warning==detail&&Time.unscaledTime<=warningUntil;
+                if (!launch.AcceptReport(detail,accepted))
+                {
+                    warning=detail;
                     warningUntil=Time.unscaledTime+5;
                     Label(note,report.Status+Local(" · 再次确认继续"," · Confirm again"));
-                    return;
+                    return false;
                 }
-                browser.BeginPreparation(browser.Target);
-            }
-
-            internal void LaunchKitchen(Collection set,Kitchen item)
-            {
-                if (library.Refresh()) { OpenLibrary(); return; }
-                var check=library.Check(set,library.Context(set),RemotePlayers(),true);
-                if (check.Blocked) { Label(note,check.Status); return; }
-                if (browser.mapRoot) { browser.ChangeCampaign(item.Key); return; }
-                CancelPreview();
-                browser.diyPickerShown=false;
-                browser.diyLaunch=item.Key;
-                browser.SetPicker(item.Key);
-                browser.invokingDiy=true;
-                try { library.Launch(item,browser.root); }
-                catch
-                {
-                    browser.diyLaunch=null;
-                    browser.selecting=null;
-                    browser.RevealPicker();
-                    browser.SetPicker("");
-                    throw;
-                }
-                finally { browser.invokingDiy=false; }
-                if (!browser.diyPickerShown)
-                {
-                    browser.diyLaunch=null;
-                    browser.selecting=null;
-                    browser.SetPicker("");
-                    if (!browser.visible) throw new InvalidOperationException("DIYLevel save picker failed to open");
-                    browser.Logger.LogWarning("[DIY] Save picker not shown for "+item.Scene);
-                    warning="picker";
-                    warningUntil=Time.unscaledTime+5;
-                    Label(note,Local("选档窗口未打开，请查看日志","Picker did not open. Check log."));
-                    return;
-                }
-                browser.Logger.LogInfo("[DIY] Requested DIYLevel save picker for "+item.Scene);
+                warning=null;
+                return true;
             }
 
             sealed class DiyCard

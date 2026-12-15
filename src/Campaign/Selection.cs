@@ -8,8 +8,8 @@ namespace LevelBrowser
     {
         SelectSaveDialog selecting;
         Level pending;
-        bool resume,guestAuto;
-        string diyLaunch,diyReturn;
+        bool guestAuto;
+        bool invokingDiy, pickerShown;
         CanvasGroup masked;
 
         void RevealPicker()
@@ -33,39 +33,83 @@ namespace LevelBrowser
         [HarmonyPatch(typeof(SelectSaveDialog),"Show")]
         static class HidePreparedPicker
         {
+            // OnLevelSelected normally inherits the DLC carousel as parent.
+            [HarmonyPriority(Priority.Last)]
+            static void Prefix(SelectSaveDialog __instance,ref GamepadUser __0,ref BaseMenuBehaviour __1)
+            {
+                var b=instance;
+                if (!b||!b.invokingDiy||__instance.DLC!=15) return;
+                __0=b.root.CurrentGamepadUser;
+                __1=b.root;
+                b.selecting=__instance;
+            }
+
             static void Postfix(SelectSaveDialog __instance,bool __result)
             {
                 var b=instance;
-                if (b&&__result&&b.IsBrowserPicker(__instance)) b.MaskPicker(__instance);
+                if (!b||!__result||!b.IsBrowserPicker(__instance)) return;
+                if (b.selecting==__instance) b.pickerShown=true;
+                b.MaskPicker(__instance);
             }
         }
         float deniedUntil;
 
-        void ChooseSave()
+        void EndPicker()
         {
-            var level = Current;
-            if (level == null || !Host || Card(level).Locked) return;
-            if (!MaskUtils.HasFlag(level.Scene.m_supportedGameModes, mode)) CycleMode();
-            if (!MaskUtils.HasFlag(level.Scene.m_supportedGameModes, mode)) return;
-            var variant = level.Scene.GetSceneVarient(Players);
-            if (variant == null || string.IsNullOrEmpty(variant.SceneName)) return;
-            if (mapRoot) { SelectFromMap(level); return; }
-            var dialog = root.SearchAllForMenuOfType<SelectSaveDialog>();
-            if (dialog && dialog.name == "ClientSavePicker")
-                dialog = System.Array.Find(root.GetComponentsInChildren<SelectSaveDialog>(true), d => d.name == "Load_Save");
-            if (!dialog) throw new System.InvalidOperationException("Load_Save dialog not found");
+            SetPicker(null);
+            selecting=null;
+            pending=null;
+            pickerShown=false;
+        }
+
+        void ChooseSave(Level level,LaunchRequest launch)
+        {
+            // Pop the browser first. Removing it under another menu causes
+            // FrontendRootMenu.OnMenuHide to close that menu as well.
             Close();
-            dialog.Mode = SaveDialogMode.LoadGame;
-            dialog.DLC = level.Pack.Id;
-            SetPicker(level.Key);
-            pending = level;
-            selecting = dialog;
-            if (!dialog.Show(root.CurrentGamepadUser, root, root.gameObject, false))
+            pending=level;
+            try
             {
-                SetPicker("");
-                selecting=null;
-                pending=null;
-                Show();
+                SetPicker(launch);
+                if (level.IsDiy)
+                {
+                    invokingDiy=true;
+                    diyCatalog.Launch(level.Kitchen,root);
+                }
+                else
+                {
+                    selecting=root.SearchAllForMenuOfType<SelectSaveDialog>();
+                    if (selecting && selecting.name=="ClientSavePicker")
+                        selecting=System.Array.Find(root.GetComponentsInChildren<SelectSaveDialog>(true),d=>d.name=="Load_Save");
+                    if (!selecting) throw new System.InvalidOperationException("Load_Save dialog not found");
+                    selecting.Mode=SaveDialogMode.LoadGame;
+                    selecting.DLC=level.StorageId;
+                    selecting.Show(root.CurrentGamepadUser,root,root.gameObject,false);
+                }
+                if (!pickerShown) throw new System.InvalidOperationException("Save picker did not open for "+level.Key);
+                Logger.LogInfo("[Picker] Opened for "+level.Key);
+            }
+            catch
+            {
+                RevealPicker();
+                EndPicker();
+                throw;
+            }
+            finally { invokingDiy=false; }
+        }
+
+        // DIYLevel intercepts ServerLoadCampaign for DLC 15. Its successful
+        // load flag is the same one the game sets for a campaign launch.
+        [HarmonyPatch(typeof(SaveSlotElement),"ServerLoadCampaign")]
+        static class DiyStarted
+        {
+            static void Postfix(SaveSlotElement __instance,bool ___m_bTriggeredLoad)
+            {
+                var b=instance;
+                if (!b||!___m_bTriggeredLoad||b.pending?.IsDiy!=true||!b.selecting||
+                    __instance.DLC!=b.pending.StorageId||!__instance.transform.IsChildOf(b.selecting.transform)) return;
+                b.BeginRound(b.pending);
+                b.EndPicker();
             }
         }
 
@@ -76,10 +120,11 @@ namespace LevelBrowser
             {
                 var b=instance;
                 if (!b || Host||___m_ClientSavePayload==null) return;
-                b.guestSelection=b.BrowserPickerActive(___m_ClientSavePayload.DLCID);
-                b.guestAuto=b.guestSelection&&b.submittedKey!=null&&
-                    SteamMatchmaking.GetLobbyMemberData(b.lobby,SteamMatchmaking.GetLobbyOwner(b.lobby),PickerKey)==b.submittedKey;
-                b.submittedKey=null;
+                var key=b.HasLobby?SteamMatchmaking.GetLobbyMemberData(b.lobby,SteamMatchmaking.GetLobbyOwner(b.lobby),PickerKey):null;
+                b.guestSelection=b.BrowserPickerActive(___m_ClientSavePayload.DLCID,key);
+                b.guestAuto=b.guestSelection&&LaunchRequest.Matches(b.submitted,key)&&
+                    SteamMatchmaking.GetLobbyMemberData(b.lobby,SteamMatchmaking.GetLobbyOwner(b.lobby),PickerRequestKey)==b.submitted;
+                b.submitted=null;
                 b.guestPickerOpen=true;
                 if (b.watching) b.LeaveView();
             }
@@ -99,7 +144,7 @@ namespace LevelBrowser
         bool IsBrowserPicker(SelectSaveDialog dialog)
         {
             return dialog.Mode==SaveDialogMode.LoadGame && (Host
-                ? selecting==dialog && (pending!=null||diyLaunch!=null)
+                ? selecting==dialog && pending!=null && dialog.DLC==pending.StorageId
                 : guestAuto && dialog.name=="ClientSavePicker");
         }
 
@@ -140,16 +185,8 @@ namespace LevelBrowser
                 var b=instance;
                 if (!b||!__instance.SaveGameReady||__instance.Slot<0||__instance.Slot>=3) return;
                 var picker=__instance.GetComponentInParent<SelectSaveDialog>();
-                if (picker&&b.IsBrowserPicker(picker))
-                {
+                if (picker&&(b.IsBrowserPicker(picker)||(!Host&&b.guestSelection&&picker.name=="ClientSavePicker")))
                     b.plan.Loaded(__instance.DLC,__instance.Slot);
-                    if (__instance.DLC==15 && Host)
-                    {
-                        b.diyReturn=b.diyLaunch;
-                        b.diyLaunch=null;
-                        b.selecting=null;
-                    }
-                }
             }
         }
 
@@ -159,7 +196,7 @@ namespace LevelBrowser
             static bool Prefix(SaveSlotElement __instance)
             {
                 var b = instance;
-                if (!b || !b.selecting || b.pending == null ||
+                if (!b || !b.selecting || b.pending == null || b.pending.IsDiy ||
                     !__instance.transform.IsChildOf(b.selecting.transform)) return true;
                 var level = b.pending;
                 if (__instance.DLC == level.Pack.Id && __instance.Slot >= 0 &&
@@ -179,11 +216,12 @@ namespace LevelBrowser
                 if (b.masked&&b.masked.gameObject==__instance.gameObject) b.RevealPicker();
                 if (__instance.name=="ClientSavePicker") b.guestPickerOpen=b.guestAuto=false;
                 if (b.selecting!=__instance) return;
-                b.SetPicker("");
-                b.diyLaunch=null;
-                b.pending = null;
-                b.selecting = null;
-                b.resume = true;
+                if (b.pending!=null)
+                {
+                    b.RememberTarget(b.pending);
+                    b.returning=true;
+                }
+                b.EndPicker();
             }
         }
     }

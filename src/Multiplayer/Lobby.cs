@@ -23,23 +23,20 @@ namespace LevelBrowser
         bool watching;
         const string PickerKey="oc2.lb.picker.2";
         bool guestPickerOpen;
-        void SetPicker(string value)
+        const string PickerRequestKey="oc2.lb.picker.request.1";
+        void SetPicker(LaunchRequest launch)
         {
-            if (HasLobby) SteamMatchmaking.SetLobbyMemberData(lobby,PickerKey,value);
+            if (!HasLobby) return;
+            SteamMatchmaking.SetLobbyMemberData(lobby,PickerRequestKey,launch?.Message??"");
+            SteamMatchmaking.SetLobbyMemberData(lobby,PickerKey,launch?.Key??"");
         }
 
-        bool BrowserPickerActive(int dlc)
+        bool BrowserPickerActive(int dlc,string key)
         {
             if (!HasLobby) return false;
-            var key=SteamMatchmaking.GetLobbyMemberData(lobby,SteamMatchmaking.GetLobbyOwner(lobby),PickerKey);
             if (string.IsNullOrEmpty(key) || !root) return false;
             if (key.StartsWith("diy:",StringComparison.Ordinal)) return dlc==15&&DiyLibrary.Installed;
-            if (packs==null)
-            {
-                Words.Refresh();
-                packs=Pack.Read(T17FrontendFlow.Instance);
-                packs.Insert(0,new Pack { Id=-2,Name=Words.Get(1) });
-            }
+            if (packs==null) ReadCatalog();
             if (!packs.Exists(pack=>pack.Id==dlc&&pack.Levels.Exists(level=>level.Key==key))) return false;
             if (!mapTemplate)
             {
@@ -86,7 +83,7 @@ namespace LevelBrowser
                     plan.Leave();
                     CancelPreparation();
                     sentPlan=sentRequest=guestRequest=null;
-                    submittedKey=null;
+                    submitted=null;
                     for (int p=0;p<4;p++) peerSlots[p]=-1;
                     lobby = id;
                     sentView = sentScore = sentVersion = null;
@@ -210,16 +207,7 @@ namespace LevelBrowser
             int kind, id, scroll;
             if (parts.Length != 6 || !int.TryParse(parts[1],out kind) || kind < 0 || kind > 2 ||
                 !int.TryParse(parts[2],out id) || !int.TryParse(parts[4],out scroll)) return false;
-            if (!watching)
-            {
-                Words.Refresh();
-                if (!mapRoot)
-                {
-                    packs = Pack.Read(T17FrontendFlow.Instance);
-                    packs.Insert(0,new Pack { Id = -2, Name = Words.Get(1) });
-                }
-                progress.Clear();
-            }
+            if (!watching) ReadCatalog();
             int selected = packs.FindIndex(p => p.Id == id);
             if (selected < 0) return false;
             sharedPins = new HashSet<string>(parts[3].Split(','));

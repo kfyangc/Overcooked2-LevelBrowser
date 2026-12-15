@@ -33,13 +33,7 @@ namespace LevelBrowser
             }
             if (!watching)
             {
-                Words.Refresh();
-                if (!mapRoot)
-                {
-                    packs=Pack.Read(T17FrontendFlow.Instance);
-                    packs.Insert(0,new Pack { Id=-2,Name=Words.Get(1) });
-                }
-                progress.Clear();
+                ReadCatalog();
                 watching=true;
                 sharedPins=new HashSet<string>();
                 SelectGroup(1);

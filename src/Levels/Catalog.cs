@@ -57,6 +57,9 @@ namespace LevelBrowser
         internal DiyLibrary.Collection DiySet;
         internal DiyLibrary.Kitchen Kitchen;
         internal bool IsDiy => Kitchen!=null;
+        internal int StorageId => IsDiy ? 15 : Pack.Id;
+        internal static Level FromKitchen(DiyLibrary.Collection set, DiyLibrary.Kitchen item) =>
+            new Level { Key=item.Key, Name=item.Name, DiySet=set, Kitchen=item };
         internal int Index;
         internal SceneDirectoryData.SceneDirectoryEntry Scene => Pack.Directory.Scenes[Index];
         internal string Key, Name;
