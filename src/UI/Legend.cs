@@ -30,7 +30,9 @@ namespace LevelBrowser
             float originalRight,originalPivot;
             Vector3 originalScale;
             int legendWidth,legendHeight;
-            bool measureAgain;
+            float widestLegend;
+            string measuredActions;
+            bool measuredKeyboard,measuredGuest;
 
             void BindLegend(RectTransform board)
             {
@@ -177,6 +179,24 @@ namespace LevelBrowser
                 text.localScale=new Vector3(originalScale.x*scale,originalScale.y*scale,originalScale.z);
             }
 
+            float MeasureLegend()
+            {
+                // Match Unity Text.preferredWidth without displaying candidate strings.
+                var settings=legend.GetGenerationSettings(Vector2.zero);
+                var generator=legend.cachedTextGeneratorForLayout;
+                float width=0;
+                foreach(Hint hint in Enum.GetValues(typeof(Hint)))
+                {
+                    if (browser.watching&&hint!=Hint.None&&hint!=Hint.Waiting&&hint!=Hint.Guest) continue;
+                    if (!browser.watching&&(hint==Hint.Waiting||hint==Hint.Guest)) continue;
+                    if (!HasDiy&&(hint==Hint.Pin||hint==Hint.Unpin)) continue;
+                    width=Math.Max(width,generator.GetPreferredWidth(LegendLine(hint,false),settings));
+                    if (HasDiy&&!browser.watching&&(hint==Hint.None||hint==Hint.Host))
+                        width=Math.Max(width,generator.GetPreferredWidth(LegendLine(hint,true),settings));
+                }
+                return width/legend.pixelsPerUnit;
+            }
+
             void FitLegend()
             {
                 var text=legend.rectTransform;
@@ -191,7 +211,7 @@ namespace LevelBrowser
                     available=bg.rect.xMax-existing-left-32;
                     limit=right-left-32-48;
                 }
-                var fit=LegendFit(legend.preferredWidth,available,limit);
+                var fit=LegendFit(widestLegend,available,limit);
                 SizeLegend(fit.x,fit.y);
                 legendWidth=Screen.width;
                 legendHeight=Screen.height;
@@ -209,19 +229,29 @@ namespace LevelBrowser
                     browser.Target==null?Hint.None:
                     browser.watching?Hint.Guest:Hint.Host;
                 bool collectionBack=Diy&&openedSet!=null&&!browser.watching&&!browser.Frozen&&!Typing&&Selected!=modeButton.gameObject;
-                if (legend.text!=renderedLegend) originalLegend=legend.text;
-                else if (lastHint==state&&lastKeyboard==keyboard&&lastCollectionBack==collectionBack)
+                bool changed=legend.text!=renderedLegend;
+                if (changed) originalLegend=legend.text;
+                bool resize=legendWidth!=Screen.width||legendHeight!=Screen.height;
+                if (measuredActions!=originalLegend||measuredKeyboard!=keyboard||measuredGuest!=browser.watching||resize)
                 {
-                    if (measureAgain||legendWidth!=Screen.width||legendHeight!=Screen.height)
-                    {
-                        measureAgain=false;
-                        FitLegend();
-                    }
-                    return;
+                    widestLegend=MeasureLegend();
+                    measuredActions=originalLegend;
+                    measuredKeyboard=keyboard;
+                    measuredGuest=browser.watching;
+                    FitLegend();
                 }
+                if (!changed&&lastHint==state&&lastKeyboard==keyboard&&lastCollectionBack==collectionBack) return;
                 lastCollectionBack=collectionBack;
                 lastHint=state;
                 lastKeyboard=keyboard;
+                renderedLegend=LegendLine(state,collectionBack);
+                // Keep the native localization tag and A/B markup intact.
+                legend.text=renderedLegend;
+                legend.CheckMarkup();
+            }
+
+            string LegendLine(Hint state,bool collectionBack)
+            {
                 string hint="";
                 if (state==Hint.Waiting) hint=Local("等待房主","Waiting for host");
                 else if (state==Hint.Pin||state==Hint.Unpin)
@@ -234,12 +264,7 @@ namespace LevelBrowser
                     hint=first+"  "+saveIcon+" "+Local("切换存档","Change save");
                 }
                 var actions=collectionBack?originalLegend.Replace("取消","返回关卡集").Replace("Cancel","Back to collections"):originalLegend;
-                renderedLegend=hint.Length==0?actions:actions+"  "+hint;
-                // Keep the native localization tag and A/B markup intact.
-                legend.text=renderedLegend;
-                legend.CheckMarkup();
-                FitLegend();
-                measureAgain=true; // Recheck after the native layout pass.
+                return hint.Length==0?actions:actions+"  "+hint;
             }
 
             void RestoreLegendSize()

@@ -59,6 +59,13 @@ try {
     Assert-BrowserCheck (($legendCalls -contains 'm_t17LegendText') -and ($legendCalls -notcontains 'TextAt') -and
         ($legendCalls -notcontains 'set_overrideSorting')) 'Shortcuts share the original legend without an overlay'
     $hintCalls=($panel.Methods | Where-Object Name -eq 'RefreshShortcuts').Body.Instructions.Operand.Name
+    $measureCalls=($panel.Methods | Where-Object Name -eq 'MeasureLegend').Body.Instructions.Operand.Name
+    $fitCalls=($panel.Methods | Where-Object Name -eq 'FitLegend').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($measureCalls -contains 'GetPreferredWidth') -and ($measureCalls -contains 'Max') -and
+        ($measureCalls -contains 'LegendLine') -and ($hintCalls -contains 'LegendLine') -and
+        ($measureCalls -notcontains 'set_text')) 'Measure the widest native hint without cycling visible text'
+    Assert-BrowserCheck (($fitCalls -contains 'widestLegend') -and ($fitCalls -notcontains 'get_preferredWidth') -and
+        ($hintCalls -contains 'measuredActions')) 'Legend fit is independent of the currently focused action'
     Assert-BrowserCheck (($hintCalls -contains 'keyboard') -and ($hintCalls -contains 'CheckMarkup') -and
         ($hintCalls -notcontains 'SetNonLocalizedText')) 'Keep native legend localization and device markup'
     $deviceCalls=($panel.Methods | Where-Object Name -eq 'SyncInput').Body.Instructions.Operand.Name

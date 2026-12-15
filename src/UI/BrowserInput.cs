@@ -22,10 +22,10 @@ namespace LevelBrowser
                 var events=Owner.CachedEventSystem;
                 var user=Owner.CurrentGamepadUser;
                 var pad=PlayerInputLookup.GetPadForPlayer(PlayerInputLookup.Player.One);
-                if (!events||user==null||pad==ControlPadInput.PadNum.Count||
-                    T17DialogBoxManager.HasAnyOpenDialogs()||events.IsDisabled())
+                bool dialog=T17DialogBoxManager.HasAnyOpenDialogs();
+                if (!events||user==null||pad==ControlPadInput.PadNum.Count||dialog||events.IsDisabled())
                 {
-                    if (legend&&(legend.m_LocalizationTag!=legendTag||legend.text!=renderedLegend))
+                    if (dialog||legend&&(legend.m_LocalizationTag!=legendTag||legend.text!=renderedLegend))
                         RestoreLegendSize();
                     interrupted=true;
                     return false;
