@@ -499,22 +499,28 @@ try {
         Assert-BrowserCheck ($timeStore.GetMethod('SurvivalPath',$flags).Invoke($null,@($path)) -eq $expected) "Survival file for DIY slot $slot"
     }
     [IO.File]::WriteAllText($sampleSlot,'unchanged')
-    $id=$sceneToken.Invoke($null,@('test|scene'))
-    [IO.File]::WriteAllLines("$sampleSlot.lb-times",@([IO.File]::GetCreationTimeUtc($sampleSlot).Ticks.ToString(),"$id|t:90"))
-    $writeTime.Invoke($null,@($sampleSlot,'test|scene',$decodeScore.Invoke($null,@('t:60'))))
-    Assert-BrowserCheck ([IO.File]::ReadAllLines($timeFile)[1] -eq "$id|t:90") 'Carry over the old best even after a slower run'
+    $writeTime.Invoke($null,@($sampleSlot,'other','set/other',$decodeScore.Invoke($null,@('t:90')),'0.11.1'))
     foreach ($seconds in 61,125,30) {
-        $writeTime.Invoke($null,@($sampleSlot,'test|scene',$decodeScore.Invoke($null,@("t:$seconds"))))
+        $writeTime.Invoke($null,@($sampleSlot,'test|scene','set/"quoted"',$decodeScore.Invoke($null,@("t:$seconds")),'0.11.1'))
     }
+    $json=[IO.File]::ReadAllText($timeFile) | ConvertFrom-Json
+    Assert-BrowserCheck ($json.version -eq '0.11.1' -and $json.lastLevelEntered -eq 'test|scene') 'Store DIY version and last survival scene'
+    Assert-BrowserCheck ($json.levelDataJson.Count -eq 2 -and $json.levelDataJson[1] -is [string]) 'DIY uses a JSON string per scene'
+    $item=$json.levelDataJson[1] | ConvertFrom-Json
+    Assert-BrowserCheck ($item.sceneName -eq 'test|scene' -and $item.levelName -eq 'set/"quoted"' -and
+        $item.survivalModeTime -eq 125) 'Preserve scene, escaped level name and best seconds'
+    [IO.File]::SetCreationTimeUtc($sampleSlot,[DateTime]::UtcNow.AddDays(-3))
     $savedTimes=$readTimes.Invoke($null,@($sampleSlot))
-    $id=$sceneToken.Invoke($null,@('test|scene'))
-    Assert-BrowserCheck ($encodeScore.Invoke($savedTimes[$id],@()) -eq 't:125') 'DIY keeps the longest run across reloads'
+    Assert-BrowserCheck ($savedTimes['test|scene'].survivalModeTime -eq 125 -and
+        $savedTimes['other'].survivalModeTime -eq 90) 'Survival progress follows slot and scene regardless of creation time'
     Assert-BrowserCheck ([IO.File]::ReadAllText($sampleSlot) -eq 'unchanged') 'DIY survival does not modify the original slot'
-    Assert-BrowserCheck ([IO.File]::ReadAllLines("$sampleSlot.lb-times")[1] -eq "$id|t:90") 'Keep legacy file intact'
-    [IO.File]::WriteAllLines($timeFile,@('0',"$id|t:60"))
-    Assert-BrowserCheck ($readTimes.Invoke($null,@($sampleSlot)).Count -eq 0) 'Ignore survival times from a replaced slot'
+    [IO.File]::WriteAllText($timeFile,'{}')
+    $rejected=$false
+    try { $writeTime.Invoke($null,@($sampleSlot,'other','set/other',$decodeScore.Invoke($null,@('t:99')),'0.11.1')) }
+    catch { $rejected=$true }
+    Assert-BrowserCheck ($rejected -and [IO.File]::ReadAllText($timeFile) -eq '{}') 'Do not overwrite unreadable survival records'
 } finally {
-    foreach ($file in $sampleSlot,"$sampleSlot.lb-times",$timeFile,"$timeFile.tmp") { [IO.File]::Delete($file) }
+    foreach ($file in $sampleSlot,$timeFile,"$timeFile.tmp") { [IO.File]::Delete($file) }
     $sampleDir.Delete()
 }
 foreach ($example in @('0,0','1500,4','65534,3')) {

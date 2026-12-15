@@ -47,9 +47,9 @@
 
 正常和练习模式显示最高分和星级。生存模式的成绩表和选档窗口显示最佳生存时间（分:秒），没有记录时显示 `—`。关卡卡片上的星星保留通关进度。
 
-官方关卡直接读取原版存档。DIYLevel 0.11.1 没有保存生存时间，LevelBrowser 在原存档旁边单独写入 `DIYLevel_SaveFile_Survival_0.save`、`DIYLevel_SaveFile_Survival_1.save` 和 `DIYLevel_SaveFile_Survival_2.save`，对应界面中的存档 1 至 3。新文件不存在时读取旧的 `.save.lb-times` 记录，下次生存结算时写入新文件并保留旧文件。
+官方关卡直接读取原版存档。DIYLevel 0.11.1 没有保存生存时间，LevelBrowser 在原存档旁边单独写入 `DIYLevel_SaveFile_Survival_0.save`、`DIYLevel_SaveFile_Survival_1.save` 和 `DIYLevel_SaveFile_Survival_2.save`，对应界面中的存档 1 至 3。
 
-生存记录是 UTF-8 纯文本。首行是原存档的 UTC 创建时间（.NET Ticks），之后每行按 `场景名的 UTF-8 Base64|t:最佳秒数` 保存一关。替换存档或迁移到另一台机器后，如果原存档创建时间改变，原时间记录不会显示。
+生存存档沿用 DIYLevel 的 UTF-8 双层 JSON。外层保存 DIYLevel 版本 `version`、单关 JSON 字符串数组 `levelDataJson` 和最近结算的场景名 `lastLevelEntered`。每条记录包含 `sceneName`、`levelName` 和最佳生存秒数 `survivalModeTime`。按档号和场景名匹配。备份或重置进度时，请一并处理同档号的生存文件。
 
 ## 联机
 
