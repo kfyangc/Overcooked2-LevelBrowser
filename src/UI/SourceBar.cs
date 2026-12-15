@@ -140,20 +140,6 @@ namespace LevelBrowser
                 return button;
             }
 
-            void RefreshShortcuts()
-            {
-                string hint;
-                if (browser.Frozen||Typing) hint="";
-                else if (browser.SlotSubmitted) hint=Local("等待房主","Waiting for host");
-                else if (Selected==modeButton.gameObject) hint=Local("空格 / A  切换模式","Space / A  Mode");
-                else if (headerFocused) hint=Local("方向键移动     空格 / A  确认","Move     Space / A  Confirm");
-                else if (browser.Target==null) hint="";
-                else if (browser.watching)
-                    hint=Local("跟随房主     E / Y  切换存档","Following host     E / Y  Change save");
-                else hint=Local("F / X  收藏     E / Y  切换存档","F / X  Favorite     E / Y  Change save");
-                Label(shortcut,hint);
-            }
-
             bool Typing => Diy&&(search.isFocused||Selected==search.gameObject||searchEnded==Time.frameCount);
 
             internal void HandleShortcuts()

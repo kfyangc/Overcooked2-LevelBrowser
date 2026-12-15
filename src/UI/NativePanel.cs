@@ -42,6 +42,7 @@ namespace LevelBrowser
 
         void DestroyPanel()
         {
+            panel?.ReleaseLegend();
             panel?.CancelPreview();
             if (panel != null && panel.Menu && !panel.canvas) Destroy(panel.Menu.gameObject);
             if (panel!=null && panel.canvas) Destroy(panel.canvas.gameObject);
@@ -159,9 +160,7 @@ namespace LevelBrowser
                 var title=TextAt(t,136,4,bannerWidth-166,90,52,DiyLibrary.Local("厨房速选","Kitchens"));
                 title.alignment=TextAnchor.MiddleLeft;
                 title.color=Color.white;
-                shortcut=TextAt(board,1100,975,736,51,24);
-                shortcut.alignment=TextAnchor.MiddleRight;
-                shortcut.color=Ice;
+                BindLegend(board);
                 return board;
             }
 
@@ -684,6 +683,7 @@ namespace LevelBrowser
 
             void Hidden(BaseMenuBehaviour sender)
             {
+                ReleaseLegend();
                 CancelPreview();
                 open = false;
                 if (previousFocus && Owner && Owner.CachedEventSystem)

@@ -35,6 +35,16 @@ try {
     Assert-BrowserCheck ($calls -contains 'SlotUnchanged') 'Recheck storage before submitting a cached native slot'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
+    $legendCalls=($panel.Methods | Where-Object Name -eq 'BindLegend').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($legendCalls -contains 'm_t17LegendText') -and ($legendCalls -notcontains 'TextAt') -and
+        ($legendCalls -notcontains 'set_overrideSorting')) 'Shortcuts share the original legend without an overlay'
+    $hintCalls=($panel.Methods | Where-Object Name -eq 'RefreshShortcuts').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($hintCalls -contains 'IsKeyboard') -and ($hintCalls -contains 'CheckMarkup') -and
+        ($hintCalls -notcontains 'SetNonLocalizedText')) 'Keep native legend localization and device markup'
+    foreach ($method in 'Hidden','DestroyPanel') {
+        $owner=if ($method -eq 'Hidden') { $panel } else { $browser }
+        Assert-BrowserCheck (($owner.Methods | Where-Object Name -eq $method).Body.Instructions.Operand.Name -contains 'ReleaseLegend') "$method releases legend changes"
+    }
     foreach ($renderer in @('CreateLevels','RebuildDiy')) {
         $draw = ($panel.Methods | Where-Object Name -eq $renderer).Body.Instructions
         Assert-BrowserCheck (($draw.Operand.Name -contains 'CreateKitchenCard') -and
@@ -260,6 +270,13 @@ $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',
 $stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
 $tabState=$plugin.GetType('LevelBrowser.Browser').GetMethod('ResolveTab',$flags)
 $wall=$plugin.GetType('LevelBrowser.Browser+NativePanel')
+$icon=$wall.GetMethod('Icon',$flags)
+$buttons=[ControlPadInput+Button[]]@('A','B','Y','X')
+foreach ($button in $buttons) {
+    $markup=$icon.Invoke($null,@($buttons,$button))
+    $index=[array]::IndexOf($buttons,$button)
+    Assert-BrowserCheck ($markup -eq "<quad material=$index size=35 />") "Native legend resolves $button at slot $index"
+}
 $offset=$wall.GetMethod('CardOffset',$flags)
 $follow=$wall.GetMethod('VisibleCard',$flags)
 foreach ($count in 1,12,13,45,403) {

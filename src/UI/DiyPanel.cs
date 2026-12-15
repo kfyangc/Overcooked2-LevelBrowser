@@ -20,7 +20,6 @@ namespace LevelBrowser
             string warning;
             bool dirtyGrid;
             bool resetMedals;
-            T17Text shortcut;
             T17Text backTitle,packageVersions,summary;
             GameObject diyBar;
             readonly List<DiyCard> diyCards=new List<DiyCard>();
