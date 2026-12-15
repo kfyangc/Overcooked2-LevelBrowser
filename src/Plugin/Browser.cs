@@ -253,12 +253,9 @@ namespace LevelBrowser
             if (Time.frameCount == opened) return;
             try
             {
-                if (panel!=null && (panel.PersonalInput() || panel.HandleDiyKeys())) return;
+                if (panel==null || panel.PersonalInput()) return;
                 if (CampaignLevel != null && !MaskUtils.HasFlag(CampaignLevel.Scene.m_supportedGameModes, mode)) CycleMode();
-                if (Input.GetKeyDown(KeyCode.JoystickButton4)) SelectGroup((group+packs.Count-1)%packs.Count);
-                else if (Input.GetKeyDown(KeyCode.JoystickButton5)) SelectGroup((group+1)%packs.Count);
-                else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(SelectedRow);
-                else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();
+                panel.HandleShortcuts();
             }
             catch (Exception error) { PanelFailed("Shortcut",error); }
         }

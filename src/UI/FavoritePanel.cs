@@ -11,7 +11,7 @@ namespace LevelBrowser
         {
             GameObject favoriteBar;
             T17Text emptyFavorites;
-            readonly T17Button[] favoriteFilters=new T17Button[3];
+            T17Button[] favoriteFilters;
             Level favoriteKitchen;
             float checkCatalogAt,checkScoresAt,checkReportsAt;
 
@@ -53,13 +53,14 @@ namespace LevelBrowser
                 var t=favoriteBar.transform;
                 emptyFavorites=TextAt(board,Left,WallTop+220,GridWidth,100,32);
                 emptyFavorites.gameObject.SetActive(false);
+                favoriteFilters=new T17Button[sources.Count];
                 var names=new[]{Local("全部","All"),Words.Get(0),Local("DIY 关卡","DIY")};
-                for(int i=0;i<3;i++)
+                float pitch=(Right-Left+10)/favoriteFilters.Length;
+                for(int i=0;i<favoriteFilters.Length;i++)
                 {
-                    int filterIndex=i;
-                    var text=ActionButton(t,"Filter"+i,588*i,0,576,()=>FilterFavorites(filterIndex));
-                    Label(text,names[i]);
-                    favoriteFilters[i]=ButtonOf(text).GetComponent<T17Button>();
+                    int n=i;
+                    favoriteFilters[i]=Tab(t,"Filter"+i,names[i],pitch*i,0,pitch-10,false,
+                        ()=>browser.favoriteFilter==n,()=>FilterFavorites(n));
                 }
                 favoriteBar.SetActive(false);
                 UpdateFavoriteCount();
@@ -74,23 +75,23 @@ namespace LevelBrowser
 
             void UpdateFavoriteCount()
             {
-                Label(tabTitles[0],Local("我的收藏","Favorites")+" "+browser.pins.Count);
+                Label(favoriteTitle,Local("我的收藏","Favorites")+" "+browser.pins.Count);
             }
 
-            T17Button FavoriteNavigationTarget() => officialButton&&browser.group==0?
+            T17Button FavoriteNavigationTarget() => browser.group==0?
                 favoriteFilters[browser.favoriteFilter]:packs[browser.group];
 
             void LinkFavoriteFilters()
             {
-                for(int i=0;i<3;i++)
+                for(int i=0;i<favoriteFilters.Length;i++)
                 {
-                    var tab=i==0?packs[0]:i==1?officialButton:diyButton;
+                    var tab=sources[i];
                     var nav=tab.navigation;
                     nav.selectOnDown=favoriteFilters[i];
                     tab.navigation=nav;
                     favoriteFilters[i].navigation=new Navigation {mode=Navigation.Mode.Explicit,
                         selectOnUp=tab,selectOnLeft=i==0?null:favoriteFilters[i-1],
-                        selectOnRight=i==2?null:favoriteFilters[i+1],
+                        selectOnRight=i+1==favoriteFilters.Length?null:favoriteFilters[i+1],
                         selectOnDown=levels.Count==0?null:levels[browser.index]};
                 }
             }
@@ -114,12 +115,6 @@ namespace LevelBrowser
                 {
                     checkCatalogAt=Time.unscaledTime+1;
                     if (library.Refresh()) { CancelPreview(); retryAt.Clear(); browser.RefreshFavorites(); }
-                }
-                for(int i=0;i<3;i++)
-                {
-                    var face=(PanelGraphic)favoriteFilters[i].targetGraphic;
-                    bool on=i==browser.favoriteFilter;
-                    face.Fill(on?Amber:Rgb(0x358cb3),on?Rust:Deep);
                 }
             }
 

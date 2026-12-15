@@ -101,8 +101,6 @@ namespace LevelBrowser
             const float Left=84, Right=1836, Aside=1414, AsideWidth=Right-Aside;
             const float PhotoWidth=CardWidth-16, PhotoHeight=170;
             const float GridWidth=4*CardWidth+3*16, WallHeight=VisibleRows*Pitch-16;
-            readonly List<PanelGraphic> tabs=new List<PanelGraphic>();
-            readonly List<T17Text> tabTitles=new List<T17Text>();
             PanelGraphic enterFace;
             int highlighted=-1;
 
@@ -158,10 +156,10 @@ namespace LevelBrowser
                 Box(t,"Hat",50,16,46,47,23,Color.white);
                 Box(t,"Hat",74,29,39,39,20,Color.white);
                 Box(t,"Seam",48,65,50,4,2,Rgb(0x35acca));
-                var title=TextAt(t,136,4,bannerWidth-166,90,52,HasDiy?DiyLibrary.Local("厨房速选","Kitchens"):Words.Get(0));
+                var title=TextAt(t,136,4,bannerWidth-166,90,52,DiyLibrary.Local("厨房速选","Kitchens"));
                 title.alignment=TextAnchor.MiddleLeft;
                 title.color=Color.white;
-                shortcut=TextAt(board,1060,975,776,51,25,"LB / RB    DLC       F / X    "+Words.Get(1));
+                shortcut=TextAt(board,1100,975,736,51,24);
                 shortcut.alignment=TextAnchor.MiddleRight;
                 shortcut.color=Ice;
                 return board;
@@ -311,7 +309,8 @@ namespace LevelBrowser
                 CreateGroups(board);
                 CreateLevels(false);
                 CreateDetails(board);
-                if (HasDiy) CreateSources(board);
+                CreateFavoriteFilters(board);
+                if (HasDiy) CreateLibraryBar(board);
             }
 
             BaseMenuBehaviour.BaseMenuBehaviourEvent RootHandler(string method)
@@ -482,41 +481,6 @@ namespace LevelBrowser
                 return button;
             }
 
-            void CreateGroups(Transform body)
-            {
-                int first=HasDiy?1:0;
-                float width=(Right-Left+10)/(browser.packs.Count-first);
-                for (int i=0;i<browser.packs.Count;i++)
-                {
-                    int n=i;
-                    var tab=MakeButton(body,"Pack_"+browser.packs[n].Id,()=>Official(n));
-                    packs.Add(tab);
-                    bool header=i<first;
-                    float w=header?156:width-10;
-                    Place(tab.transform,header?597:Left+width*(i-first),header?77:155,w,54);
-                    var face=Face(tab,w,54,header?27:13,Ice,Ice,Rgb(0x84bdd6));
-                    tabs.Add(face);
-                    var title=Require<T17Text>(tab.transform,"Title");
-                    Configure(title,24);
-                    title.horizontalOverflow=HorizontalWrapMode.Wrap;
-                    Place(title.transform,6,2,w-12,50);
-                    Label(title,browser.packs[i].Name);
-                    tabTitles.Add(title);
-                    tab.OnButtonSelect+=_=>PaintTab(n,true);
-                    tab.OnButtonDeselect+=_=>PaintTab(n,false);
-                    tab.OnButtonPointerEnter+=_=>PaintTab(n,true);
-                    tab.OnButtonPointerExit+=_=>PaintTab(n,false);
-                }
-            }
-
-            void PaintTab(int i,bool hover)
-            {
-                bool active=!Diy && i==boundGroup;
-                tabs[i].Fill(hover?Amber:active?Rgb(0x3188b0):Rgb(0xb9e4f4),
-                    hover?Rgb(0xf88329):active?Deep:Rgb(0xa5d8ed));
-                tabTitles[i].color=active||hover?Color.white:Ink;
-            }
-
             sealed class Tile
             {
                 internal PanelGraphic photo, shade, face, heart, availability;
@@ -589,7 +553,7 @@ namespace LevelBrowser
 
             void UpdateCards()
             {
-                if (officialButton) UpdateFavoriteCount();
+                UpdateFavoriteCount();
                 playerCount=Players;
                 drawnRevision=browser.revision;
                 for (int i=0;i<cards.Count;i++)
@@ -615,7 +579,6 @@ namespace LevelBrowser
                     card.Highlight(i==browser.index);
                 }
                 highlighted=browser.index;
-                for (int i=0;i<packs.Count;i++) PaintTab(i,false);
             }
 
             void UpdateHighlight()
@@ -630,29 +593,17 @@ namespace LevelBrowser
             {
                 if (bound!=browser.rows) return;
                 browser.index=n;
-                LinkTabs();
-            }
-
-            void LinkTabs()
-            {
-                if (Diy) return;
-                for (int i=0;i<packs.Count;i++)
-                    packs[i].navigation=new Navigation {
-                        mode=Navigation.Mode.Explicit,
-                        selectOnLeft=i>0?packs[i-1]:null,
-                        selectOnRight=i+1<packs.Count?packs[i+1]:null,
-                        selectOnDown=levels.Count==0?null:levels[browser.index]
-                    };
-                if (officialButton) LinkSources();
+                LinkSources();
             }
 
             void LinkColumns()
             {
-                LinkTabs();
+                LinkSources();
+                var up=Diy?DiyGridUp():FavoriteNavigationTarget();
                 for(int i=0;i<levels.Count;i++)
                     levels[i].navigation=new Navigation {
                         mode=Navigation.Mode.Explicit,
-                        selectOnUp=i>=Columns?levels[i-Columns]:FavoriteNavigationTarget(),
+                        selectOnUp=i>=Columns?levels[i-Columns]:up,
                         selectOnDown=i+Columns<levels.Count?levels[i+Columns]:null,
                         selectOnLeft=i%Columns>0?levels[i-1]:null,
                         selectOnRight=i%Columns<Columns-1 && i+1<levels.Count?levels[i+1]:null
@@ -724,7 +675,10 @@ namespace LevelBrowser
             internal void Refresh()
             {
                 RefreshContent();
-                if (open) RefreshSlots();
+                if (!open) return;
+                foreach (var paint in paintTabs) paint();
+                RefreshShortcuts();
+                RefreshSlots();
             }
 
             void RefreshContent()
@@ -732,7 +686,7 @@ namespace LevelBrowser
                 var b = browser;
                 if (!open) return;
                 if (Diy) { RefreshDiy(); return; }
-                if (officialButton) PrepareFavorites();
+                PrepareFavorites();
                 if (bound != b.rows)
                 {
                     if (!b.watching || bound==null || boundGroup != b.group || !bound.SequenceEqual(b.rows)) Rebind();
@@ -751,11 +705,7 @@ namespace LevelBrowser
                 else if (levels.Count>0)
                     b.top=Mathf.Clamp(Mathf.RoundToInt(kitchens.m_ContentParent.anchoredPosition.y/Pitch),0,b.LastTop);
                 UpdateHighlight();
-                if (officialButton)
-                {
-                    PaintSources();
-                    if (RefreshFavoriteDetails()) return;
-                }
+                if (RefreshFavoriteDetails()) return;
                 Control="Details";
                 var current=b.CampaignLevel;
                 var state=current==null?default(CardState):b.Card(current);

@@ -35,6 +35,12 @@ try {
     Assert-BrowserCheck ($calls -contains 'SlotUnchanged') 'Recheck storage before submitting a cached native slot'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
+    $createGroups=($panel.Methods | Where-Object Name -eq 'CreateGroups').Body.Instructions
+    $libraryBar=($panel.Methods | Where-Object Name -eq 'CreateLibraryBar').Body.Instructions
+    Assert-BrowserCheck (($createGroups.Operand.Name -contains 'Tab') -and
+        ($createGroups.Operand.Name -notcontains 'ActionButton')) 'Categories share one tab renderer'
+    Assert-BrowserCheck (($libraryBar.Operand.Name -contains 'Back') -and
+        ($libraryBar.Operand.Name -notcontains 'Official')) 'Library back button uses the same hierarchy as cancel'
     # The cached template can outlive the frontend hierarchy. Only the
     # frontend path may use its parent and Friends for sibling ordering.
     $build = ($panel.Methods | Where-Object Name -eq 'Build').Body.Instructions
@@ -172,6 +178,12 @@ Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return r
 [void]$defer.Invoke($lease,@('startscreen',1,$true))
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
+$stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
+foreach ($count in @(2,3,6)) {
+    Assert-BrowserCheck ($stepTab.Invoke($null,@(0,-1,$count)) -eq $count-1) "Wrap left within $count tabs"
+    $lastTab=$count-1
+    Assert-BrowserCheck ($stepTab.Invoke($null,@($lastTab,1,$count)) -eq 0) "Wrap right within $count tabs"
+}
 $planType=$plugin.GetType('LevelBrowser.SavePlan',$true)
 $missing=$plugin.GetType('LevelBrowser.Slots',$true).GetMethod('FileMissing',$flags)
 Assert-BrowserCheck (!$missing.Invoke($null,@($PSCommandPath))) 'Existing files rule out new slot creation'

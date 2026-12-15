@@ -21,8 +21,7 @@ namespace LevelBrowser
             bool dirtyGrid;
             bool resetMedals;
             T17Text shortcut;
-            T17Button officialButton,diyButton;
-            T17Text officialTitle,diyTitle,backTitle,packageVersions,summary;
+            T17Text backTitle,packageVersions,summary;
             GameObject diyBar;
             readonly List<DiyCard> diyCards=new List<DiyCard>();
             readonly List<Collection> displayed=new List<Collection>();
@@ -31,27 +30,25 @@ namespace LevelBrowser
             string filterSignature;
             Collection SelectedSet => diyCards.Count==0?null:diyCards[diyIndex].set;
             InputField search;
+            T17Text clearSearch;
+            T17Text searchHint;
             string libraryQuery="", kitchenQuery="";
 
             static GameObject ButtonOf(T17Text title) => title.transform.parent.gameObject;
 
-            void CreateSources(Transform board)
+            void CreateLibraryBar(Transform board)
             {
-                officialTitle=ActionButton(board,"Official",765,77,170,()=>Official(1));
-                diyTitle=ActionButton(board,"DIY",947,77,156,OpenLibrary);
-                officialButton=ButtonOf(officialTitle).GetComponent<T17Button>();
-                diyButton=ButtonOf(diyTitle).GetComponent<T17Button>();
-                Label(officialTitle,Words.Get(0));
-                Label(diyTitle,Local("DIY 关卡","DIY"));
                 diyBar=Box(board,"Library",Left,155,Right-Left,55,14,Rgb(0xb9e4f4)).gameObject;
                 var t=diyBar.transform;
-                backTitle=ActionButton(t,"Collections",0,0,320,()=>{ if (openedSet==null) Official(1); else Back(); });
-                filterTitle=ActionButton(t,"Filter",335,0,320,ChangeFilter);
-                summary=TextAt(t,668,0,250,55,25);
-                packageVersions=TextAt(t,928,0,350,55,21);
-                CreateDiySearch(t);
+                backTitle=ActionButton(t,"Collections",0,0,265,Back);
+                Label(backTitle,Words.Get(8)+"  "+Local("关卡集","Collections"));
+                filterTitle=ActionButton(t,"Filter",0,0,265,()=>ChangeFilter(1));
+                summary=TextAt(t,291,0,592,55,25);
+                summary.alignment=TextAnchor.MiddleLeft;
+                packageVersions=TextAt(t,895,0,830,55,22);
+                packageVersions.alignment=TextAnchor.MiddleRight;
+                CreateDiySearch(board);
                 CreateVersionTable(heading.transform.parent);
-                CreateFavoriteFilters(board);
                 var receiver=new GameObject("ThumbnailReceiver",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));
                 receiver.transform.SetParent(board,false);
                 loader=receiver.GetComponent<Image>();
@@ -61,10 +58,10 @@ namespace LevelBrowser
 
             void CreateDiySearch(Transform t)
             {
-                var box=Box(t,"DiySearch",1290,0,400,54,14,Ice);
+                var box=Box(t,"DiySearch",1120,77,647,57,17,Ice);
                 box.raycastTarget=true;
-                var input=TextAt(box.transform,14,0,372,54,23);
-                var placeholder=TextAt(box.transform,14,0,372,54,22,Local("搜索关卡、关卡集或作者","Search levels, packs or authors"));
+                var input=TextAt(box.transform,18,0,611,57,23);
+                var placeholder=searchHint=TextAt(box.transform,18,0,611,57,22);
                 placeholder.color=Deep;
                 input.alignment=placeholder.alignment=TextAnchor.MiddleLeft;
                 search=box.gameObject.AddComponent<InputField>();
@@ -74,7 +71,8 @@ namespace LevelBrowser
                 search.characterLimit=80;
                 search.interactable=!browser.watching;
                 search.onEndEdit.AddListener(value=>Guard(()=>SearchDiy(value.Trim())));
-                Label(ActionButton(t,"Clear",1696,0,56,()=>SearchDiy("")),"×");
+                clearSearch=ActionButton(t,"Clear",1779,77,57,()=>SearchDiy(""));
+                Label(clearSearch,"×");
             }
 
             void SearchDiy(string value)
@@ -98,45 +96,19 @@ namespace LevelBrowser
             void DisplayDiy(bool value)
             {
                 Diy=value;
-                Label(shortcut,value?"Q / E    "+Local("切换分类","Categories")+"       M / Y    "+Local("筛选","Filter"):
-                    "Q / E       LB / RB    DLC       F / X    "+Words.Get(1));
                 diyBar.SetActive(value);
+                search.gameObject.SetActive(value);
+                ButtonOf(clearSearch).SetActive(value);
                 for(int i=1;i<packs.Count;i++) packs[i].gameObject.SetActive(!value);
                 ButtonOf(slotTitle).SetActive(!value);
                 ButtonOf(modeTitle).SetActive(!value);
                 ShowVersionTable(value);
-                PaintSources();
             }
 
             void ShowVersionTable(bool show)
             {
                 foreach(var tile in tiles) tile.gameObject.SetActive(!show);
                 versionTable.SetActive(show);
-            }
-
-            void PaintSources()
-            {
-                var active=Rgb(0xff932e);
-                var normal=Rgb(0x358cb3);
-                ((PanelGraphic)officialButton.targetGraphic).Fill(!Diy&&browser.group>0?active:normal,!Diy&&browser.group>0?Rust:Deep);
-                ((PanelGraphic)diyButton.targetGraphic).Fill(Diy?active:normal,Diy?Rust:Deep);
-            }
-
-            void LinkSources()
-            {
-                var buttons=new[]{packs[0],officialButton,diyButton};
-                var down=Diy?(levels.Count==0?null:levels[diyIndex]):packs[Math.Max(1,browser.group)];
-                for(int i=0;i<buttons.Length;i++)
-                    buttons[i].navigation=new Navigation {mode=Navigation.Mode.Explicit,
-                        selectOnLeft=i>0?buttons[i-1]:null,selectOnRight=i<2?buttons[i+1]:null,selectOnDown=down};
-                if (Diy) return;
-                if (browser.group==0) { LinkFavoriteFilters(); return; }
-                for(int i=1;i<packs.Count;i++)
-                {
-                    var nav=packs[i].navigation;
-                    nav.selectOnUp=officialButton;
-                    packs[i].navigation=nav;
-                }
             }
 
             void Official(int group)
@@ -166,30 +138,11 @@ namespace LevelBrowser
                 nextCheck=0;
             }
 
-            void Back()
+            internal void Back()
             {
                 if (browser.Frozen) browser.CancelPreparation();
                 else if (Diy&&openedSet!=null) OpenLibrary();
                 else browser.BackOrExit();
-            }
-
-            internal bool HandleDiyKeys()
-            {
-                if (!diyButton) return false;
-                if (search&&search.isFocused) return true;
-                bool prev=Input.GetKeyDown(KeyCode.Q),next=Input.GetKeyDown(KeyCode.E);
-                if (prev||next)
-                {
-                    int source=Diy?2:browser.group==0?0:1;
-                    source=(source+(prev?2:1))%3;
-                    if (source==2) OpenLibrary(); else Official(source);
-                    return true;
-                }
-                if (!Diy) return false;
-                if (openedSet!=null&&!dirtyGrid&&diyCards.Count>0&&(Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.JoystickButton2)))
-                    ToggleKitchen(diyCards[diyIndex]);
-                if (Input.GetKeyDown(KeyCode.M)||Input.GetKeyDown(KeyCode.JoystickButton3)) ChangeFilter();
-                return true;
             }
 
             internal bool GoToKitchen(string key,bool collection=false)
@@ -266,10 +219,10 @@ namespace LevelBrowser
                 internal Level level;
             }
 
-            void ChangeFilter()
+            void ChangeFilter(int step)
             {
                 if (openedSet!=null||RemotePlayers()==0) return;
-                filter=(filter+1)%6;
+                filter=StepTab(filter,step,6);
                 setIndex=0;
                 dirtyGrid=true;
                 nextCheck=0;
@@ -281,7 +234,10 @@ namespace LevelBrowser
                 if (remote==0) filter=0;
                 var labels=Local("本地|全员可玩|缺包|版本异常|待确认|队友独有",
                     "Local|Ready|Missing|Version|Unverified|Team only").Split('|');
-                Label(filterTitle,(remote>0?"M / Y   ":"")+labels[filter]);
+                bool canFilter=remote>0;
+                if (ButtonOf(filterTitle).activeSelf!=canFilter) dirtyGrid=true;
+                ButtonOf(filterTitle).SetActive(canFilter);
+                Label(filterTitle,labels[filter]);
                 var context=library.Sets.Count==0?null:library.Context(library.Sets[0]);
                 displayed.Clear();
                 if (filter==5)
@@ -331,9 +287,15 @@ namespace LevelBrowser
                 diyCards.Clear();
                 bool stack=openedSet==null;
                 ShowVersionTable(stack);
-                Label(shortcut,stack?"Q / E    "+Local("切换分类","Categories")+"       M / Y    "+Local("筛选","Filter"):
-                    "Q / E    "+Local("切换分类","Categories")+"       F / X    "+Words.Get(1));
-                ButtonOf(filterTitle).SetActive(stack);
+                ButtonOf(backTitle).SetActive(!stack);
+                ButtonOf(filterTitle).SetActive(stack&&RemotePlayers()>0);
+                bool leftControl=!stack||ButtonOf(filterTitle).activeSelf;
+                Place(summary.transform,leftControl?290:22,0,stack?(leftControl?590:860):722,55);
+                packageVersions.gameObject.SetActive(stack);
+                Place(search.transform,1120,stack?77:155,647,57);
+                Place(clearSearch.transform.parent,1779,stack?77:155,57,57);
+                Label(searchHint,stack?Local("搜索关卡、关卡集或作者","Search levels, packs or authors"):
+                    Local("搜索当前关卡集","Search this collection"));
                 search.text=stack?libraryQuery:kitchenQuery;
                 var items=stack?null:openedSet.Search(kitchenQuery);
                 int count=stack?displayed.Count:items.Count;
@@ -389,22 +351,14 @@ namespace LevelBrowser
                     }
                     kitchens.AddNewObject(button.gameObject);
                 }
-                for(int i=0;i<count;i++)
-                    levels[i].navigation=new Navigation{mode=Navigation.Mode.Explicit,
-                        selectOnUp=i>=Columns?levels[i-Columns]:diyButton,
-                        selectOnDown=i+Columns<count?levels[i+Columns]:null,
-                        selectOnLeft=i%Columns>0?levels[i-1]:null,
-                        selectOnRight=i%Columns<Columns-1&&i+1<count?levels[i+1]:null};
                 LayoutRebuilder.ForceRebuildLayoutImmediate(kitchens.m_ContentParent);
                 kitchens.ResetPosition();
                 kitchens.ResetSelection(true);
                 dirtyGrid=false;
-                PaintTab(0,false);
                 HighlightDiy();
-                LinkSources();
+                LinkColumns();
                 Owner.CachedEventSystem.SetSelectedGameObject(count>0?levels[diyIndex].gameObject:diyButton.gameObject);
                 if (count>0) kitchens.ScrollToEntry(levels[diyIndex].gameObject,false);
-                Label(backTitle,Words.Get(8)+"  /  "+(stack?Words.Get(0):Local("关卡集","Collections")));
                 if (count==0)
                 {
                     Label(heading,"DIY");
