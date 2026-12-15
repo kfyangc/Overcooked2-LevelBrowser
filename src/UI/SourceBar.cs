@@ -54,7 +54,8 @@ namespace LevelBrowser
                     headerFocused|=focus;
                     bool orange=state==TabState.Focused;
                     bool blue=state==TabState.Selected;
-                    if (inline&&!orange) face.Fill(Color.clear,Color.clear);
+                    if (button==searchButton&&!orange) face.Fill(Color.white,Color.white);
+                    else if (inline&&!orange) face.Fill(Color.clear,Color.clear);
                     else face.Fill(orange?Rgb(0xffb745):blue?Rgb(0x3284ad):Rgb(0xb9e4f4),
                         orange?Rgb(0xff8628):blue?Deep:Rgb(0xa5d8ed));
                     if (inline) shadow.enabled=false;
@@ -118,8 +119,8 @@ namespace LevelBrowser
 
             T17Button DiyGridUp()
             {
-                var control=openedSet!=null?backTitle:filterTitle;
-                var obj=ButtonOf(control);
+                if (openedSet!=null) return searchButton;
+                var obj=ButtonOf(filterTitle);
                 return obj.activeSelf?obj.GetComponent<T17Button>():diyButton;
             }
 
@@ -129,17 +130,14 @@ namespace LevelBrowser
                 var down=levels.Count==0?null:levels[diyIndex];
                 var clear=ButtonOf(clearSearch).GetComponent<T17Button>();
                 searchButton.navigation=new Navigation {
-                    mode=Navigation.Mode.Explicit,selectOnLeft=openedSet==null?diyButton:button,
-                    selectOnRight=clear,selectOnUp=openedSet==null?null:diyButton,selectOnDown=down??button
+                    mode=Navigation.Mode.Explicit,selectOnLeft=diyButton,
+                    selectOnRight=clear,selectOnUp=openedSet==null?null:diyButton,selectOnDown=down
                 };
                 clear.navigation=new Navigation {
-                    mode=Navigation.Mode.Explicit,selectOnLeft=searchButton,selectOnRight=searchIcon,
-                    selectOnUp=openedSet==null?null:diyButton,selectOnDown=down??button
+                    mode=Navigation.Mode.Explicit,selectOnLeft=searchButton,
+                    selectOnUp=openedSet==null?null:diyButton,selectOnDown=down
                 };
-                searchIcon.navigation=new Navigation {
-                    mode=Navigation.Mode.Explicit,selectOnLeft=clear,
-                    selectOnUp=openedSet==null?null:diyButton,selectOnDown=down??button
-                };
+                if (button==searchButton) return searchButton;
                 if (button==diyButton) return down;
                 button.navigation=new Navigation {mode=Navigation.Mode.Explicit,selectOnUp=diyButton,
                     selectOnRight=searchButton,selectOnDown=down};

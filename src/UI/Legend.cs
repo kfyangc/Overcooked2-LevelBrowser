@@ -25,7 +25,7 @@ namespace LevelBrowser
             bool TextFavorite => keyboard&&keyFailed;
             enum Hint { None, Waiting, Host, Guest, Pin, Unpin }
             Hint lastHint;
-            bool lastKeyboard;
+            bool lastKeyboard,lastCollectionBack;
 
             void BindLegend(RectTransform board)
             {
@@ -148,8 +148,10 @@ namespace LevelBrowser
                     CanPinCollection?(browser.collectionPins.Contains(SelectedSet.PinKey)?Hint.Unpin:Hint.Pin):
                     browser.Target==null?Hint.None:
                     browser.watching?Hint.Guest:Hint.Host;
+                bool collectionBack=Diy&&openedSet!=null&&!browser.watching&&!browser.Frozen&&!Typing&&Selected!=modeButton.gameObject;
                 if (legend.text!=renderedLegend) originalLegend=legend.text;
-                else if (lastHint==state&&lastKeyboard==keyboard) return;
+                else if (lastHint==state&&lastKeyboard==keyboard&&lastCollectionBack==collectionBack) return;
+                lastCollectionBack=collectionBack;
                 lastHint=state;
                 lastKeyboard=keyboard;
                 string hint="";
@@ -163,7 +165,8 @@ namespace LevelBrowser
                         (TextFavorite?"[F]":favoriteIcon)+" "+Local("收藏","Favorite");
                     hint=first+"  "+saveIcon+" "+Local("切换存档","Change save");
                 }
-                renderedLegend=hint.Length==0?originalLegend:originalLegend+"  "+hint;
+                var actions=collectionBack?originalLegend.Replace("取消","返回关卡集").Replace("Cancel","Back to collections"):originalLegend;
+                renderedLegend=hint.Length==0?actions:actions+"  "+hint;
                 // Keep the native localization tag and A/B markup intact.
                 legend.text=renderedLegend;
                 legend.CheckMarkup();

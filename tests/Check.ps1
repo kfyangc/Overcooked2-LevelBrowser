@@ -86,8 +86,8 @@ try {
     $libraryBar=($panel.Methods | Where-Object Name -eq 'CreateLibraryBar').Body.Instructions
     Assert-BrowserCheck (($createGroups.Operand.Name -contains 'Tab') -and
         ($createGroups.Operand.Name -notcontains 'ActionButton')) 'Categories share one tab renderer'
-    Assert-BrowserCheck (($libraryBar.Operand.Name -contains 'Back') -and
-        ($libraryBar.Operand.Name -notcontains 'Official')) 'Library back button uses the same hierarchy as cancel'
+    Assert-BrowserCheck (($libraryBar.Operand.Name -notcontains 'Back') -and
+        ($libraryBar.Operand.Name -notcontains 'Official')) 'Library header has no duplicate return action'
     $rawKeys = foreach ($method in ($browser.Methods + $panel.Methods | Where-Object HasBody)) {
         foreach ($op in $method.Body.Instructions) {
             if ($op.Operand -is [Mono.Cecil.MethodReference] -and $op.Operand.Name -eq 'GetKeyDown') {
@@ -124,12 +124,15 @@ try {
         ($input.Operand.Name -contains 'OpenSlots') -and ($input.Operand.Name -contains 'ToggleKitchen') -and
         ($input.Operand.Name -notcontains 'SwitchSource')) 'Text entry suppresses save and favorite shortcuts'
     $searchNav=($panel.Methods | Where-Object Name -eq 'DiyNavigationTarget').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and ($searchNav -contains 'searchIcon') -and
-        ($searchNav -contains 'set_selectOnDown')) 'DIY search and clear have routes back to the grid'
+    $gridUp=($panel.Methods | Where-Object Name -eq 'DiyGridUp').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($gridUp -contains 'openedSet') -and ($gridUp -contains 'searchButton') -and
+        ($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and
+        ($searchNav -contains 'set_selectOnUp') -and ($searchNav -contains 'set_selectOnDown')) 'Collection grid navigates through search to the DIY tab'
     $slotRefresh=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($slotRefresh -contains 'RefreshPrompt') -and ($slotRefresh -contains 'FocusCard') -and
         ($slotRefresh -notcontains 'ButtonOf')) 'Guest and exit focus stay outside the details panel'
     $back=($panel.Methods | Where-Object Name -eq 'Back').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($back -contains 'OpenLibrary') -and ($hintCalls -contains 'openedSet')) 'Cancel returns to collections with a contextual legend'
     Assert-BrowserCheck (($back -contains 'DismissPrompt') -and ($back -contains 'ShowPrompt') -and
         ($back -contains 'exitCancel') -and ($back -notcontains 'ExitBrowser')) 'Back opens exit on Cancel and dismisses a visible prompt'
     $prompts=($panel.Methods | Where-Object Name -eq 'CreatePrompts').Body.Instructions
