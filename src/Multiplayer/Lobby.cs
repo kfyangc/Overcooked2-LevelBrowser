@@ -33,6 +33,7 @@ namespace LevelBrowser
             if (!HasLobby) return false;
             var key=SteamMatchmaking.GetLobbyMemberData(lobby,SteamMatchmaking.GetLobbyOwner(lobby),PickerKey);
             if (string.IsNullOrEmpty(key) || !root) return false;
+            if (key.StartsWith("diy:",StringComparison.Ordinal)) return DiyLibrary.Installed;
             if (packs==null)
             {
                 Words.Refresh();
@@ -91,7 +92,8 @@ namespace LevelBrowser
                 {
                     if (watching) LeaveView();
                     string view = "";
-                    if (visible && Owner && packs!=null && !InDiy && SelectedRow?.IsDiy!=true)
+                    if (visible&&Owner&&panel!=null&&(InDiy||SelectedRow?.IsDiy==true)) view=panel.DiyView();
+                    else if (visible && Owner && packs!=null)
                     {
                         var selectedPins = rows.FindAll(l => !l.IsDiy && pins.Contains(l.Key)).ConvertAll(l => l.Key);
                         view = (Current?.Key ?? "") + "|" + (int)mode + "|" + packs[group].Id + "|" +
@@ -188,6 +190,9 @@ namespace LevelBrowser
 
         bool Follow(string view)
         {
+            if (view.StartsWith("D|",StringComparison.Ordinal)||view.StartsWith("C|",StringComparison.Ordinal))
+                return FollowDiy(view);
+            if (visible&&InDiy) panel.LeaveDiy();
             var parts = view.Split('|');
             int kind, id, scroll;
             if (parts.Length != 6 || !int.TryParse(parts[1],out kind) || kind < 0 || kind > 2 ||

@@ -136,6 +136,20 @@ namespace LevelBrowser
             var key = returnKey;
             returnKey = null;
             Open(key);
+            if (key!=null&&key.StartsWith("diy:",StringComparison.Ordinal))
+            {
+                bool launch=chooseAfterReturn;
+                chooseAfterReturn=false;
+                if (!visible) return;
+                try
+                {
+                    if (!panel.GoToKitchen(key))
+                        throw new InvalidOperationException("DIY kitchen unavailable after returning to frontend");
+                    if (launch&&Target?.Key==key&&Approved(Target)) panel.LaunchKitchen(Target.DiySet,Target.Kitchen);
+                }
+                catch(Exception error) { PanelFailed("Restore DIY",error); }
+                return;
+            }
             if (chooseAfterReturn)
             {
                 chooseAfterReturn=false;

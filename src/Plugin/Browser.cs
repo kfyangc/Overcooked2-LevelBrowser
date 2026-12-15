@@ -34,6 +34,7 @@ namespace LevelBrowser
 
         void OnDestroy()
         {
+            RevealPicker();
             Close();
             DestroyPanel();
             DiscardTemplate();
@@ -44,11 +45,26 @@ namespace LevelBrowser
         [HarmonyPatch(typeof(FrontendRootMenu), "Show")]
         static class MenuPatch
         {
+            static void Prefix()
+            {
+                var b=instance;
+                if (!b||b.diyReturn==null) return;
+                try { DiyLibrary.ConsumeReturn(b.diyReturn); }
+                catch(Exception error) { b.Logger.LogWarning("[DIY] Return integration: "+error); }
+            }
+
             static void Postfix(FrontendRootMenu __instance, bool __result)
             {
                 if (!__result || !instance) return;
                 instance.mapAssets.FrontendLoaded();
                 instance.root = __instance;
+                if (instance.diyReturn!=null)
+                {
+                    instance.returnKey=instance.diyReturn;
+                    instance.returning=true;
+                    instance.diyReturn=null;
+                    instance.SetPicker("");
+                }
                 instance.guestPickerOpen=false;
                 instance.guestSelection=false;
                 instance.mapReady=false;

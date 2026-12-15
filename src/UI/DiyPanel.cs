@@ -100,6 +100,7 @@ namespace LevelBrowser
                 search.textComponent=input;
                 search.placeholder=placeholder;
                 search.characterLimit=80;
+                search.interactable=!browser.watching;
                 search.onEndEdit.AddListener(value=>Guard(()=>SearchDiy(value.Trim())));
                 Label(ActionButton(t,"Clear",1696,0,56,()=>SearchDiy("")),"×");
             }
@@ -467,7 +468,7 @@ namespace LevelBrowser
                     var c=diyCards[i];
                     c.face.Fill(i==diyIndex?Amber:Color.white,i==diyIndex?Rgb(0xff8628):Ice);
                     c.title.color=i==diyIndex?Color.white:Ink;
-                    Label(c.count,openedSet==null?c.set.Items.Count+Local(" 关"," lv."):(i+1)+" / "+diyCards.Count);
+                    Label(c.count,openedSet==null?c.set.Items.Count+Local(" 关"," lv."):Rating(c.item)+" ★");
                 }
                 if (SelectedSet==null) return;
                 Label(summary,(openedSet==null?Local("关卡集","Collections"):openedSet.Name)+"    "+(diyIndex+1)+" / "+diyCards.Count);
@@ -527,7 +528,7 @@ namespace LevelBrowser
                     var color=col==0||row==0?Deep:Rgb(0xdceff9);
                     tile.Fill(color,color);
                     string value=row==0?(col==0?Words.Get(3):col+"P"):
-                        col==0?Words.Get(4)+" "+row:values[col-1,row-1]??"—";
+                        col==0?Words.Get(4)+" "+row:!LocalColumn(col-1)&&browser.peerSlots[col-1]<0?"—":values[col-1,row-1]??"—";
                     var parts=value.Split('\n');
                     Label(cells[col,row],parts[0]);
                     if (medalLabels[col,row])

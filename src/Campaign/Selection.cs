@@ -22,10 +22,21 @@ namespace LevelBrowser
 
         void MaskPicker(SelectSaveDialog picker)
         {
+            if (masked&&masked.gameObject==picker.gameObject) return;
             RevealPicker();
             masked=picker.gameObject.AddComponent<CanvasGroup>();
             masked.alpha=0;
             masked.interactable=masked.blocksRaycasts=false;
+        }
+
+        [HarmonyPatch(typeof(SelectSaveDialog),"Show")]
+        static class HidePreparedPicker
+        {
+            static void Postfix(SelectSaveDialog __instance,bool __result)
+            {
+                var b=instance;
+                if (b&&__result&&b.IsBrowserPicker(__instance)) b.MaskPicker(__instance);
+            }
         }
         float deniedUntil;
 
@@ -102,14 +113,18 @@ namespace LevelBrowser
                     plan.Matches(picker.DLC,slot,state==SaveLoadResult.NotExist))
                 {
                     if (picker.CachedEventSystem) picker.CachedEventSystem.SetSelectedGameObject(element.gameObject);
-                    element.OnSlotClicked();
-                    yield break;
+                    // Drive the native iterator to completion. A busy connection
+                    // can reject a click immediately, leaving an invisible picker.
+                    var load=element.TriggerSlotRoutine();
+                    while (load.MoveNext()) yield return load.Current;
+                    if (!picker||!element||element.SaveGameReady||!IsBrowserPicker(picker)) yield break;
+                    break;
                 }
             }
             // If the underlying file changed, require a new explicit selection.
             RevealPicker();
-            Logger.LogWarning("[Picker] Slot changed, unavailable or unconfirmed. Native confirmation required.");
-            panelError=DiyLibrary.Local("存档状态已变化，请重新选档","Slot changed. Confirm again.");
+            Logger.LogWarning("[Picker] Slot changed, unavailable or load declined. Native confirmation required.");
+            panelError=DiyLibrary.Local("自动选档未完成，请在原版窗口确认","Slot unavailable. Confirm in the game dialog.");
             errorUntil=Time.unscaledTime+8;
         }
 

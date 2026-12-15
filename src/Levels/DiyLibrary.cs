@@ -148,14 +148,38 @@ namespace LevelBrowser
             return missing[slot];
         }
 
-        internal int BestStars(Kitchen kitchen)
+        readonly Dictionary<string,int[]> ratings=new Dictionary<string,int[]>();
+        internal int Stars(Kitchen kitchen,int slot)
         {
-            int stars=0;
-            if (scores!=null)
-                foreach(object record in (Array)read.Invoke(scores,new object[]{kitchen.Scene}))
+            if (scores==null) return 0;
+            int[] values;
+            if (!ratings.TryGetValue(kitchen.Key,out values))
+            {
+                values=new int[3];
+                var data=(Array)read.Invoke(scores,new object[]{kitchen.Scene});
+                if (data!=null) for (int i=0;i<Math.Min(data.Length,3);i++)
+                {
+                    var record=data.GetValue(i);
                     if (record!=null&&Field(record,"Status").ToString()=="Record")
-                        stars=Math.Max(stars,(int)Field(record,"Stars"));
-            return stars;
+                        values[i]=Mathf.Clamp((int)Field(record,"Stars"),0,4);
+                }
+                ratings[kitchen.Key]=values;
+            }
+            return values[slot];
+        }
+
+        // Only consume the return queued by our own OnLevelSelected call.
+        internal static void ConsumeReturn(string key)
+        {
+            BepInEx.PluginInfo info;
+            if (!Chainloader.PluginInfos.TryGetValue("com.ch3ngyz.plugin.diylevel.sorting",out info)) return;
+            var restore=Field(info.Instance,"Return");
+            if (restore==null) return;
+            var state=Field(restore,"State");
+            if (state==null || !(bool)Field(state,"Pending")) return;
+            var scene=Text(state,"SceneName");
+            if (key.EndsWith(":"+Browser.SceneToken(scene),StringComparison.Ordinal))
+                AccessTools.Method(state.GetType(),"Complete").Invoke(state,null);
         }
 
         internal int Progress(Collection group)

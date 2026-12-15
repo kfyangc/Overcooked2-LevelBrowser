@@ -92,7 +92,7 @@ foreach ($spec in @('FrontendOptionsMenu.Show','FrontendOptionsMenu.Hide','Front
         'AssetBundles.AssetBundleManager.UnloadAssetBundle','AssetBundles.AssetBundleManager.GetLoadedAssetBundle',
         'ClientFlowControllerBase.RunLevelEnd','GameUtils.QuitLevel','GameSession.SaveSession',
         'SelectSaveDialog.ShowSlotElements','T17FrontendFlow.ShowClientSaveDialog','SaveSlotElement.OnSaveGameReady',
-        'FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked',
+        'FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked','SaveSlotElement.TriggerSlotRoutine',
         'SaveSlotElement.ServerLoadCampaign','ServerCampaignFlowController.GetNextScene',
         'GameModes.Horde.ServerHordeFlowController.GetNextScene','ServerMessenger.SetupCoopSession',
         'ConnectionStatus.IsHost','ConnectionStatus.IsInSession','PCSaveManager.GetFileAddress')) {
@@ -160,6 +160,9 @@ Invoke-SavePlan Leave @()
 Assert-BrowserCheck (!(Invoke-SavePlan Matches @(15,2,$false))) 'Leaving lobby clears consent'
 Assert-BrowserCheck ((Invoke-SavePlan Get @(15,0)) -eq 2) 'Leaving lobby remembers slot'
 $parse=$plugin.GetType('LevelBrowser.Browser').GetMethod('ReadPlan',$flags)
+$sceneToken=$plugin.GetType('LevelBrowser.Browser').GetMethod('SceneToken',$flags)
+$encoded=$sceneToken.Invoke($null,@('kit:chen|1,2'))
+Assert-BrowserCheck ($encoded -notmatch '[:,|]' -and [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded)) -eq 'kit:chen|1,2') 'DIY view preserves scene identity across catalog ordering'
 $reply=[object[]]@('15|2|1|fresh',15,'fresh',0,$false)
 Assert-BrowserCheck ($parse.Invoke($null,$reply) -and $reply[3] -eq 2 -and $reply[4]) 'Request matches and requires reload'
 foreach ($invalid in @('15|0|0|stale','-1|2|0|fresh','15|4|1|fresh','15|0|0|+','15|2|1','15|2|0|-')) {

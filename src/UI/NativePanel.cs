@@ -585,7 +585,7 @@ namespace LevelBrowser
                     if (level.IsDiy)
                     {
                         card.shade.enabled=false;
-                        card.rating=library.BestStars(level.Kitchen);
+                        card.rating=Rating(level.Kitchen);
                         card.Highlight(i==browser.index);
                         continue;
                     }
