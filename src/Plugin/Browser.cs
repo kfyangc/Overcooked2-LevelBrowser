@@ -57,6 +57,7 @@ namespace LevelBrowser
             {
                 if (!__result || !instance) return;
                 instance.mapAssets.FrontendLoaded();
+                if (instance.root!=__instance) instance.diyCatalog=null;
                 instance.root = __instance;
                 if (instance.diyReturn!=null)
                 {
@@ -65,7 +66,7 @@ namespace LevelBrowser
                     instance.diyReturn=null;
                     instance.SetPicker("");
                 }
-                instance.guestPickerOpen=false;
+                instance.guestPickerOpen=instance.guestAuto=false;
                 instance.guestSelection=false;
                 instance.mapReady=false;
                 instance.mapPending=false;
@@ -161,7 +162,6 @@ namespace LevelBrowser
             opened = Time.frameCount;
             visible = true;
             ShowPanel();
-
         }
 
         void Close()

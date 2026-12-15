@@ -107,7 +107,7 @@ $load = $asm.GetType('ServerMessenger').GetMethod('LoadLevel',$flags,$null,
 Assert-BrowserCheck ($null -ne $load) 'Load by level index'
 foreach ($pair in @('FrontendOptionsMenu:m_SyncOptions','FrontendOptionsMenu:m_ConsoleTopSelectable',
         'SaveSlotElement:m_slotState','ClientWorldMapFlowController:m_popupRoutine','ClientFlowControllerBase:m_outroRoutine',
-        'SaveSlotElement:m_bTriggeredLoad','T17FrontendFlow:m_CoopGameSessionPrefabs',
+        'SaveSlotElement:m_bTriggeredLoad','T17FrontendFlow:m_CoopGameSessionPrefabs','T17FrontendFlow:m_ClientSavePayload',
         'Team17.Online.SteamOnlineMultiplayerSessionCoordinator:m_lobbyId',
         'ConnectionStatus:m_iOnlineMultiplayerSessionCoordinator')) {
     $name,$field = $pair.Split(':')
@@ -173,6 +173,10 @@ Assert-BrowserCheck ((Invoke-SavePlan Get @(15,0)) -eq 2) 'Leaving lobby remembe
 $parse=$plugin.GetType('LevelBrowser.Browser').GetMethod('ReadPlan',$flags)
 $sceneToken=$plugin.GetType('LevelBrowser.Browser').GetMethod('SceneToken',$flags)
 $encoded=$sceneToken.Invoke($null,@('kit:chen|1,2'))
+$formatScore=$plugin.GetType('LevelBrowser.DiyLibrary').GetMethod('Format',$flags)
+Assert-BrowserCheck ($null -eq $formatScore.Invoke($null,@([int]::MinValue,0))) 'Missing DIY record is not a zero score'
+Assert-BrowserCheck ($null -eq $formatScore.Invoke($null,@(500,5))) 'Reject invalid DIY star count'
+Assert-BrowserCheck ($formatScore.Invoke($null,@(1500,4)).Length -eq 9) 'DIY score keeps four stars'
 Assert-BrowserCheck ($encoded -notmatch '[:,|]' -and [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded)) -eq 'kit:chen|1,2') 'DIY view preserves scene identity across catalog ordering'
 $reply=[object[]]@('15|2|1|fresh',15,'fresh',0,$false)
 Assert-BrowserCheck ($parse.Invoke($null,$reply) -and $reply[3] -eq 2 -and $reply[4]) 'Request matches and requires reload'

@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Steamworks;
 using UnityEngine;
 
 namespace LevelBrowser
@@ -7,7 +8,7 @@ namespace LevelBrowser
     {
         SelectSaveDialog selecting;
         Level pending;
-        bool resume;
+        bool resume,guestAuto;
         string diyLaunch,diyReturn;
         CanvasGroup masked;
 
@@ -71,11 +72,14 @@ namespace LevelBrowser
         [HarmonyPatch(typeof(T17FrontendFlow),"ShowClientSaveDialog")]
         static class GuestPicker
         {
-            static void Prefix()
+            static void Prefix(GameStateMessage.ClientSavePayload ___m_ClientSavePayload)
             {
                 var b=instance;
-                if (!b || Host) return;
-                b.guestSelection=b.BrowserPickerActive();
+                if (!b || Host||___m_ClientSavePayload==null) return;
+                b.guestSelection=b.BrowserPickerActive(___m_ClientSavePayload.DLCID);
+                b.guestAuto=b.guestSelection&&b.submittedKey!=null&&
+                    SteamMatchmaking.GetLobbyMemberData(b.lobby,SteamMatchmaking.GetLobbyOwner(b.lobby),PickerKey)==b.submittedKey;
+                b.submittedKey=null;
                 b.guestPickerOpen=true;
                 if (b.watching) b.LeaveView();
             }
@@ -96,7 +100,7 @@ namespace LevelBrowser
         {
             return dialog.Mode==SaveDialogMode.LoadGame && (Host
                 ? selecting==dialog && (pending!=null||diyLaunch!=null)
-                : guestSelection && dialog.name=="ClientSavePicker");
+                : guestAuto && dialog.name=="ClientSavePicker");
         }
 
         System.Collections.IEnumerator AfterSlotsLoaded(SelectSaveDialog picker,System.Collections.IEnumerator original)
@@ -129,7 +133,7 @@ namespace LevelBrowser
         }
 
         [HarmonyPatch(typeof(SaveSlotElement),"OnSaveGameReady")]
-        static class RememberGuestSlot
+        static class RememberLoadedSlot
         {
             static void Postfix(SaveSlotElement __instance)
             {
@@ -173,7 +177,7 @@ namespace LevelBrowser
                 var b = instance;
                 if (!b || !__result) return;
                 if (b.masked&&b.masked.gameObject==__instance.gameObject) b.RevealPicker();
-                if (__instance.name=="ClientSavePicker") b.guestPickerOpen=false;
+                if (__instance.name=="ClientSavePicker") b.guestPickerOpen=b.guestAuto=false;
                 if (b.selecting!=__instance) return;
                 b.SetPicker("");
                 b.diyLaunch=null;

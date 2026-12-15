@@ -196,7 +196,8 @@ namespace LevelBrowser
 
             void Back()
             {
-                if (Diy&&openedSet!=null) OpenLibrary();
+                if (browser.Frozen) browser.CancelPreparation();
+                else if (Diy&&openedSet!=null) OpenLibrary();
                 else browser.BackOrExit();
             }
 
@@ -274,6 +275,14 @@ namespace LevelBrowser
                 browser.SetPicker(item.Key);
                 browser.invokingDiy=true;
                 try { library.Launch(item,browser.root); }
+                catch
+                {
+                    browser.diyLaunch=null;
+                    browser.selecting=null;
+                    browser.RevealPicker();
+                    browser.SetPicker("");
+                    throw;
+                }
                 finally { browser.invokingDiy=false; }
                 if (!browser.diyPickerShown)
                 {
@@ -519,6 +528,13 @@ namespace LevelBrowser
                     Label(note,set.Name+"  ·  "+report.Status);
                 Label(enterTitle,report.Blocked?report.Status:Words.Get(7));
                 var values=library.Scores(set,item);
+                for(int p=0;p<Players;p++)
+                for(int s=0;s<3;s++)
+                {
+                    if (LocalColumn(p)) values[p,s]=library.LocalResults(item)[s];
+                    else if (browser.remoteKey==item.Key&&browser.remote[p,s]!=null)
+                        values[p,s]=browser.remote[p,s];
+                }
                 for(int col=0;col<5;col++)
                 for(int row=0;row<5;row++)
                 {

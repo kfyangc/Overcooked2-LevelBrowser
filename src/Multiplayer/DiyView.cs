@@ -39,6 +39,7 @@ namespace LevelBrowser
                     packs=Pack.Read(T17FrontendFlow.Instance);
                     packs.Insert(0,new Pack { Id=-2,Name=Words.Get(1) });
                 }
+                progress.Clear();
                 watching=true;
                 sharedPins=new HashSet<string>();
                 SelectGroup(1);

@@ -52,7 +52,7 @@ namespace LevelBrowser
                 button.navigation=new Navigation {mode=Navigation.Mode.None};
                 button.targetGraphic=face;
                 button.onClick.AddListener(()=>{
-                    if (!open||!browser.visible||browser.mapLaunching||browser.Frozen) return;
+                    if (!open||!browser.visible||browser.mapLaunching||browser.Frozen||browser.SlotSubmitted) return;
                     try { click(); }
                     catch(Exception e) { browser.PanelFailed("Slot",e); }
                 });
@@ -87,6 +87,7 @@ namespace LevelBrowser
             internal bool PersonalInput()
             {
                 if (search&&search.isFocused) return true;
+                if (browser.SlotSubmitted) return true;
                 if (browser.Frozen)
                 {
                     if (browser.exiting&&(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.Space)||Input.GetKeyDown(KeyCode.JoystickButton0)))
@@ -107,6 +108,8 @@ namespace LevelBrowser
                 saveStrip.SetActive(level!=null&&!b.exiting);
                 if (b.exiting)
                 {
+                    if (status.transform.GetSiblingIndex()!=status.transform.parent.childCount-1)
+                        status.transform.SetAsLastSibling();
                     Label(status,Local("退出选关？  B 取消","Exit browser?  B Cancel"));
                     Label(enterTitle,Local("返回餐车","Main menu"));
                     PaintEnter(false);
@@ -126,19 +129,21 @@ namespace LevelBrowser
                     bool local=LocalColumn(p);
                     int picked=local?slot:b.peerSlots[p];
                     if (p<Players)
-                        summary+=(p+1)+"P "+(picked<0?Local("原版","Native"):
+                        summary+=(p+1)+"P "+(picked<0?(b.waitingFor==p+1?Local("未同步","Sync?"):Local("原版","Native")):
                             (local?approved:b.peersReady[p])?Local("就绪","OK"):Local("待定","…"))+"  ";
                     for(int s=0;s<3;s++)
                     {
                         var tile=tiles[p+1,s+1];
                         var fill=picked==s?Rgb(0xa4ead5):local?Rgb(0xc0e6fa):Rgb(0xdceff9);
                         tile.Fill(fill,fill);
-                        if (local&&b.Empty(level,s)) Label(cells[p+1,s+1],Local("空档","Empty"));
+                        if (level.IsDiy&&local&&b.Empty(level,s)) Label(cells[p+1,s+1],Local("空档","Empty"));
                     }
                 }
                 Label(status,summary.TrimEnd());
-                if (b.preparing) Label(enterTitle,Local("等待队友 · B 取消","Waiting · B Cancel"));
-                else if (b.watching) Label(enterTitle,Local("跟随房主","Following host"));
+                if (b.preparing) Label(enterTitle,b.waitingFor==0?Local("正在准备","Preparing"):
+                    Local("等待 ","Waiting for ")+b.waitingFor+"P · "+Local("B 取消","B Cancel"));
+                else if (b.watching) Label(enterTitle,b.SlotSubmitted?Local("已准备，等待房主","Ready · Waiting"):
+                    !approved?Local("请确认自己的存档","Confirm your slot"):Local("跟随房主","Following host"));
                 else if (!approved) Label(enterTitle,Local("请先确认存档","Confirm slot first"));
                 else if (!level.IsDiy) Label(enterTitle,b.Card(level).Locked?Words.Get(2):Words.Get(7));
                 if (b.preparing||b.watching||!approved) PaintEnter(true);

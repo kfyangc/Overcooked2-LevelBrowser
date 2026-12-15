@@ -40,6 +40,7 @@ namespace LevelBrowser
         }
         internal void Loaded(int dlc,int slot) { Select(dlc,slot); Approve(dlc,false); }
         internal void Leave() { approvals.Clear(); }
+        internal bool TryGet(int dlc,out int slot) => slots.TryGetValue(dlc,out slot);
     }
 
     public sealed partial class Browser
@@ -49,13 +50,20 @@ namespace LevelBrowser
         readonly int[] peerSlots={-1,-1,-1,-1};
         readonly bool[] peersReady=new bool[4];
         string request, sentRequest, sentPlan, targetKey, guestRequest;
+        string submittedKey;
         bool preparing => request!=null;
         bool exiting;
         bool Frozen => preparing||exiting;
         bool reloadGuests;
+        int waitingFor;
         Level Target => InDiy?panel.TargetKitchen:SelectedRow;
         static int Storage(Level l) => l.IsDiy?15:l.Pack.Id;
-        int LocalSlot(int dlc) => plan.Get(dlc,GameUtils.GetMetaGameProgress().GetLastSaveSlot(dlc));
+        int LocalSlot(int dlc)
+        {
+            int slot;
+            return plan.TryGet(dlc,out slot)?slot:plan.Get(dlc,GameUtils.GetMetaGameProgress().GetLastSaveSlot(dlc));
+        }
+        bool SlotSubmitted => watching&&guestRequest!=null&&Target!=null&&Approved(Target);
         int PreviewSlot(Pack pack) => LocalSlot(pack.Id);
         bool Empty(Level l,int slot) => l.IsDiy?diyCatalog.Empty(slot):GetSlots(l.Pack).Missing[slot];
         bool Approved(Level l)
@@ -66,7 +74,7 @@ namespace LevelBrowser
         void Pick(int slot)
         {
             var l=Target;
-            if (l==null||Frozen||!visible) return;
+            if (l==null||Frozen||SlotSubmitted||!visible) return;
             plan.Select(Storage(l),slot);
             revision++;
             panel?.SlotChanged();
@@ -105,6 +113,7 @@ namespace LevelBrowser
         void CancelPreparation()
         {
             request=targetKey=null;
+            waitingFor=0;
             exiting=false;
             pollAfter=0;
             revision++;
@@ -137,7 +146,7 @@ namespace LevelBrowser
         {
             var l=visible?Target:null;
             if (preparing&&(l==null||!Host||targetKey!=l.Key||!Approved(l))) CancelPreparation();
-            bool wait=false;
+            waitingFor=0;
             reloadGuests=false;
             if (HasLobby)
             {
@@ -157,6 +166,7 @@ namespace LevelBrowser
                     var session=GameUtils.GetGameSession();
                     bool reload=mapRoot&&(!session||session.DLC!=dlc||session.SaveSlot!=slot);
                     data=dlc+"|"+slot+"|"+(reload?"1":"0")+"|"+(Approved(l)?(request??guestRequest??"+"):"-");
+                    if (watching) submittedKey=SlotSubmitted?l.Key:null;
                 }
                 Publish(PlanKey,data,ref sentPlan);
                 var users=ClientUserSystem.m_Users;
@@ -171,11 +181,11 @@ namespace LevelBrowser
                     peersReady[i]=ReadPlan(raw,dlc,request??guestRequest,out peerSlots[i],out reload);
                     if (!preparing) continue;
                     if (!SupportsPlan(id)) continue;
-                    wait|=!peersReady[i];
+                    if (!peersReady[i]&&waitingFor==0) waitingFor=i+1;
                     reloadGuests|=reload;
                 }
             }
-            if (!preparing||wait) return;
+            if (!preparing||waitingFor!=0) return;
             CancelPreparation();
             if (l.IsDiy) panel.LaunchKitchen(l.DiySet,l.Kitchen);
             else ChooseSave();

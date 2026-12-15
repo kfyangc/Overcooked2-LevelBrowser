@@ -131,10 +131,16 @@ namespace LevelBrowser
                     return;
                 }
                 b.mapRoot=menu;
+                // Direct kitchen loads can destroy the frontend without calling
+                // ClientSavePicker.Hide. The map now owns the guest's focus.
+                b.guestPickerOpen=b.guestAuto=false;
+                b.seenView=null;
+                b.submittedKey=null;
                 b.progress.Clear();
                 b.revision++;
                 if (!Host) return;
                 b.mapPending=false;
+                b.returning=false;
                 b.returnKey=null;
                 if (b.group==0) b.RefreshFavorites();
                 b.KeepVisible();

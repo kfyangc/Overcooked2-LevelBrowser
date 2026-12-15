@@ -144,6 +144,9 @@ namespace LevelBrowser
                 if (!b.AllModded())
                 {
                     b.mapPending=true;
+                    // Quitting a mandatory intro can send the whole room to
+                    // StartScreen instead. InMap clears this intent.
+                    b.returning=true;
                     b.Logger.LogInfo("[Return] Mixed room quit: preserving native map transition.");
                     return true;
                 }

@@ -414,17 +414,21 @@ namespace LevelBrowser
                 }
                 CreateSaveStrip(t);
                 enterTitle=ActionButton(t,"Enter",20,WallHeight-101,AsideWidth-40,Confirm,true);
-                slotTitle=ActionButton(surface,"PreviewSlot",1120,77,424,()=>{});
+                var hostSlot=Box(surface,"HostSlot",1120,77,424,57,28,Deep);
+                slotTitle=TextAt(hostSlot.transform,10,0,404,57,25);
+                slotTitle.color=Color.white;
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode);
             }
 
-            void UpdateScore(Level level,CardState state,int col,int row)
+            void UpdateScore(Level level,int col,int row)
             {
-                bool active=false;
-                Color fill=row==0?Deep:col==0?(active?Rust:Deep):active?Rgb(0xffedbe):
-                    row==4?Rgb(0xc9f1e6):Rgb(0xdceff9);
-                tiles[col,row].Fill(fill,fill);
-                string value=browser.ScoreText(level,col,row);
+                if (row==0||col==0||row==4||level==null)
+                {
+                    var fill=row==0||col==0?Deep:row==4?Rgb(0xc9f1e6):Rgb(0xdceff9);
+                    tiles[col,row].Fill(fill,fill);
+                }
+                string value=level!=null&&col>0&&row>0&&row<4&&LocalColumn(col-1)&&browser.GetSlots(level.Pack).Missing[row-1]
+                    ?DiyLibrary.Local("空档","Empty"):browser.ScoreText(level,col,row);
                 var text=cells[col,row];
                 var medals=medalLabels[col,row];
                 if (medals)
@@ -720,7 +724,7 @@ namespace LevelBrowser
                 if (officialButton) PrepareFavorites();
                 if (bound != b.rows)
                 {
-                    if (!b.watching || boundGroup != b.group || !bound.SequenceEqual(b.rows)) Rebind();
+                    if (!b.watching || bound==null || boundGroup != b.group || !bound.SequenceEqual(b.rows)) Rebind();
                     else bound = b.rows;
                 }
                 if (drawnRevision!=b.revision || playerCount!=Players) UpdateCards();
@@ -758,7 +762,7 @@ namespace LevelBrowser
                 }
                 for (int col=0;col<5;col++)
                 for (int row=0;row<5;row++)
-                    UpdateScore(current,state,col,row);
+                    UpdateScore(current,col,row);
                 resetMedals=false;
                 Label(modeTitle,"Y   "+Words.Get(10+(int)b.mode));
             }

@@ -142,30 +142,20 @@ namespace LevelBrowser
                 var type=select.DeclaringType.Assembly.GetType("OC2DIYLevel.DIYLevelSaveManager",true);
                 var path=AccessTools.Method(type,"GetFileAddress");
                 for (int i=0;i<3;i++)
-                    missing[i]=!System.IO.File.Exists((string)path.Invoke(null,new object[]{i}));
+                {
+                    string file=(string)path.Invoke(null,new object[]{i});
+                    missing[i]=!System.IO.File.Exists(file);
+                    if (!missing[i]&&scores==null) ReadLocalFile(type,file,i);
+                }
                 checkedSlots=true;
             }
             return missing[slot];
         }
 
-        readonly Dictionary<string,int[]> ratings=new Dictionary<string,int[]>();
         internal int Stars(Kitchen kitchen,int slot)
         {
-            if (scores==null) return 0;
-            int[] values;
-            if (!ratings.TryGetValue(kitchen.Key,out values))
-            {
-                values=new int[3];
-                var data=(Array)read.Invoke(scores,new object[]{kitchen.Scene});
-                if (data!=null) for (int i=0;i<Math.Min(data.Length,3);i++)
-                {
-                    var record=data.GetValue(i);
-                    if (record!=null&&Field(record,"Status").ToString()=="Record")
-                        values[i]=Mathf.Clamp((int)Field(record,"Stars"),0,4);
-                }
-                ratings[kitchen.Key]=values;
-            }
-            return values[slot];
+            string value=LocalResults(kitchen)[slot];
+            return value==null?0:value.Length-value.IndexOf('\n')-1;
         }
 
         // Only consume the return queued by our own OnLevelSelected call.
@@ -184,19 +174,9 @@ namespace LevelBrowser
 
         internal int Progress(Collection group)
         {
-            if (scores==null||group.Items.Count==0) return -1;
+            if (group.Items.Count==0) return -1;
             if (group.Completed>=0) return group.Completed;
-            int count=0;
-            foreach (var kitchen in group.Items)
-            {
-                foreach (object record in (Array)read.Invoke(scores,new object[]{kitchen.Scene}))
-                {
-                    if (record==null||Field(record,"Status").ToString()!="Record") continue;
-                    count++;
-                    break;
-                }
-            }
-            return group.Completed=count;
+            return group.Completed=group.Items.FindAll(k=>Array.Exists(LocalResults(k),v=>v!=null)).Count;
         }
 
         internal IEnumerable<Collection> Remote()
@@ -248,7 +228,6 @@ namespace LevelBrowser
             var local=(Array)read.Invoke(scores,new object[]{item.Scene});
             var key=scoreKey.Invoke(null,new object[]{set.Uid,item.Scene});
             var slots=(Array)players.GetValue(sharing,null);
-            WriteScores(result,0,local);
             foreach (var slot in slots)
             {
                 if (slot==null) continue;
