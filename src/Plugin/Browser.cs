@@ -16,7 +16,7 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.21")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.22")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -204,6 +204,7 @@ namespace LevelBrowser
         void PanelHidden()
         {
             visible = false;
+            plan.CancelPreview();
             if (Frozen) CancelPreparation();
         }
 

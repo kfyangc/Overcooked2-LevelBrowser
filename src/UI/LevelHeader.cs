@@ -80,10 +80,12 @@ namespace LevelBrowser
                 }
                 canCycle&=!b.watching&&!b.Frozen;
                 var caption=kind<0?"—":Words.Get(10+kind);
-                Label(modeTitle,(canCycle?"M / Y    ":"")+caption);
+                Label(modeTitle,canCycle?DiyLibrary.Local("模式  ","Mode  ")+caption:caption);
                 var face=(PanelGraphic)modeButton.targetGraphic;
                 face.raycastTarget=canCycle;
-                face.Fill(canCycle?Rgb(0x358cb3):Rgb(0x82aec0),canCycle?Deep:Rgb(0x6293ae));
+                bool focused=canCycle&&Selected==modeButton.gameObject;
+                face.Fill(focused?Rgb(0xffb949):canCycle?Rgb(0x358cb3):Rgb(0x82aec0),
+                    focused?Rgb(0xf88021):canCycle?Deep:Rgb(0x6293ae));
             }
         }
     }

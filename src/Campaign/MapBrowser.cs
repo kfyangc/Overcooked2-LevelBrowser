@@ -162,7 +162,7 @@ namespace LevelBrowser
             {
                 var b=instance;
                 if (!b || !b.visible || b.mapRoot!=__instance) return true;
-                if (!b.watching && !b.mapLaunching) b.panel?.Back();
+                if (!b.mapLaunching) b.panel?.Back();
                 return false;
             }
         }

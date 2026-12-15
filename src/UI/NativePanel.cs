@@ -77,7 +77,7 @@ namespace LevelBrowser
             {
                 var b = instance;
                 if (!b || b.root != __instance || !b.visible || b.panel == null) return true;
-                if (!b.watching && !b.mapLaunching) b.panel.Menu.InvokeNavigateOnUICancel();
+                if (!b.mapLaunching) b.panel.Menu.InvokeNavigateOnUICancel();
                 return false;
             }
         }
@@ -375,6 +375,8 @@ namespace LevelBrowser
                     enterFace=face;
                     enterDepth=button.transform.Find("Depth").GetComponent<PanelGraphic>();
                 }
+                button.OnButtonSelect+=_=>face.canvasRenderer.SetColor(new Color(1f,.84f,.55f));
+                button.OnButtonDeselect+=_=>face.canvasRenderer.SetColor(Color.white);
                 button.OnButtonPointerEnter+=_=>face.canvasRenderer.SetColor(new Color(.87f,.94f,1f));
                 button.OnButtonPointerExit+=_=>face.canvasRenderer.SetColor(Color.white);
                 var title=Require<T17Text>(button.transform,"Title");
@@ -421,6 +423,7 @@ namespace LevelBrowser
                 slotTitle.color=Color.white;
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode);
                 modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
+                modeButton.OnButtonSelect+=_=>{ if (!browser.watching) CancelSlot(); };
             }
 
             void ShowScores(Level level)
@@ -462,7 +465,8 @@ namespace LevelBrowser
 
             void Guard(Action action)
             {
-                if (!open || browser.watching || browser.mapLaunching || !browser.visible) return;
+                if (!open || browser.mapLaunching || !browser.visible) return;
+                if (browser.watching && action!=Back) return;
                 if (browser.Frozen && action!=Back && !(browser.exiting && action==Confirm)) return;
                 try { action(); }
                 catch (Exception e) { browser.PanelFailed("Event",e); }
@@ -557,7 +561,7 @@ namespace LevelBrowser
                         Confirm();
                     });
                     button.OnButtonSelect += _ => Guard(()=>Select(n));
-                    button.OnButtonPointerEnter += _ => Guard(()=>Select(n));
+                    button.OnButtonPointerEnter += _ => { if (editingKey==null) Guard(()=>Select(n)); };
                     levels.Add(button);
                     var card=CreateKitchenCard(button,level,()=>browser.Pin(level));
                     cards.Add(card);
@@ -613,6 +617,7 @@ namespace LevelBrowser
             void Select(int n)
             {
                 if (bound!=browser.rows) return;
+                if (editingKey!=null) CancelSlot();
                 browser.index=n;
                 LinkSources();
             }
@@ -646,7 +651,7 @@ namespace LevelBrowser
             void Focus()
             {
                 var b = browser;
-                var target = levels.Count == 0 ? packs[b.group] : levels[b.index];
+                var target = levels.Count == 0 ? FavoriteNavigationTarget() : levels[b.index];
                 var events = Owner.CachedEventSystem;
                 if (b.watching)
                 {
@@ -697,10 +702,15 @@ namespace LevelBrowser
             {
                 RefreshContent();
                 if (!open) return;
+                if (refocusSource)
+                {
+                    Owner.CachedEventSystem.SetSelectedGameObject(sources[Source].gameObject);
+                    refocusSource=false;
+                }
                 foreach (var paint in paintTabs) paint();
                 RefreshLevelControls();
-                RefreshShortcuts();
                 RefreshSlots();
+                RefreshShortcuts();
             }
 
             void RefreshContent()

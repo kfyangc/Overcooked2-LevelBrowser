@@ -46,6 +46,26 @@ try {
         ($createGroups.Operand.Name -notcontains 'ActionButton')) 'Categories share one tab renderer'
     Assert-BrowserCheck (($libraryBar.Operand.Name -contains 'Back') -and
         ($libraryBar.Operand.Name -notcontains 'Official')) 'Library back button uses the same hierarchy as cancel'
+    $rawKeys = foreach ($method in ($browser.Methods + $panel.Methods | Where-Object HasBody)) {
+        foreach ($op in $method.Body.Instructions) {
+            if ($op.Operand -is [Mono.Cecil.MethodReference] -and $op.Operand.Name -eq 'GetKeyDown') {
+                [UnityEngine.KeyCode][int]$op.Previous.Operand
+            }
+        }
+    }
+    $expectedKeys='E','F','JoystickButton2','JoystickButton4','JoystickButton5','Q'
+    Assert-BrowserCheck ((($rawKeys | ForEach-Object { $_.ToString() } | Sort-Object) -join ',') -eq
+        ($expectedKeys -join ',')) 'Only fast switching and favorites poll raw keys'
+    $confirm=($panel.Methods | Where-Object Name -eq 'Confirm').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($confirm -contains 'Approved') -and ($confirm -contains 'FocusSlot') -and
+        ($confirm -contains 'BeginPreparation')) 'Card activation routes through slot consent or immediate preparation'
+    $submit=($panel.Methods | Where-Object Name -eq 'SubmitSlot').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($submit -contains 'Approve') -and ($submit -contains 'startAfterApproval') -and
+        ($submit -contains 'watching') -and ($submit -contains 'BeginPreparation')) 'Slot submission distinguishes guest, manual change and host launch'
+    $links=($panel.Methods | Where-Object Name -eq 'LinkDetails').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($links -contains 'set_selectOnRight') -and ($links -contains 'set_selectOnLeft') -and
+        ($links -contains 'set_selectOnUp') -and ($links -contains 'set_selectOnDown') -and
+        ($links -contains 'FocusSlot')) 'Native directional navigation links cards, mode and personal slot rows'
     # The cached template can outlive the frontend hierarchy. Only the
     # frontend path may use its parent and Friends for sibling ordering.
     $build = ($panel.Methods | Where-Object Name -eq 'Build').Body.Instructions
@@ -128,7 +148,7 @@ foreach ($spec in @('FrontendOptionsMenu.Show','FrontendOptionsMenu.Hide','Front
         'FrontendRootMenu.OnMenuShow','FrontendRootMenu.OnMenuHide','FrontendRootMenu.DoNavigateOnUICancel',
         'T17ScrollView.Show','T17ScrollView.ScrollToEntry','T17ScrollView.ResetSelection',
         'T17NavigableGrid.ClearContents','T17NavigableGrid.AddNewObject','T17Button.SetEventSystem','T17Button.OnSelect','T17Button.OnDeselect',
-        'T17Button.OnSubmit','T17Text.SetNonLocalizedText',
+        'T17Button.OnSubmit','T17Text.SetNonLocalizedText','T17EventSystem.GetPendingSelectedGameObject',
         'InGameRootMenu.OnMenuShow','InGameRootMenu.OnMenuHide','InGameRootMenu.DoNavigateOnUICancel',
         'ClientWorldMapFlowController.OnGameStateChanged','ClientWorldMapFlowController.UpdateSynchronising',
         'AssetBundles.AssetBundleManager.UnloadAssetBundle','AssetBundles.AssetBundleManager.GetLoadedAssetBundle',
@@ -184,6 +204,14 @@ Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return r
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
 $stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
+$scope=$plugin.GetType('LevelBrowser.Browser').GetMethod('ShortcutScope',$flags)
+foreach ($source in 0..2) {
+    Assert-BrowserCheck ($scope.Invoke($null,@($true,$source,$true)).ToString() -eq 'Category') "Top row cycles categories from $source"
+}
+Assert-BrowserCheck ($scope.Invoke($null,@($false,0,$false)).ToString() -eq 'Favorites') 'Favorites cycle source filters'
+Assert-BrowserCheck ($scope.Invoke($null,@($false,1,$false)).ToString() -eq 'Pack') 'Official levels cycle DLC'
+Assert-BrowserCheck ($scope.Invoke($null,@($false,2,$true)).ToString() -eq 'Compatibility') 'Online collection wall cycles compatibility'
+Assert-BrowserCheck ($scope.Invoke($null,@($false,2,$false)).ToString() -eq 'None') 'No hidden filter in solo DIY or inside a collection'
 $nextMode=$plugin.GetType('LevelBrowser.Browser').GetMethod('NextMode',$flags)
 Assert-BrowserCheck ($nextMode.Invoke($null,@(7,[GameModes.Kind]::Campaign)) -eq [GameModes.Kind]::Practice) 'Normal to practice'
 Assert-BrowserCheck ($nextMode.Invoke($null,@(5,[GameModes.Kind]::Campaign)) -eq [GameModes.Kind]::Survival) 'Skip an unsupported official mode'
@@ -287,6 +315,16 @@ function Invoke-SavePlan([string]$Method,[object[]]$Values) {
 Assert-BrowserCheck ((Invoke-SavePlan Get @(-1,-1)) -eq 0) 'Invalid last save starts on first slot'
 Assert-BrowserCheck (!(Invoke-SavePlan Matches @(-1,0,$false))) 'Preview does not confirm'
 Invoke-SavePlan Approve @(-1,$false)
+Invoke-SavePlan Preview @(-1,2)
+Assert-BrowserCheck ((Invoke-SavePlan Get @(-1,0)) -eq 2) 'Moving focus previews the chosen slot'
+Assert-BrowserCheck (!(Invoke-SavePlan Matches @(-1,2,$false))) 'Preview cannot submit a different slot'
+Assert-BrowserCheck ((Invoke-SavePlan Get @(15,1)) -eq 1) 'Official preview cannot affect DIY selection'
+Invoke-SavePlan Preview @(-1,1)
+Assert-BrowserCheck (Invoke-SavePlan CancelPreview @()) 'Back discards the pending slot change'
+Assert-BrowserCheck (((Invoke-SavePlan Get @(-1,2)) -eq 0) -and (Invoke-SavePlan Matches @(-1,0,$false))) 'Back restores the prior approved slot'
+Invoke-SavePlan Preview @(15,2)
+Invoke-SavePlan Approve @(15,$true)
+Assert-BrowserCheck (!(Invoke-SavePlan CancelPreview @()) -and (Invoke-SavePlan Matches @(15,2,$true))) 'Submit commits the preview including empty-slot consent'
 Invoke-SavePlan Select @(15,2)
 Invoke-SavePlan Approve @(15,$true)
 Assert-BrowserCheck (Invoke-SavePlan Matches @(-1,0,$false)) 'Changing DIY leaves story confirmed'
@@ -297,6 +335,7 @@ Assert-BrowserCheck (Invoke-SavePlan Matches @(15,2,$false)) 'Newly created slot
 Invoke-SavePlan Select @(-1,1)
 Invoke-SavePlan Select @(-1,0)
 Assert-BrowserCheck (!(Invoke-SavePlan Matches @(-1,0,$false))) 'Switching back needs consent'
+Invoke-SavePlan Preview @(15,0)
 Invoke-SavePlan Leave @()
 Assert-BrowserCheck (!(Invoke-SavePlan Matches @(15,2,$false))) 'Leaving lobby clears consent'
 Assert-BrowserCheck ((Invoke-SavePlan Get @(15,0)) -eq 2) 'Leaving lobby remembers slot'

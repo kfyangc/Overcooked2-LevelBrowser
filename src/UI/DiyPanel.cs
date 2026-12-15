@@ -136,13 +136,6 @@ namespace LevelBrowser
                 nextCheck=0;
             }
 
-            internal void Back()
-            {
-                if (browser.Frozen) browser.CancelPreparation();
-                else if (Diy&&openedSet!=null) OpenLibrary();
-                else browser.BackOrExit();
-            }
-
             internal bool GoToKitchen(string key,bool collection=false)
             {
                 if (!diyButton) return false;
@@ -337,7 +330,7 @@ namespace LevelBrowser
                     diyCards.Add(c);
                     var button=MakeButton(kitchens.m_ContentParent,"DiyCard_"+i,()=>{if (SelectDiy(n,c)) Confirm();});
                     button.OnButtonSelect+=_=>Guard(()=>SelectDiy(n,c));
-                    button.OnButtonPointerEnter+=_=>Guard(()=>SelectDiy(n,c));
+                    button.OnButtonPointerEnter+=_=>{ if (editingKey==null) Guard(()=>SelectDiy(n,c)); };
                     levels.Add(button);
                     if (stack) CreateCollectionCard(button,c);
                     else
@@ -354,7 +347,7 @@ namespace LevelBrowser
                 dirtyGrid=false;
                 HighlightDiy();
                 LinkColumns();
-                Owner.CachedEventSystem.SetSelectedGameObject(count>0?levels[diyIndex].gameObject:diyButton.gameObject);
+                Owner.CachedEventSystem.SetSelectedGameObject(count>0?levels[diyIndex].gameObject:DiyGridUp().gameObject);
                 if (count>0) kitchens.ScrollToEntry(levels[diyIndex].gameObject,false);
                 if (count==0)
                 {
@@ -370,6 +363,7 @@ namespace LevelBrowser
             bool SelectDiy(int n,DiyCard card)
             {
                 if (!Diy||dirtyGrid||n>=diyCards.Count||card!=diyCards[n]) return false;
+                if (editingKey!=null) CancelSlot();
                 if (n!=diyIndex)
                 {
                     diyIndex=n;
