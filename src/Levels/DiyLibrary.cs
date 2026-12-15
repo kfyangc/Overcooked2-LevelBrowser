@@ -22,7 +22,7 @@ namespace LevelBrowser
         internal sealed class Collection
         {
             internal object Identity;
-            internal string Name, Author, Version, Uid;
+            internal string Name, Author, Version, Uid, PinKey;
             internal int Completed=-1;
             internal Report Availability;
             internal readonly List<Kitchen> Items=new List<Kitchen>();
@@ -114,6 +114,7 @@ namespace LevelBrowser
                 string identity=Text(set,"baseUID");
                 if (identity.Length==0) identity=group.Uid;
                 if (identity.Length==0) identity=en+"\n"+zh+"\n"+group.Author;
+                group.PinKey=Browser.CollectionKey(identity);
                 foreach (var item in items)
                 {
                     if (!(item as UnityEngine.Object)) continue;

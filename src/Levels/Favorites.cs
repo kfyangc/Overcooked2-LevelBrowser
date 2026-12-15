@@ -9,16 +9,34 @@ namespace LevelBrowser
     public sealed partial class Browser
     {
         ConfigEntry<string> favorites;
+        ConfigEntry<string> collectionConfig;
+        HashSet<string> collectionPins;
         HashSet<string> pins;
         readonly List<string> pinOrder=new List<string>();
         int favoriteFilter;
         DiyLibrary diyCatalog;
 
         // Keep delimiters in user-provided scene names out of the config list.
+        internal static string CollectionKey(string package) => "diy:"+Convert.ToBase64String(Encoding.UTF8.GetBytes(package));
+
         internal static string KitchenKey(string package,string scene)
         {
-            return "diy:"+Convert.ToBase64String(Encoding.UTF8.GetBytes(package))+
-                ":"+Convert.ToBase64String(Encoding.UTF8.GetBytes(scene));
+            return CollectionKey(package)+":"+Convert.ToBase64String(Encoding.UTF8.GetBytes(scene));
+        }
+
+        internal static void PinnedFirst(List<DiyLibrary.Collection> sets,HashSet<string> pinned)
+        {
+            if (pinned.Count==0) return;
+            var first=sets.FindAll(s=>pinned.Contains(s.PinKey));
+            if (first.Count==0) return;
+            sets.RemoveAll(s=>pinned.Contains(s.PinKey));
+            sets.InsertRange(0,first);
+        }
+
+        void ToggleCollectionPin(string key)
+        {
+            if (!collectionPins.Add(key)) collectionPins.Remove(key);
+            collectionConfig.Value=string.Join(",",new List<string>(collectionPins).ToArray());
         }
 
         internal static List<Level> OrderedFavorites(IEnumerable<string> keys,List<Level> available,int filter)
@@ -37,6 +55,9 @@ namespace LevelBrowser
 
         void InitFavorites()
         {
+            collectionConfig=Config.Bind("Browser","PinnedCollections","","DIY collections shown first in the library");
+            collectionPins=new HashSet<string>(collectionConfig.Value.Split(','));
+            collectionPins.Remove("");
             favorites = Config.Bind("Browser", "Pinned", "", "Favorite levels in selection order");
             pins=new HashSet<string>();
             foreach(var key in favorites.Value.Split(','))

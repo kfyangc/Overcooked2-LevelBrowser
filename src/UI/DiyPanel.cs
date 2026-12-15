@@ -16,6 +16,8 @@ namespace LevelBrowser
             DiyLibrary library => browser.diyCatalog;
             Collection openedSet;
             int diyIndex, setIndex;
+            string refocusPin;
+            bool CanPinCollection => Diy&&!dirtyGrid&&openedSet==null&&!browser.watching&&SelectedSet?.PinKey!=null;
             float nextCheck, warningUntil;
             string warning;
             bool dirtyGrid;
@@ -294,6 +296,12 @@ namespace LevelBrowser
                     }
                 }
                 if (libraryQuery.Length!=0) displayed.RemoveAll(set=>!set.Matches(libraryQuery));
+                if (!browser.watching&&filter!=5) PinnedFirst(displayed,browser.collectionPins);
+                if (refocusPin!=null)
+                {
+                    setIndex=Math.Max(0,displayed.FindIndex(s=>s.PinKey==refocusPin));
+                    refocusPin=null;
+                }
                 var signature=filter+"|"+string.Join("|",displayed.ConvertAll(s=>s.Uid??s.Name+" "+s.Author).ToArray());
                 if (signature!=filterSignature)
                 {
@@ -303,6 +311,14 @@ namespace LevelBrowser
                 }
                 else if (filter==5&&!dirtyGrid)
                     for(int i=0;i<displayed.Count;i++) diyCards[i].set=displayed[i];
+            }
+
+            void ToggleCollection(DiyCard card)
+            {
+                if (!CanPinCollection||browser.Frozen||card.set.PinKey==null||!diyCards.Contains(card)) return;
+                browser.ToggleCollectionPin(card.set.PinKey);
+                refocusPin=card.set.PinKey;
+                dirtyGrid=true;
             }
 
             void CreateCollectionCard(T17Button button,DiyCard c)
@@ -326,6 +342,18 @@ namespace LevelBrowser
                 c.photo=Box(t,"Kitchen",8,y+7,PhotoWidth,126,11,Deep);
                 if (c.item!=null)
                 {
+                    if (!browser.watching)
+                    {
+                        bool pinned=browser.collectionPins.Contains(c.set.PinKey);
+                        var pin=Box(t,"Pin",256,34,39,39,14,pinned?Amber:Color.white,pinned?Rust:Ice);
+                        var ink=pinned?Color.white:Deep;
+                        Box(pin.transform,"Head",11,7,17,4,2,ink);
+                        Box(pin.transform,"Body",14,10,11,10,1,ink);
+                        Box(pin.transform,"Base",9,18,21,5,2,ink);
+                        Box(pin.transform,"Point",18,22,3,11,1,ink);
+                        pin.raycastTarget=true;
+                        pin.gameObject.AddComponent<PointerAction>().Click=()=>Guard(()=>ToggleCollection(c));
+                    }
                     var pill=Box(t,"Counter",217,111,78,34,12,new Color(.04f,.16f,.24f,.9f));
                     TextAt(pill.transform,2,0,74,34,19,c.set.Items.Count+Local(" 关"," levels")).color=Color.white;
                 }

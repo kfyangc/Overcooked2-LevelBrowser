@@ -150,8 +150,8 @@ namespace LevelBrowser
 
             internal void HandleShortcuts()
             {
-                if (browser.Target==null||browser.SlotSubmitted||Typing) return;
-                if (keyboard?Input.GetKeyDown(KeyCode.E):padSave)
+                if (browser.SlotSubmitted||Typing||(!CanPinCollection&&browser.Target==null)) return;
+                if (browser.Target!=null&&(keyboard?Input.GetKeyDown(KeyCode.E):padSave))
                 {
                     OpenSlots(false);
                     return;
@@ -160,7 +160,8 @@ namespace LevelBrowser
                 if (browser.watching||(selected?selected!=CurrentCard?.gameObject:headerFocused)) return;
                 if (keyboard?Input.GetKeyDown(KeyCode.F):padFavorite)
                 {
-                    if (Diy) ToggleKitchen(diyCards[diyIndex]);
+                    if (CanPinCollection) ToggleCollection(diyCards[diyIndex]);
+                    else if (Diy) ToggleKitchen(diyCards[diyIndex]);
                     else browser.Pin(browser.Target);
                 }
             }

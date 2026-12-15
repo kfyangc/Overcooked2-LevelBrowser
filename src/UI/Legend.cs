@@ -23,7 +23,7 @@ namespace LevelBrowser
             Texture2D keyTexture;
             bool keyFailed;
             bool TextFavorite => keyboard&&keyFailed;
-            enum Hint { None, Waiting, Host, Guest }
+            enum Hint { None, Waiting, Host, Guest, Pin, Unpin }
             Hint lastHint;
             bool lastKeyboard;
 
@@ -144,7 +144,9 @@ namespace LevelBrowser
                 var state=browser.Frozen||Typing?Hint.None:
                     browser.SlotSubmitted?Hint.Waiting:
                     Selected==modeButton.gameObject?Hint.None:
-                    headerFocused||browser.Target==null?Hint.None:
+                    headerFocused?Hint.None:
+                    CanPinCollection?(browser.collectionPins.Contains(SelectedSet.PinKey)?Hint.Unpin:Hint.Pin):
+                    browser.Target==null?Hint.None:
                     browser.watching?Hint.Guest:Hint.Host;
                 if (legend.text!=renderedLegend) originalLegend=legend.text;
                 else if (lastHint==state&&lastKeyboard==keyboard) return;
@@ -152,6 +154,9 @@ namespace LevelBrowser
                 lastKeyboard=keyboard;
                 string hint="";
                 if (state==Hint.Waiting) hint=Local("等待房主","Waiting for host");
+                else if (state==Hint.Pin||state==Hint.Unpin)
+                    hint=(TextFavorite?"[F]":favoriteIcon)+" "+(state==Hint.Pin?
+                        Local("置顶关卡集","Pin collection"):Local("取消置顶","Unpin"));
                 else if (state==Hint.Host||state==Hint.Guest)
                 {
                     string first=state==Hint.Guest?Local("跟随房主","Following host"):

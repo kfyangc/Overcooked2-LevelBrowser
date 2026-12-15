@@ -637,6 +637,31 @@ $mixed = $lookup.Invoke($null,@($order,$available,0))
 Assert-BrowserCheck ($mixed.Count -eq 3 -and $mixed[0] -eq $entry -and $mixed[1] -eq $level) 'Favorites preserve mixed insertion order'
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,1)).Count -eq 1) 'Official favorites filter'
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,2)).Count -eq 2) 'DIY favorites filter'
+$collectionKey = $browserType.GetMethod('CollectionKey',$flags)
+$pinFirst = $browserType.GetMethod('PinnedFirst',$flags)
+$collections = [Activator]::CreateInstance($pinFirst.GetParameters()[0].ParameterType)
+$pinnedSets = [Activator]::CreateInstance($pinFirst.GetParameters()[1].ParameterType)
+foreach ($id in 'pack,a','pack,b','pack,c','pack,d') {
+    $set = [Activator]::CreateInstance($entrySet.GetType(),$true)
+    $token = $collectionKey.Invoke($null,@($id))
+    $set.GetType().GetField('PinKey',$flags).SetValue($set,$token)
+    $collections.Add($set)
+}
+$original = $collections.ToArray()
+$packKey = $collectionKey.Invoke($null,@('pack,a'))
+Assert-BrowserCheck (!$packKey.Contains(',') -and $k1.StartsWith($packKey+':')) 'Pack identity is config safe and independent of its cover'
+Assert-BrowserCheck ($lookup.Invoke($null,@([string[]]@($packKey),$available,0)).Count -eq 0) 'Collection pins do not select any favorite kitchen'
+[void]$pinnedSets.Add($collectionKey.Invoke($null,@('pack,d')))
+[void]$pinnedSets.Add($collectionKey.Invoke($null,@('pack,b')))
+$pinFirst.Invoke($null,@($collections,$pinnedSets))
+Assert-BrowserCheck ($collections[0] -eq $original[1] -and $collections[1] -eq $original[3] -and
+    $collections[2] -eq $original[0] -and $collections[3] -eq $original[2]) 'Pinning preserves relative availability order within both groups'
+$collections.Clear()
+$collections.Add($original[0])
+$collections.Add($original[1])
+[void]$pinnedSets.Remove($collectionKey.Invoke($null,@('pack,b')))
+$pinFirst.Invoke($null,@($collections,$pinnedSets))
+Assert-BrowserCheck ($collections.Count -eq 2 -and $collections[0] -eq $original[0]) 'Unpin restores catalog order and hidden pinned packs stay filtered out'
 $items = $entrySet.GetType().GetField('Items',$flags).GetValue($entrySet)
 foreach ($name in @('Morning','Midnight')) {
     $item = [Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Kitchen'),$true)
