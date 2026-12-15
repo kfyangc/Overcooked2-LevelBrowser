@@ -148,6 +148,43 @@ namespace LevelBrowser
                 : guestAuto && dialog.name=="ClientSavePicker");
         }
 
+        bool SlotUnchanged(int dlc,int slot,bool empty)
+        {
+            try { return Slots.FileMissing(Slots.FileAddress(dlc,slot))==empty; }
+            catch (System.Exception error)
+            {
+                Logger.LogError("[Picker] Cannot verify slot "+slot+" for DLC "+dlc+": "+error);
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(SaveSlotElement),"SaveNewGame")]
+        static class GuardCreation
+        {
+            // TriggerSlotRoutine can wait for a connection change. LoadSaveRoutine
+            // can also switch to creation if the previously selected file vanished.
+            static bool Prefix(SaveSlotElement __instance,SaveLoadResult? ___m_slotState,
+                ref System.Collections.IEnumerator __result)
+            {
+                var b=instance;
+                if (!b||__instance.Mode!=SaveDialogMode.LoadGame) return true;
+                var picker=__instance.GetComponentInParent<SelectSaveDialog>();
+                if (!picker||!b.IsBrowserPicker(picker)) return true;
+                int id=__instance.DLC,slot=__instance.Slot;
+                if (___m_slotState==SaveLoadResult.NotExist&&(!b.masked||b.plan.Matches(id,slot,true))&&
+                    b.SlotUnchanged(id,slot,true)) return true;
+                b.Logger.LogWarning("[Picker] Refused creation after the selected slot changed.");
+                b.RevealPicker();
+                b.panelError=DiyLibrary.Local("存档已变化，已停止新建。请取消并重新选档。",
+                    "Save changed. Creation stopped. Cancel and select the slot again.");
+                b.errorUntil=Time.unscaledTime+8;
+                __result=Cancelled();
+                return false;
+            }
+
+            static System.Collections.IEnumerator Cancelled() { yield break; }
+        }
+
         System.Collections.IEnumerator AfterSlotsLoaded(SelectSaveDialog picker,System.Collections.IEnumerator original)
         {
             if (IsBrowserPicker(picker)) MaskPicker(picker);
@@ -159,14 +196,16 @@ namespace LevelBrowser
                 if (element.Slot!=slot || element.DLC!=picker.DLC) continue;
                 var state=(SaveLoadResult?)AccessTools.Field(typeof(SaveSlotElement),"m_slotState").GetValue(element);
                 if ((state==SaveLoadResult.Exists||state==SaveLoadResult.NotExist)&&
-                    plan.Matches(picker.DLC,slot,state==SaveLoadResult.NotExist))
+                    plan.Matches(picker.DLC,slot,state==SaveLoadResult.NotExist)&&
+                    SlotUnchanged(picker.DLC,slot,state==SaveLoadResult.NotExist))
                 {
                     if (picker.CachedEventSystem) picker.CachedEventSystem.SetSelectedGameObject(element.gameObject);
-                    // Drive the native iterator to completion. A busy connection
-                    // can reject a click immediately, leaving an invisible picker.
-                    var load=element.TriggerSlotRoutine();
-                    while (load.MoveNext()) yield return load.Current;
-                    if (!picker||!element||element.SaveGameReady||!IsBrowserPicker(picker)) yield break;
+                    // SaveSlotElement.Update and CleanUp must own the same iterator.
+                    var routine=AccessTools.Field(typeof(SaveSlotElement),"m_slotClickedRoutine");
+                    element.OnSlotClicked();
+                    while (element && picker && IsBrowserPicker(picker) && routine.GetValue(element)!=null)
+                        yield return null;
+                    if (!picker||!element||element.SaveGameReady||!IsBrowserPicker(picker)||!masked) yield break;
                     break;
                 }
             }

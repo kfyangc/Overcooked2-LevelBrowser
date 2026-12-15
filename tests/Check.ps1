@@ -28,6 +28,11 @@ try {
         }
     }
     Assert-BrowserCheck $assigned 'ConnectionStatus initialized before lobby lookup'
+    $autoSlot=($browser.NestedTypes | Where-Object Name -like '<AfterSlotsLoaded>*').Methods |
+        Where-Object Name -eq 'MoveNext'
+    $calls=$autoSlot.Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($calls -contains 'OnSlotClicked') -and ($calls -notcontains 'TriggerSlotRoutine')) 'Native save element owns the click coroutine and its cancellation'
+    Assert-BrowserCheck ($calls -contains 'SlotUnchanged') 'Recheck storage before submitting a cached native slot'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
     # The cached template can outlive the frontend hierarchy. Only the
@@ -115,6 +120,7 @@ foreach ($spec in @('FrontendOptionsMenu.Show','FrontendOptionsMenu.Hide','Front
         'MapAvatarControls.CalculateCurrentSelectable','ServerMapAvatarControls.Update_Selection',
         'SelectSaveDialog.ShowSlotElements','T17FrontendFlow.ShowClientSaveDialog','SaveSlotElement.OnSaveGameReady',
         'FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked','SaveSlotElement.TriggerSlotRoutine',
+        'SaveSlotElement.SaveNewGame','SaveSlotElement.CleanUp',
         'SaveSlotElement.ServerLoadCampaign','ServerCampaignFlowController.GetNextScene',
         'GameModes.Horde.ServerHordeFlowController.GetNextScene','ServerMessenger.SetupCoopSession',
         'ConnectionStatus.IsHost','ConnectionStatus.IsInSession','PCSaveManager.GetFileAddress')) {
@@ -126,7 +132,7 @@ $load = $asm.GetType('ServerMessenger').GetMethod('LoadLevel',$flags,$null,
     [Type[]]@([uint32],[uint32],[GameState],[GameState]),$null)
 Assert-BrowserCheck ($null -ne $load) 'Load by level index'
 foreach ($pair in @('FrontendOptionsMenu:m_SyncOptions','FrontendOptionsMenu:m_ConsoleTopSelectable',
-        'SaveSlotElement:m_slotState','ClientWorldMapFlowController:m_popupRoutine','ClientFlowControllerBase:m_outroRoutine',
+        'SaveSlotElement:m_slotState','SaveSlotElement:m_slotClickedRoutine','ClientWorldMapFlowController:m_popupRoutine','ClientFlowControllerBase:m_outroRoutine',
         'SaveSlotElement:m_bTriggeredLoad','T17FrontendFlow:m_CoopGameSessionPrefabs','T17FrontendFlow:m_ClientSavePayload',
         'Team17.Online.SteamOnlineMultiplayerSessionCoordinator:m_lobbyId',
         'ConnectionStatus:m_iOnlineMultiplayerSessionCoordinator')) {
@@ -161,6 +167,12 @@ Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return r
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
 $planType=$plugin.GetType('LevelBrowser.SavePlan',$true)
+$missing=$plugin.GetType('LevelBrowser.Slots',$true).GetMethod('FileMissing',$flags)
+Assert-BrowserCheck (!$missing.Invoke($null,@($PSCommandPath))) 'Existing files rule out new slot creation'
+Assert-BrowserCheck ($missing.Invoke($null,@("$PSScriptRoot/absent-slot-fixture/unused.save"))) 'Missing file or parent is an empty slot'
+$invalidRejected=$false
+try { [void]$missing.Invoke($null,@($null)) } catch { $invalidRejected=$true }
+Assert-BrowserCheck $invalidRejected 'Invalid paths are not evidence of an empty slot'
 $launchType=$plugin.GetType('LevelBrowser.LaunchRequest',$true)
 $reuse=$launchType.GetMethod('CanReuseSession',$flags)
 Assert-BrowserCheck ($reuse.Invoke($null,@($false,$false,-1,1,-1,1))) 'Same campaign and slot reuse the map session'

@@ -16,18 +16,33 @@ namespace LevelBrowser
         readonly Dictionary<int,string[]> scores = new Dictionary<int,string[]>();
         readonly Dictionary<int,bool[]> access = new Dictionary<int,bool[]>();
 
-        internal Slots(Pack pack, Action<string> warn)
+        internal static string FileAddress(int dlc,int slot)
         {
+            // DIYLevel patches this very method to redirect DLC 15 to its JSON saves.
             var manager = GameUtils.RequireManager<SaveManager>();
             var path = AccessTools.Method(typeof(PCSaveManager), "GetFileAddress");
             var coop = Enum.Parse(path.GetParameters()[0].ParameterType, "CoopSlot");
+            return (string)path.Invoke(manager,new object[] { coop,slot,dlc });
+        }
+
+        internal static bool FileMissing(string path)
+        {
+            // File.Exists also returns false on access errors. Only a missing
+            // file or directory is valid evidence for creating a slot.
+            try { File.GetAttributes(path); return false; }
+            catch (FileNotFoundException) { return true; }
+            catch (DirectoryNotFoundException) { return true; }
+        }
+
+        internal Slots(Pack pack, Action<string> warn)
+        {
             for (int slot = 0; slot < 3; slot++)
             {
                 try
                 {
-                    var file = (string)path.Invoke(manager, new object[] { coop, slot, pack.Id });
+                    var file = FileAddress(pack.Id,slot);
                     // Unity Mono can throw IsolatedStorageException for an unused slot.
-                    if (!File.Exists(file)) { Missing[slot] = true; continue; }
+                    if (FileMissing(file)) { Missing[slot] = true; continue; }
                     var save = new Data();
                     if (!save.ByteLoad(File.ReadAllBytes(file)))
                     {
