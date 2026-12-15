@@ -16,11 +16,11 @@ namespace LevelBrowser
 
         void CycleMode()
         {
-            if (Current == null) return;
+            if (CampaignLevel == null) return;
             for (int i = 1; i <= 3; i++)
             {
                 var next = (Kind)(((int)mode+i)%3);
-                if (!MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, next)) continue;
+                if (!MaskUtils.HasFlag(CampaignLevel.Scene.m_supportedGameModes, next)) continue;
                 mode = next;
                 break;
             }
@@ -97,7 +97,7 @@ namespace LevelBrowser
                 if (!b || b.returnKey == null || b.round == null) return;
                 if (__0==GameState.LoadKitchen)
                 {
-                    if (b.Current!=null) b.BeginRound(b.Current);
+                    if (b.CampaignLevel!=null) b.BeginRound(b.CampaignLevel);
                     return;
                 }
                 var session = GameUtils.GetGameSession();

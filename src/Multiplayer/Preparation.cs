@@ -56,7 +56,6 @@ namespace LevelBrowser
         bool Frozen => preparing||exiting;
         bool reloadGuests;
         int waitingFor;
-        Level Target => InDiy?panel.TargetKitchen:SelectedRow;
         int LocalSlot(int dlc)
         {
             int slot;

@@ -28,17 +28,11 @@ namespace LevelBrowser
         {
             GameObject saveStrip;
             T17Text mine, approveTitle, status;
-            Level focusedKitchen;
-            internal Level TargetKitchen
+            void Confirm()
             {
-                get
-                {
-                    if (!Diy||dirtyGrid||openedSet==null||diyIndex>=diyCards.Count) return null;
-                    var card=diyCards[diyIndex];
-                    if (focusedKitchen?.Kitchen!=card.item)
-                        focusedKitchen=Level.FromKitchen(card.set,card.item);
-                    return focusedKitchen;
-                }
+                if (browser.exiting) browser.ExitBrowser();
+                else if (Diy && openedSet==null) OpenSelectedCollection();
+                else browser.BeginPreparation();
             }
 
             internal void SlotChanged()

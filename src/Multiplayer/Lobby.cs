@@ -95,11 +95,11 @@ namespace LevelBrowser
                 {
                     if (watching) LeaveView();
                     string view = "";
-                    if (visible&&Owner&&panel!=null&&(InDiy||SelectedRow?.IsDiy==true)) view=panel.DiyView();
+                    if (visible&&Owner&&panel!=null&&(InDiy||Target?.IsDiy==true)) view=panel.DiyView();
                     else if (visible && Owner && packs!=null)
                     {
                         var selectedPins = rows.FindAll(l => !l.IsDiy && pins.Contains(l.Key)).ConvertAll(l => l.Key);
-                        view = (Current?.Key ?? "") + "|" + (int)mode + "|" + packs[group].Id + "|" +
+                        view = (Target?.Key ?? "") + "|" + (int)mode + "|" + packs[group].Id + "|" +
                             string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + EncodeCards();
                     }
                     Publish(ViewKey,view,ref sentView);

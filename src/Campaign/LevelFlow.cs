@@ -107,6 +107,8 @@ namespace LevelBrowser
                     errorUntil=UnityEngine.Time.unscaledTime+8;
                     return;
                 }
+                Logger.LogInfo("[Return] Restored "+key+" frame="+UnityEngine.Time.frameCount+
+                    " library="+InDiy+" continueLaunch="+(launch!=null));
                 if (launch!=null) LaunchPrepared(launch);
             }
             catch (Exception error) { PanelFailed("Restore",error); }

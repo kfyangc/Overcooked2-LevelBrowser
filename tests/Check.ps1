@@ -100,9 +100,15 @@ try {
 } finally { $module.Dispose() }
 
 $ready = $plugin.GetType('LevelBrowser.FrontendLoad',$true).GetMethod('Ready',$flags)
-# Both failed returns had root.Show before loading finished.
-Assert-BrowserCheck (!$ready.Invoke($null,@(10,10,$true,$true))) 'Wait through root.Show'
-Assert-BrowserCheck (!$ready.Invoke($null,@(10,11,$true,$true))) 'Wait for the end of the loading transition'
+# Both recorded returns failed on the StartScreen frame, before Finish.
+# Replay those frames with input already available, then simulate the
+# transition completing. Finish itself need not clear IsLoading immediately.
+foreach ($frame in @(36830,41075)) {
+    $nextFrame=$frame+1
+    Assert-BrowserCheck (!$ready.Invoke($null,@($frame,$frame,$true,$true))) "Defer early open on frame $frame"
+    Assert-BrowserCheck (!$ready.Invoke($null,@($frame,$nextFrame,$true,$true))) "Wait through transition after frame $frame"
+    Assert-BrowserCheck ($ready.Invoke($null,@($frame,$nextFrame,$false,$true))) "Restore when transition ends after frame $frame"
+}
 Assert-BrowserCheck (!$ready.Invoke($null,@(10,11,$false,$false))) 'Wait for a gamepad user and event system'
 Assert-BrowserCheck ($ready.Invoke($null,@(10,12,$false,$true))) 'Restore at the first ready frame'
 Assert-BrowserCheck (!$ready.Invoke($null,@(10,10,$false,$true))) 'Finish before Show still allows canvas Start to run'

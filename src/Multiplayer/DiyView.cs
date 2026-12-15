@@ -77,31 +77,6 @@ namespace LevelBrowser
             {
                 if (Diy) Official(1);
             }
-
-            internal bool GoToKitchen(string key,bool collection=false)
-            {
-                if (!diyButton) return false;
-                if (!Diy||collection||dirtyGrid||openedSet==null||!openedSet.Items.Exists(k=>k.Key==key))
-                {
-                    filter=0;
-                    libraryQuery=kitchenQuery="";
-                    OpenLibrary();
-                    UpdateLibrary();
-                    setIndex=displayed.FindIndex(set=>set.Items.Exists(k=>k.Key==key));
-                    if (setIndex<0) { setIndex=0; return false; }
-                    if (!collection) openedSet=displayed[setIndex];
-                    RebuildDiy();
-                }
-                if (collection) return true;
-                int n=diyCards.FindIndex(c=>c.item?.Key==key);
-                if (n<0) return false;
-                diyIndex=n;
-                HighlightDiy();
-                LinkSources();
-                Owner.CachedEventSystem.SetSelectedGameObject(levels[n].gameObject);
-                kitchens.ScrollToEntry(levels[n].gameObject,false);
-                return true;
-            }
         }
     }
 }

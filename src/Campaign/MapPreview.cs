@@ -30,7 +30,7 @@ namespace LevelBrowser
 
         void PreviewMap()
         {
-            var l=visible&&!watching&&!Frozen&&!mapLaunching&&!InDiy?Current:null;
+            var l=visible&&!watching&&!Frozen&&!mapLaunching?CampaignLevel:null;
             var session=GameUtils.GetGameSession();
             if (l==null||!session||session.DLC!=l.Pack.Id||Card(l).Locked||
                 LoadingScreenFlow.IsLoading||T17DialogBoxManager.HasAnyOpenDialogs()||

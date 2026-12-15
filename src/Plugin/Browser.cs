@@ -16,13 +16,14 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.18")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.19")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
         readonly Harmony hooks = new Harmony("oc2.levelbrowser");
         FrontendRootMenu root;
         int rootShown;
+        float reportWaitAt;
         bool FrontendReady => root && root.isActiveAndEnabled && T17FrontendFlow.Instance &&
             T17FrontendFlow.Instance.m_Rootmenu == root &&
             FrontendLoad.Ready(rootShown, Time.frameCount, LoadingScreenFlow.IsLoading,
@@ -41,8 +42,9 @@ namespace LevelBrowser
         List<Level> rows = new List<Level>();
         int group, index, top, opened;
         Level SelectedRow => rows.Count == 0 ? null : rows[index];
-        // Campaign saves and scene variants never apply to DIY favorites.
-        Level Current => SelectedRow?.IsDiy==true ? null : SelectedRow;
+        bool InDiy => panel!=null && panel.Diy;
+        Level Target => InDiy ? panel.TargetKitchen : SelectedRow;
+        Level CampaignLevel => Target?.IsDiy==true ? null : Target;
         static int Players => Mathf.Clamp(ClientUserSystem.m_Users.Count, 1, 4);
         static bool Host => !(bool)AccessTools.Method(Status, "IsInSession").Invoke(null, null)
             || (bool)AccessTools.Method(Status, "IsHost").Invoke(null, null);
@@ -88,6 +90,12 @@ namespace LevelBrowser
                 }
                 instance.root = __instance;
                 instance.rootShown = Time.frameCount;
+                if (instance.returning)
+                {
+                    instance.reportWaitAt=Time.unscaledTime+5;
+                    instance.Logger.LogInfo("[Return] Frontend shown, frame="+instance.rootShown+
+                        " loading="+LoadingScreenFlow.IsLoading+" target="+instance.returnKey);
+                }
                 instance.guestPickerOpen=instance.guestAuto=false;
                 instance.guestSelection=false;
                 instance.mapReady=false;
@@ -226,10 +234,18 @@ namespace LevelBrowser
             if (mapLaunching) return;
             if (!visible)
             {
-                if (mapRoot || !FrontendReady) return;
+                if (mapRoot) return;
                 if (returning)
                 {
-                    if (!selecting && Host && !T17DialogBoxManager.HasAnyOpenDialogs()) Restore();
+                    if (FrontendReady && !selecting && Host && !T17DialogBoxManager.HasAnyOpenDialogs()) Restore();
+                    else if (Time.unscaledTime>=reportWaitAt)
+                    {
+                        reportWaitAt=float.PositiveInfinity;
+                        Logger.LogWarning("[Return] Still waiting for frontend: loading="+LoadingScreenFlow.IsLoading+
+                            " activeRoot="+(T17FrontendFlow.Instance && T17FrontendFlow.Instance.m_Rootmenu==root)+
+                            " user="+(root.CurrentGamepadUser!=null)+" input="+(root.CachedEventSystem!=null)+
+                            " picker="+(selecting!=null)+" host="+Host+" dialogs="+T17DialogBoxManager.HasAnyOpenDialogs());
+                    }
                 }
                 else if (!selecting && Input.GetKeyDown(KeyCode.F8) && !root.IsChildMenuOpen()) Open();
                 return;
@@ -238,7 +254,7 @@ namespace LevelBrowser
             try
             {
                 if (panel!=null && (panel.PersonalInput() || panel.HandleDiyKeys())) return;
-                if (Current != null && !MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, mode)) CycleMode();
+                if (CampaignLevel != null && !MaskUtils.HasFlag(CampaignLevel.Scene.m_supportedGameModes, mode)) CycleMode();
                 if (Input.GetKeyDown(KeyCode.JoystickButton4)) SelectGroup((group+packs.Count-1)%packs.Count);
                 else if (Input.GetKeyDown(KeyCode.JoystickButton5)) SelectGroup((group+1)%packs.Count);
                 else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(SelectedRow);

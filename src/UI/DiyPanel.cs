@@ -9,7 +9,6 @@ namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        bool InDiy => panel!=null && panel.Diy;
         sealed partial class NativePanel
         {
             bool HasDiy => Installed;
@@ -193,19 +192,41 @@ namespace LevelBrowser
                 return true;
             }
 
-            void Confirm()
+            internal bool GoToKitchen(string key,bool collection=false)
             {
-                if (browser.exiting) { browser.ExitBrowser(); return; }
-                if (Diy && openedSet==null)
+                if (!diyButton) return false;
+                if (!Diy||collection||dirtyGrid||openedSet==null||!openedSet.Items.Exists(k=>k.Key==key))
                 {
-                    if (dirtyGrid||!Host||SelectedSet==null||SelectedSet.Items.Count==0) return;
-                    setIndex=diyIndex;
-                    openedSet=SelectedSet;
-                    kitchenQuery=openedSet.MatchesMetadata(libraryQuery)?"":libraryQuery;
-                    dirtyGrid=true;
-                    return;
+                    filter=0;
+                    libraryQuery=kitchenQuery="";
+                    OpenLibrary();
+                    UpdateLibrary();
+                    setIndex=displayed.FindIndex(set=>set.Items.Exists(k=>k.Key==key));
+                    if (setIndex<0) { setIndex=0; return false; }
+                    if (!collection) openedSet=displayed[setIndex];
+                    RebuildDiy();
                 }
-                browser.BeginPreparation();
+                if (collection) return true;
+                int n=diyCards.FindIndex(c=>c.item?.Key==key);
+                if (n<0) return false;
+                diyIndex=n;
+                HighlightDiy();
+                LinkSources();
+                Owner.CachedEventSystem.SetSelectedGameObject(levels[n].gameObject);
+                kitchens.ScrollToEntry(levels[n].gameObject,false);
+                return true;
+            }
+
+            internal Level TargetKitchen => !Diy||dirtyGrid||openedSet==null||diyIndex>=diyCards.Count
+                ? null : diyCards[diyIndex].level;
+
+            void OpenSelectedCollection()
+            {
+                if (dirtyGrid||!Host||SelectedSet==null||SelectedSet.Items.Count==0) return;
+                setIndex=diyIndex;
+                openedSet=SelectedSet;
+                kitchenQuery=openedSet.MatchesMetadata(libraryQuery)?"":libraryQuery;
+                dirtyGrid=true;
             }
 
             internal bool CheckCollection(Level level,LaunchRequest launch,bool confirming)
@@ -242,6 +263,7 @@ namespace LevelBrowser
                 internal PanelGraphic face,photo,strip,heart;
                 internal T17Text title,count,status;
                 internal Kitchen item;
+                internal Level level;
             }
 
             void ChangeFilter()
@@ -321,6 +343,7 @@ namespace LevelBrowser
                     int n=i;
                     var set=openedSet??displayed[i];
                     var c=new DiyCard {set=set,item=stack?(set.Items.Count==0?null:set.Items[0]):items[i]};
+                    if (!stack) c.level=Level.FromKitchen(set,c.item);
                     diyCards.Add(c);
                     var button=MakeButton(kitchens.m_ContentParent,"DiyCard_"+i,()=>{if (SelectDiy(n,c)) Confirm();});
                     button.OnButtonSelect+=_=>Guard(()=>SelectDiy(n,c));

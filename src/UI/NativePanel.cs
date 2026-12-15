@@ -757,7 +757,7 @@ namespace LevelBrowser
                     if (RefreshFavoriteDetails()) return;
                 }
                 Control="Details";
-                var current=b.Current;
+                var current=b.CampaignLevel;
                 var state=current==null?default(CardState):b.Card(current);
                 if (shown!=current || shownRevision!=drawnRevision || shownPlayers!=playerCount)
                 {
