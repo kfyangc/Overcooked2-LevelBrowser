@@ -123,6 +123,7 @@ namespace LevelBrowser
                 slotKey=level.Key;
                 startAfterApproval=launch&&!browser.watching;
                 currentSlot=browser.LocalSlot(level.StorageId);
+                bool survival=browser.Survival(level);
                 Label(slotContext,level.Name+"   ·   "+(startAfterApproval?
                     Local("选档后开始","Choose to play"):Local("本机存档","Local saves")));
                 for(int i=0;i<3;i++)
@@ -130,9 +131,10 @@ namespace LevelBrowser
                     bool empty=browser.Empty(level,i);
                     bool readable=empty||level.IsDiy||browser.GetSlots(level.Pack).Saves[i]!=null;
                     slotOptions[i].interactable=readable;
-                    var score=empty||!readable?null:browser.LocalScore(level,i);
+                    var score=empty||!readable?null:browser.LocalScore(level,i,survival);
                     string detail=!readable?Local("不可读取","Unreadable"):
                         empty?Local("空档 · 新建","Empty · Create"):
+                        survival?score?.Points??"—":
                         score==null?Local("暂无成绩","No score"):score.Points+"   "+score.Medals;
                     string current=i==currentSlot?Local("  (当前)","  (Current)"):"";
                     Label(slotLabels[i],Words.Get(4)+" "+(i+1)+current+"      "+detail);

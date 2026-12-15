@@ -26,7 +26,7 @@ namespace LevelBrowser
 
             bool headerFocused;
             T17Button Tab(Transform parent,string name,string label,float x,float y,float width,
-                bool primary,Func<bool> active,Action click)
+                bool primary,Func<bool> active,Action click,bool inline=false)
             {
                 var button=MakeButton(parent,name,click);
                 float h=primary?57:54;
@@ -54,8 +54,10 @@ namespace LevelBrowser
                     headerFocused|=focus;
                     bool orange=state==TabState.Focused;
                     bool blue=state==TabState.Selected;
-                    face.Fill(orange?Rgb(0xffb745):blue?Rgb(0x3284ad):Rgb(0xb9e4f4),
+                    if (inline&&!orange) face.Fill(Color.clear,Color.clear);
+                    else face.Fill(orange?Rgb(0xffb745):blue?Rgb(0x3284ad):Rgb(0xb9e4f4),
                         orange?Rgb(0xff8628):blue?Deep:Rgb(0xa5d8ed));
+                    if (inline) shadow.enabled=false;
                     var depth=orange?Rust:blue?Rgb(0x17557d):Rgb(0x84bdd6);
                     shadow.Fill(depth,depth);
                     title.color=state==TabState.Idle?Ink:Color.white;
@@ -131,7 +133,11 @@ namespace LevelBrowser
                     selectOnRight=clear,selectOnUp=openedSet==null?null:diyButton,selectOnDown=down??button
                 };
                 clear.navigation=new Navigation {
-                    mode=Navigation.Mode.Explicit,selectOnLeft=searchButton,
+                    mode=Navigation.Mode.Explicit,selectOnLeft=searchButton,selectOnRight=searchIcon,
+                    selectOnUp=openedSet==null?null:diyButton,selectOnDown=down??button
+                };
+                searchIcon.navigation=new Navigation {
+                    mode=Navigation.Mode.Explicit,selectOnLeft=clear,
                     selectOnUp=openedSet==null?null:diyButton,selectOnDown=down??button
                 };
                 if (button==diyButton) return down;

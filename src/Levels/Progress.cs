@@ -12,6 +12,7 @@ namespace LevelBrowser
     {
         internal readonly string Points, Medals;
         internal readonly int Stars;
+        internal readonly int Seconds;
 
         LevelScore(int score,int stars)
         {
@@ -23,12 +24,24 @@ namespace LevelBrowser
         internal static LevelScore Create(int score,int stars) =>
             score<0 || stars<0 || stars>4 ? null : new LevelScore(score,stars);
 
-        internal string Encode() => Points+","+Stars;
+        LevelScore(int seconds)
+        {
+            Seconds=seconds;
+            Points=(seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
+            Medals="";
+        }
+
+        internal static LevelScore TimeRecord(int seconds) =>
+            seconds>0&&seconds<=Data.LevelProgress.MaxTime?new LevelScore(seconds):null;
+
+        internal string Encode() => Seconds>0?"t:"+Seconds:Points+","+Stars;
 
         internal static LevelScore Decode(string value)
         {
-            var pair=value.Split(',');
             int score,stars;
+            if (value.StartsWith("t:",StringComparison.Ordinal))
+                return int.TryParse(value.Substring(2),out score)?TimeRecord(score):null;
+            var pair=value.Split(',');
             return pair.Length==2 && int.TryParse(pair[0],out score) && score<=Data.LevelProgress.MaxScore &&
                 int.TryParse(pair[1],out stars) ? Create(score,stars) : null;
         }
@@ -40,6 +53,7 @@ namespace LevelBrowser
         internal readonly bool[] Missing = new bool[3];
         internal readonly int[] Totals = new int[3];
         readonly Dictionary<int,LevelScore[]> scores = new Dictionary<int,LevelScore[]>();
+        readonly Dictionary<int,LevelScore[]> times = new Dictionary<int,LevelScore[]>();
         readonly Dictionary<int,bool[]> access = new Dictionary<int,bool[]>();
 
         internal static string FileAddress(int dlc,int slot)
@@ -90,10 +104,12 @@ namespace LevelBrowser
             {
                 var allowed = access[level.Index] = new bool[3];
                 var labels = scores[level.Index] = new LevelScore[3];
+                var best = times[level.Index] = new LevelScore[3];
                 for (int i = 0; i < 3; i++)
                 {
                     var save = Saves[i];
                     labels[i] = FormatScore(level,i);
+                    best[i] = LevelScore.TimeRecord(save?.GetLevelProgress(level.Index)?.SurvivalModeTime??0);
                     allowed[i] = pack.Owned && (save == null
                         ? Missing[i] && level.Index == pack.First
                         : CanPlay(level, save));
@@ -135,6 +151,7 @@ namespace LevelBrowser
         }
 
         internal LevelScore Score(Level level, int slot) => scores[level.Index][slot];
+        internal LevelScore BestTime(Level level,int slot) => times[level.Index][slot];
 
         LevelScore FormatScore(Level level, int slot)
         {
@@ -157,25 +174,34 @@ namespace LevelBrowser
 
         int revision;
 
-        LevelScore LocalScore(Level level,int slot) => level.IsDiy
-            ? diyCatalog.LocalResults(level.Kitchen)[slot] : GetSlots(level.Pack).Score(level,slot);
+        bool Survival(Level level) => level!=null&&(level.IsDiy
+            ? panel.DiyModeIndex(level)==(int)GameModes.Kind.Survival : mode==GameModes.Kind.Survival);
 
-        LevelScore ScoreAt(Level level,int player,int slot,LevelScore[,] shared)
+        LevelScore LocalScore(Level level,int slot,bool survival)
         {
-            if (LocalColumn(player)) return LocalScore(level,slot);
-            if (peerSlots[player]<0) return null;
-            var record=remoteKey==level.Key?remote[player,slot]:null;
-            return record??shared?[player,slot];
+            if (level.IsDiy) return survival?diyCatalog.BestTime(level.Kitchen,slot):diyCatalog.LocalResults(level.Kitchen)[slot];
+            var slots=GetSlots(level.Pack);
+            return survival?slots.BestTime(level,slot):slots.Score(level,slot);
         }
 
-        static string CurrentScore(Level level,int player)
+        LevelScore ScoreAt(Level level,int player,int slot,LevelScore[,] shared,bool survival)
+        {
+            if (LocalColumn(player)) return LocalScore(level,slot,survival);
+            if (peerSlots[player]<0) return null;
+            var record=remoteKey==level.Key?remote[player,slot]:null;
+            if (record!=null&&(record.Seconds>0)==survival) return record;
+            return survival?null:shared?[player,slot];
+        }
+
+        static string CurrentScore(Level level,int player,bool survival)
         {
             var users=ClientUserSystem.m_Users;
             var session=GameUtils.GetGameSession();
             if (!session || session.DLC!=level.StorageId || player>=users.Count) return "—";
             GameProgress.HighScores.Score score=null;
-            if (session.HighScoreRepository.GetScore(users._items[player].Machine,level.Index,ref score) &&
-                score!=null && score.iHighScore>=0 && score.iHighScore!=Data.LevelProgress.InvalidScore)
+            if (!session.HighScoreRepository.GetScore(users._items[player].Machine,level.Index,ref score)||score==null) return "—";
+            if (survival) return LevelScore.TimeRecord(score.iSurvivalModeTime)?.Points??"—";
+            if (score.iHighScore>=0 && score.iHighScore!=Data.LevelProgress.InvalidScore)
                 return score.iHighScore.ToString();
             return "—";
         }

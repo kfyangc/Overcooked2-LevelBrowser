@@ -8,7 +8,7 @@ namespace LevelBrowser
     // texture copies or per-kitchen material instances are needed.
     internal sealed class PanelGraphic : MaskableGraphic
     {
-        internal enum Shape { Box, Star, Heart }
+        internal enum Shape { Box, Star, Heart, Search }
         internal Shape shape;
         internal float radius;
         Color bottom;
@@ -36,6 +36,7 @@ namespace LevelBrowser
             mesh.Clear();
             Rect box=rectTransform.rect;
             if (box.width<=0 || box.height<=0) return;
+            if (shape==Shape.Search) { Magnifier(mesh,box); return; }
             var uv=new Vector4(0,0,1,1);
             if (sprite)
             {
@@ -96,6 +97,31 @@ namespace LevelBrowser
                 mesh.AddTriangle(from,to,to+1);
                 mesh.AddTriangle(from,to+1,from+1);
             }
+        }
+
+        void Magnifier(VertexHelper mesh,Rect box)
+        {
+            var center=box.center+new Vector2(-4,4);
+            for (int i=0;i<=32;i++)
+            {
+                float angle=i*Mathf.PI/16;
+                var dir=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
+                mesh.AddVert(center+dir*11,color,Vector2.zero);
+                mesh.AddVert(center+dir*7.5f,color,Vector2.zero);
+                if (i==0) continue;
+                int n=i*2;
+                mesh.AddTriangle(n-2,n-1,n);
+                mesh.AddTriangle(n,n-1,n+1);
+            }
+            int start=mesh.currentVertCount;
+            var normal=new Vector2(1.5f,1.5f);
+            var handle=new Vector2(1,-1);
+            mesh.AddVert(center+handle*7+normal,color,Vector2.zero);
+            mesh.AddVert(center+handle*7-normal,color,Vector2.zero);
+            mesh.AddVert(center+handle*18-normal,color,Vector2.zero);
+            mesh.AddVert(center+handle*18+normal,color,Vector2.zero);
+            mesh.AddTriangle(start,start+2,start+1);
+            mesh.AddTriangle(start,start+3,start+2);
         }
 
         void Point(VertexHelper mesh, Rect box, Vector4 uv, Vector2 point, bool edge)

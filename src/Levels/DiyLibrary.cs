@@ -136,6 +136,7 @@ namespace LevelBrowser
         }
 
         readonly bool[] missing=new bool[3];
+        readonly string[] savePaths=new string[3];
         bool checkedSlots;
         internal bool Empty(int slot)
         {
@@ -145,7 +146,7 @@ namespace LevelBrowser
                 var path=AccessTools.Method(type,"GetFileAddress");
                 for (int i=0;i<3;i++)
                 {
-                    string file=(string)path.Invoke(null,new object[]{i});
+                    string file=savePaths[i]=(string)path.Invoke(null,new object[]{i});
                     missing[i]=!System.IO.File.Exists(file);
                     if (!missing[i]&&scores==null) ReadLocalFile(type,file,i);
                 }

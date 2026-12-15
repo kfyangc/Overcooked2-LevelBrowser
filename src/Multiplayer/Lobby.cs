@@ -121,7 +121,8 @@ namespace LevelBrowser
                 }
                 var level = Target;
                 string data=level.Key;
-                for(int i=0;i<3;i++) data+="|"+(LocalScore(level,i)?.Encode()??"-");
+                bool survival=Survival(level);
+                for(int i=0;i<3;i++) data+="|"+(LocalScore(level,i,survival)?.Encode()??"-");
                 Publish(ScoreKey,data,ref sentScore);
                 var users = ClientUserSystem.m_Users;
                 Array.Clear(remote,0,remote.Length);

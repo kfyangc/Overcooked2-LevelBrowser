@@ -23,7 +23,7 @@ namespace LevelBrowser
             Texture2D keyTexture;
             bool keyFailed;
             bool TextFavorite => keyboard&&keyFailed;
-            enum Hint { None, Waiting, Mode, Host, Guest }
+            enum Hint { None, Waiting, Host, Guest }
             Hint lastHint;
             bool lastKeyboard;
 
@@ -143,7 +143,7 @@ namespace LevelBrowser
                 if (!legend||legend.m_LocalizationTag!=legendTag) return;
                 var state=browser.Frozen||Typing?Hint.None:
                     browser.SlotSubmitted?Hint.Waiting:
-                    Selected==modeButton.gameObject?Hint.Mode:
+                    Selected==modeButton.gameObject?Hint.None:
                     headerFocused||browser.Target==null?Hint.None:
                     browser.watching?Hint.Guest:Hint.Host;
                 if (legend.text!=renderedLegend) originalLegend=legend.text;
@@ -152,7 +152,6 @@ namespace LevelBrowser
                 lastKeyboard=keyboard;
                 string hint="";
                 if (state==Hint.Waiting) hint=Local("等待房主","Waiting for host");
-                else if (state==Hint.Mode) hint=Local("切换模式","Mode");
                 else if (state==Hint.Host||state==Hint.Guest)
                 {
                     string first=state==Hint.Guest?Local("跟随房主","Following host"):

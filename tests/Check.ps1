@@ -112,7 +112,7 @@ try {
         ($input.Operand.Name -contains 'OpenSlots') -and ($input.Operand.Name -contains 'ToggleKitchen') -and
         ($input.Operand.Name -notcontains 'SwitchSource')) 'Text entry suppresses save and favorite shortcuts'
     $searchNav=($panel.Methods | Where-Object Name -eq 'DiyNavigationTarget').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and
+    Assert-BrowserCheck (($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and ($searchNav -contains 'searchIcon') -and
         ($searchNav -contains 'set_selectOnDown')) 'DIY search and clear have routes back to the grid'
     $slotRefresh=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($slotRefresh -contains 'RefreshPrompt') -and ($slotRefresh -contains 'FocusCard') -and
@@ -477,6 +477,33 @@ Assert-BrowserCheck ($null -eq $formatScore.Invoke($null,@([int]::MinValue,0))) 
 Assert-BrowserCheck ($null -eq $formatScore.Invoke($null,@(500,5))) 'Reject invalid DIY star count'
 $encodeScore=$scoreType.GetMethod('Encode',$flags)
 $decodeScore=$scoreType.GetMethod('Decode',$flags)
+foreach ($example in @(@('t:1','00:01'),@('t:125','02:05'),@('t:5999','99:59'))) {
+    $record=$decodeScore.Invoke($null,@($example[0]))
+    Assert-BrowserCheck ($scoreType.GetField('Points',$flags).GetValue($record) -eq $example[1] -and
+        $scoreType.GetField('Medals',$flags).GetValue($record) -eq '' -and
+        $encodeScore.Invoke($record,@()) -eq $example[0]) "Survival time $($example[1]) has no campaign stars"
+}
+foreach ($invalid in 't:0','t:-1','t:6000','t:123,4') {
+    Assert-BrowserCheck ($null -eq $decodeScore.Invoke($null,@($invalid))) "Ignore invalid time $invalid"
+}
+$timeStore=$plugin.GetType('LevelBrowser.DiyLibrary',$true)
+$writeTime=$timeStore.GetMethod('SaveTime',$flags)
+$readTimes=$timeStore.GetMethod('ReadTimes',$flags)
+$sampleSlot=[IO.Path]::GetTempFileName()
+try {
+    [IO.File]::WriteAllText($sampleSlot,'unchanged')
+    foreach ($seconds in 61,125,30) {
+        $writeTime.Invoke($null,@($sampleSlot,'test|scene',$decodeScore.Invoke($null,@("t:$seconds"))))
+    }
+    $savedTimes=$readTimes.Invoke($null,@($sampleSlot))
+    $id=$sceneToken.Invoke($null,@('test|scene'))
+    Assert-BrowserCheck ($encodeScore.Invoke($savedTimes[$id],@()) -eq 't:125') 'DIY keeps the longest run across reloads'
+    Assert-BrowserCheck ([IO.File]::ReadAllText($sampleSlot) -eq 'unchanged') 'DIY survival does not modify the original slot'
+    [IO.File]::WriteAllLines("$sampleSlot.lb-times",@('0',"$id|t:60"))
+    Assert-BrowserCheck ($readTimes.Invoke($null,@($sampleSlot)).Count -eq 0) 'Ignore survival times from a replaced slot'
+} finally {
+    foreach ($suffix in '','.lb-times','.lb-times.tmp') { [IO.File]::Delete($sampleSlot+$suffix) }
+}
 foreach ($example in @('0,0','1500,4','65534,3')) {
     $record=$decodeScore.Invoke($null,@($example))
     Assert-BrowserCheck ($encodeScore.Invoke($record,@()) -eq $example) "Shared official and DIY score round trip $example"

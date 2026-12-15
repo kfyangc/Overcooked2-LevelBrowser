@@ -417,7 +417,8 @@ namespace LevelBrowser
             void ShowScores(Level level)
             {
                 bool diy=level?.IsDiy==true;
-                var shared=diy?library.SharedScores(level.DiySet,level.Kitchen):null;
+                bool survival=browser.Survival(level);
+                var shared=diy&&!survival?library.SharedScores(level.DiySet,level.Kitchen):null;
                 for(int col=0;col<5;col++)
                 for(int row=0;row<5;row++)
                 {
@@ -431,13 +432,13 @@ namespace LevelBrowser
                         tile.Fill(fill,fill);
                     }
                     var text=cells[col,row];
-                    if (row==0) Label(text,col==0?Words.Get(3):col+"P");
+                    if (row==0) Label(text,col>0?col+"P":survival?DiyLibrary.Local("时间","Time"):Words.Get(3));
                     else if (col==0) Label(text,row==4?Words.Get(13):Words.Get(4)+" "+row);
-                    else if (row==4) Label(text,level==null?"—":CurrentScore(level,col-1));
+                    else if (row==4) Label(text,level==null?"—":CurrentScore(level,col-1,survival));
                     else
                     {
                         bool empty=level!=null&&LocalColumn(col-1)&&browser.Empty(level,row-1);
-                        var score=level==null||empty?null:browser.ScoreAt(level,col-1,row-1,shared);
+                        var score=level==null||empty?null:browser.ScoreAt(level,col-1,row-1,shared,survival);
                         Label(text,empty?DiyLibrary.Local("空档","Empty"):score?.Points??"—");
                         var medals=medalLabels[col,row];
                         string stars=score?.Medals??"";
@@ -499,8 +500,8 @@ namespace LevelBrowser
                     for (int i=0;i<4;i++)
                     {
                         bool lit=i<rating;
-                        stars[i].Fill(lit?Rgb(0xffed6a):active?Rgb(0xffb563):Rgb(0xc5dce8),
-                            lit?Rgb(0xffb119):active?Rgb(0xd56e22):Rgb(0x9fc2d8));
+                        stars[i].Fill(lit?Rgb(0xffed6a):Rgb(0xc5dce8),
+                            lit?Rgb(0xffb119):Rgb(0x9fc2d8));
                     }
                 }
             }

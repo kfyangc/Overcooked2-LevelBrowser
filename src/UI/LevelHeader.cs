@@ -26,9 +26,10 @@ namespace LevelBrowser
             {
                 if (!DiyModes.AllowsVariants(level.Kitchen.Info,Players)) return;
                 diyCatalog.Modes?.Cycle();
-                pollAfter=0;
+                panel.RefreshModeScores();
             }
             else mode=NextMode(level.Scene.m_supportedGameModes,mode);
+            pollAfter=0;
         }
 
         sealed partial class NativePanel
@@ -39,6 +40,11 @@ namespace LevelBrowser
             float refreshModeAt;
             bool diySelectable;
             bool modeEnabled;
+
+            internal void RefreshModeScores()
+            {
+                nextCheck=checkScoresAt=0;
+            }
 
             internal int DiyModeIndex(Level level)
             {
