@@ -8,6 +8,25 @@ namespace LevelBrowser
         SelectSaveDialog selecting;
         Level pending;
         bool resume;
+        string diyLaunch,diyReturn;
+        CanvasGroup masked;
+
+        void RevealPicker()
+        {
+            if (!masked) return;
+            masked.alpha=1;
+            masked.interactable=masked.blocksRaycasts=true;
+            Destroy(masked);
+            masked=null;
+        }
+
+        void MaskPicker(SelectSaveDialog picker)
+        {
+            RevealPicker();
+            masked=picker.gameObject.AddComponent<CanvasGroup>();
+            masked.alpha=0;
+            masked.interactable=masked.blocksRaycasts=false;
+        }
         float deniedUntil;
 
         void ChooseSave()
@@ -65,27 +84,33 @@ namespace LevelBrowser
         bool IsBrowserPicker(SelectSaveDialog dialog)
         {
             return dialog.Mode==SaveDialogMode.LoadGame && (Host
-                ? selecting==dialog && pending!=null
+                ? selecting==dialog && (pending!=null||diyLaunch!=null)
                 : guestSelection && dialog.name=="ClientSavePicker");
         }
 
         System.Collections.IEnumerator AfterSlotsLoaded(SelectSaveDialog picker,System.Collections.IEnumerator original)
         {
+            if (IsBrowserPicker(picker)) MaskPicker(picker);
             while (original.MoveNext()) yield return original.Current;
             if (!picker || !IsBrowserPicker(picker)) yield break;
-            int remembered;
-            bool reuse=confirmedSlots.TryGetValue(picker.DLC,out remembered);
-            int slot=Host ? PreviewSlot(pending.Pack) : remembered;
-            if (!Host && !reuse) yield break;
+            int slot=LocalSlot(picker.DLC);
             foreach (var element in picker.GetComponentsInChildren<SaveSlotElement>(false))
             {
                 if (element.Slot!=slot || element.DLC!=picker.DLC) continue;
-                if (picker.CachedEventSystem) picker.CachedEventSystem.SetSelectedGameObject(element.gameObject);
-                // Only reuse an existing valid save after the native dialog has read it.
                 var state=(SaveLoadResult?)AccessTools.Field(typeof(SaveSlotElement),"m_slotState").GetValue(element);
-                if (reuse && remembered==slot && state==SaveLoadResult.Exists) element.OnSlotClicked();
-                break;
+                if ((state==SaveLoadResult.Exists||state==SaveLoadResult.NotExist)&&
+                    plan.Matches(picker.DLC,slot,state==SaveLoadResult.NotExist))
+                {
+                    if (picker.CachedEventSystem) picker.CachedEventSystem.SetSelectedGameObject(element.gameObject);
+                    element.OnSlotClicked();
+                    yield break;
+                }
             }
+            // If the underlying file changed, require a new explicit selection.
+            RevealPicker();
+            Logger.LogWarning("[Picker] Slot changed, unavailable or unconfirmed. Native confirmation required.");
+            panelError=DiyLibrary.Local("存档状态已变化，请重新选档","Slot changed. Confirm again.");
+            errorUntil=Time.unscaledTime+8;
         }
 
         [HarmonyPatch(typeof(SaveSlotElement),"OnSaveGameReady")]
@@ -94,8 +119,18 @@ namespace LevelBrowser
             static void Postfix(SaveSlotElement __instance)
             {
                 var b=instance;
-                if (b && !Host && b.guestSelection && __instance.SaveGameReady)
-                    b.confirmedSlots[__instance.DLC]=__instance.Slot;
+                if (!b||!__instance.SaveGameReady||__instance.Slot<0||__instance.Slot>=3) return;
+                var picker=__instance.GetComponentInParent<SelectSaveDialog>();
+                if (picker&&b.IsBrowserPicker(picker))
+                {
+                    b.plan.Loaded(__instance.DLC,__instance.Slot);
+                    if (__instance.DLC==15 && Host)
+                    {
+                        b.diyReturn=b.diyLaunch;
+                        b.diyLaunch=null;
+                        b.selecting=null;
+                    }
+                }
             }
         }
 
@@ -122,9 +157,11 @@ namespace LevelBrowser
             {
                 var b = instance;
                 if (!b || !__result) return;
+                if (b.masked&&b.masked.gameObject==__instance.gameObject) b.RevealPicker();
                 if (__instance.name=="ClientSavePicker") b.guestPickerOpen=false;
                 if (b.selecting!=__instance) return;
                 b.SetPicker("");
+                b.diyLaunch=null;
                 b.pending = null;
                 b.selecting = null;
                 b.resume = true;

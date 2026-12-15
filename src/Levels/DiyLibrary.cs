@@ -133,6 +133,21 @@ namespace LevelBrowser
             return !(bool)preview.Invoke(null,new object[]{target,kitchen.Info});
         }
 
+        readonly bool[] missing=new bool[3];
+        bool checkedSlots;
+        internal bool Empty(int slot)
+        {
+            if (!checkedSlots)
+            {
+                var type=select.DeclaringType.Assembly.GetType("OC2DIYLevel.DIYLevelSaveManager",true);
+                var path=AccessTools.Method(type,"GetFileAddress");
+                for (int i=0;i<3;i++)
+                    missing[i]=!System.IO.File.Exists((string)path.Invoke(null,new object[]{i}));
+                checkedSlots=true;
+            }
+            return missing[slot];
+        }
+
         internal int BestStars(Kitchen kitchen)
         {
             int stars=0;

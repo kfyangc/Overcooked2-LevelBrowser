@@ -27,6 +27,7 @@ namespace LevelBrowser
                 __1=b.root;
                 // Removing a menu below the top of the root stack also closes
                 // every newer menu, so pop the browser before pushing the picker.
+                b.selecting=__instance;
                 b.Close();
             }
             static void Postfix(SelectSaveDialog __instance,bool __result)
@@ -38,7 +39,7 @@ namespace LevelBrowser
 
         sealed partial class NativePanel
         {
-            bool HasDiy => !browser.watching&&!browser.mapRoot&&Installed;
+            bool HasDiy => Installed;
             internal bool Diy {get;private set;}
             DiyLibrary library => browser.diyCatalog;
             Collection openedSet;
@@ -195,7 +196,7 @@ namespace LevelBrowser
             void Back()
             {
                 if (Diy&&openedSet!=null) OpenLibrary();
-                else browser.Close();
+                else browser.BackOrExit();
             }
 
             internal bool HandleDiyKeys()
@@ -219,11 +220,12 @@ namespace LevelBrowser
 
             void Confirm()
             {
+                if (browser.exiting) { browser.ExitBrowser(); return; }
                 if (!Diy)
                 {
                     var row=browser.SelectedRow;
                     if (row!=null&&row.IsDiy) ConfirmKitchen(row.DiySet,row.Kitchen);
-                    else browser.ChooseSave();
+                    else if (row!=null&&!browser.Card(row).Locked) browser.BeginPreparation(row);
                     return;
                 }
                 if (dirtyGrid||!Host||SelectedSet==null||SelectedSet.Items.Count==0) return;
@@ -256,13 +258,27 @@ namespace LevelBrowser
                     Label(note,report.Status+Local(" · 再次确认继续"," · Confirm again"));
                     return;
                 }
+                browser.BeginPreparation(browser.Target);
+            }
+
+            internal void LaunchKitchen(Collection set,Kitchen item)
+            {
+                if (library.Refresh()) { OpenLibrary(); return; }
+                var check=library.Check(set,library.Context(set),RemotePlayers(),true);
+                if (check.Blocked) { Label(note,check.Status); return; }
+                if (browser.mapRoot) { browser.ChangeCampaign(item.Key); return; }
                 CancelPreview();
                 browser.diyPickerShown=false;
+                browser.diyLaunch=item.Key;
+                browser.SetPicker(item.Key);
                 browser.invokingDiy=true;
                 try { library.Launch(item,browser.root); }
                 finally { browser.invokingDiy=false; }
                 if (!browser.diyPickerShown)
                 {
+                    browser.diyLaunch=null;
+                    browser.selecting=null;
+                    browser.SetPicker("");
                     if (!browser.visible) throw new InvalidOperationException("DIYLevel save picker failed to open");
                     browser.Logger.LogWarning("[DIY] Save picker not shown for "+item.Scene);
                     warning="picker";
@@ -517,7 +533,7 @@ namespace LevelBrowser
                     if (medalLabels[col,row])
                     {
                         Label(medalLabels[col,row],parts.Length>1?parts[1]:"");
-                        Place(cells[col,row].transform,2,parts.Length>1?6:0,67,parts.Length>1?43:87);
+                        Place(cells[col,row].transform,2,parts.Length>1?3:0,67,parts.Length>1?34:68);
                     }
                 }
             }

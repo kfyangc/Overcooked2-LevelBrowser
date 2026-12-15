@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using Steamworks;
+using Team17.Online;
+using Version=System.Version;
+using UnityEngine;
+using static LevelBrowser.DiyLibrary;
+
+namespace LevelBrowser
+{
+    // Consent is scoped to a room and a storage namespace (all DIY sets share 15).
+    internal sealed class SavePlan
+    {
+        readonly Dictionary<int,int> slots=new Dictionary<int,int>();
+        readonly Dictionary<int,bool> approvals=new Dictionary<int,bool>();
+
+        internal int Get(int dlc,int fallback)
+        {
+            int slot;
+            if (!slots.TryGetValue(dlc,out slot))
+                slots[dlc]=slot=fallback>=0&&fallback<3?fallback:0;
+            return slot;
+        }
+
+        internal void Select(int dlc,int slot)
+        {
+            if (slot<0||slot>=3) throw new ArgumentOutOfRangeException("slot");
+            int before;
+            if (!slots.TryGetValue(dlc,out before)||before!=slot) approvals.Remove(dlc);
+            slots[dlc]=slot;
+        }
+
+        internal void Approve(int dlc,bool empty) { approvals[dlc]=empty; }
+        internal bool Matches(int dlc,int slot,bool empty)
+        {
+            int selected;
+            bool creating;
+            return approvals.TryGetValue(dlc,out creating)&&creating==empty&&
+                slots.TryGetValue(dlc,out selected)&&selected==slot;
+        }
+        internal void Loaded(int dlc,int slot) { Select(dlc,slot); Approve(dlc,false); }
+        internal void Leave() { approvals.Clear(); }
+    }
+
+    public sealed partial class Browser
+    {
+        const string PlanKey="oc2.lb.plan.1", RequestKey="oc2.lb.request.1";
+        readonly SavePlan plan=new SavePlan();
+        readonly int[] peerSlots={-1,-1,-1,-1};
+        readonly bool[] peersReady=new bool[4];
+        string request, sentRequest, sentPlan, targetKey, guestRequest;
+        bool preparing => request!=null;
+        bool exiting;
+        bool Frozen => preparing||exiting;
+        bool reloadGuests;
+        Level Target => InDiy?panel.TargetKitchen:SelectedRow;
+        static int Storage(Level l) => l.IsDiy?15:l.Pack.Id;
+        int LocalSlot(int dlc) => plan.Get(dlc,GameUtils.GetMetaGameProgress().GetLastSaveSlot(dlc));
+        int PreviewSlot(Pack pack) => LocalSlot(pack.Id);
+        bool Empty(Level l,int slot) => l.IsDiy?diyCatalog.Empty(slot):GetSlots(l.Pack).Missing[slot];
+        bool Approved(Level l)
+        {
+            int id=Storage(l), slot=LocalSlot(id);
+            return plan.Matches(id,slot,Empty(l,slot));
+        }
+        void Pick(int slot)
+        {
+            var l=Target;
+            if (l==null||Frozen||!visible) return;
+            plan.Select(Storage(l),slot);
+            revision++;
+            panel?.SlotChanged();
+        }
+        void StepSlot(int direction)
+        {
+            var l=Target;
+            if (l!=null) Pick((LocalSlot(Storage(l))+direction+3)%3);
+        }
+        void NextSlot() => StepSlot(1);
+        void Approve()
+        {
+            var l=Target;
+            if (l==null||!visible||Frozen) return;
+            int dlc=Storage(l), slot=LocalSlot(dlc);
+            if (!l.IsDiy&&GetSlots(l.Pack).Saves[slot]==null&&!Empty(l,slot)) return;
+            plan.Approve(dlc,Empty(l,slot));
+            revision++;
+            pollAfter=0;
+        }
+
+        static bool LocalColumn(int p)
+        {
+            var users=ClientUserSystem.m_Users;
+            return users.Count==0?p==0:p<users.Count&&users._items[p].IsLocal;
+        }
+
+        void BeginPreparation(Level level)
+        {
+            if (Frozen||!Host||level==null||!Approved(level)) return;
+            request=Guid.NewGuid().ToString("N");
+            targetKey=level.Key;
+            pollAfter=0;
+        }
+
+        void CancelPreparation()
+        {
+            request=targetKey=null;
+            exiting=false;
+            pollAfter=0;
+            revision++;
+        }
+
+        // Do not accept a ready value left over from another kitchen or round.
+        internal static bool ReadPlan(string raw,int dlc,string token,out int slot,out bool reload)
+        {
+            slot=-1;
+            reload=false;
+            if (string.IsNullOrEmpty(raw)||raw.Length>64) return false;
+            var fields=raw.Split('|');
+            int n;
+            if (fields.Length!=4||fields[0]!=dlc.ToString()||!int.TryParse(fields[1],out n)||
+                n<0||n>2||(fields[2]!="0"&&fields[2]!="1")) return false;
+            reload=fields[2]=="1";
+            slot=n;
+            return fields[3]==(token??"+");
+        }
+
+        void SyncPlan()
+        {
+            var l=visible?Target:null;
+            if (preparing&&(l==null||!Host||targetKey!=l.Key||!Approved(l))) CancelPreparation();
+            bool wait=false;
+            reloadGuests=false;
+            if (HasLobby)
+            {
+                var owner=SteamMatchmaking.GetLobbyOwner(lobby);
+                if (Host) Publish(RequestKey,preparing?request+"|"+targetKey:"",ref sentRequest);
+                else
+                {
+                    var message=SteamMatchmaking.GetLobbyMemberData(lobby,owner,RequestKey);
+                    guestRequest=l!=null&&watching&&message!=null&&message.Length==33+l.Key.Length&&
+                        message.Substring(32)=="|"+l.Key?message.Substring(0,32):null;
+                }
+                string data="";
+                int dlc=l==null?0:Storage(l);
+                if (l!=null)
+                {
+                    int slot=LocalSlot(dlc);
+                    var session=GameUtils.GetGameSession();
+                    bool reload=mapRoot&&(!session||session.DLC!=dlc||session.SaveSlot!=slot);
+                    data=dlc+"|"+slot+"|"+(reload?"1":"0")+"|"+(Approved(l)?(request??guestRequest??"+"):"-");
+                }
+                Publish(PlanKey,data,ref sentPlan);
+                var users=ClientUserSystem.m_Users;
+                for(int i=0;i<4;i++)
+                {
+                    peersReady[i]=false;
+                    peerSlots[i]=-1;
+                    if (l==null||i>=users.Count||LocalColumn(i)||users._items[i].PlatformID==null) continue;
+                    var id=users._items[i].PlatformID.m_steamId;
+                    var raw=SteamMatchmaking.GetLobbyMemberData(lobby,id,PlanKey);
+                    bool reload;
+                    peersReady[i]=ReadPlan(raw,dlc,request??guestRequest,out peerSlots[i],out reload);
+                    if (!preparing) continue;
+                    var ver=SteamMatchmaking.GetLobbyMemberData(lobby,id,VersionKey);
+                    Version parsed;
+                    try { parsed=new Version(ver); } catch { continue; }
+                    if (parsed.CompareTo(new Version(0,1,0,18))<0) continue;
+                    wait|=!peersReady[i];
+                    reloadGuests|=reload;
+                }
+            }
+            if (!preparing||wait) return;
+            CancelPreparation();
+            if (l.IsDiy) panel.LaunchKitchen(l.DiySet,l.Kitchen);
+            else ChooseSave();
+        }
+    }
+}

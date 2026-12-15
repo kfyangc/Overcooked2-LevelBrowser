@@ -8,13 +8,12 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.17")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.18")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
         readonly Harmony hooks = new Harmony("oc2.levelbrowser");
         FrontendRootMenu root;
-        Suppressor block;
         bool visible;
         List<Pack> packs;
         List<Level> rows = new List<Level>();
@@ -127,8 +126,6 @@ namespace LevelBrowser
                 SelectGroup(restoreKey != null && group < packs.Count ? group : 1);
                 if (restoreKey == null)
                 {
-                    previews.Clear();
-                    confirmedSlots.Clear();
                     mode = GameModes.Kind.Campaign;
                     index = rows.IndexOf(packs[1].Levels[0]);
                 }
@@ -148,8 +145,7 @@ namespace LevelBrowser
             opened = Time.frameCount;
             visible = true;
             ShowPanel();
-            if (visible && watching && Owner.CachedEventSystem)
-                block = Owner.CachedEventSystem.Disable(this);
+
         }
 
         void Close()
@@ -161,9 +157,7 @@ namespace LevelBrowser
         void PanelHidden()
         {
             visible = false;
-            if (block != null && Owner && Owner.CachedEventSystem) Owner.CachedEventSystem.ReleaseSuppressor(block);
-            else block?.Release();
-            block = null;
+            if (Frozen) CancelPreparation();
         }
 
         void SelectGroup(int n)
@@ -188,7 +182,7 @@ namespace LevelBrowser
                 if (!root) { pending = null; selecting = null; resume = false; }
                 return;
             }
-            if (watching || mapLaunching) return;
+            if (mapLaunching) return;
             if (!visible)
             {
                 if (mapRoot) return;
@@ -200,10 +194,9 @@ namespace LevelBrowser
             if (Time.frameCount == opened) return;
             try
             {
-                if (panel!=null && panel.HandleDiyKeys()) return;
+                if (panel!=null && (panel.PersonalInput() || panel.HandleDiyKeys())) return;
                 if (Current != null && !MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, mode)) CycleMode();
-                if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.JoystickButton8)) NextSlot();
-                else if (Input.GetKeyDown(KeyCode.JoystickButton4)) SelectGroup((group+packs.Count-1)%packs.Count);
+                if (Input.GetKeyDown(KeyCode.JoystickButton4)) SelectGroup((group+packs.Count-1)%packs.Count);
                 else if (Input.GetKeyDown(KeyCode.JoystickButton5)) SelectGroup((group+1)%packs.Count);
                 else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(SelectedRow);
                 else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();

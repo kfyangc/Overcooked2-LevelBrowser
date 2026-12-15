@@ -51,7 +51,7 @@ namespace LevelBrowser
                 foreach (var pack in packs)
                     foreach (var level in pack.Levels)
                         if (ActivePins.Contains(level.Key)) list.Add(level);
-                if (watching||mapRoot) return list;
+                if (watching) return list;
                 if (DiyLibrary.Installed&&favoriteFilter!=1&&pinOrder.Exists(k=>k.StartsWith("diy:",StringComparison.Ordinal)))
                 {
                     if (diyCatalog==null) diyCatalog=new DiyLibrary();

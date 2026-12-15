@@ -48,8 +48,7 @@ namespace LevelBrowser
                     return true;
                 }
 
-                b.confirmedSlots[level.Pack.Id]=session.SaveSlot;
-                b.previews[level.Pack.Id]=session.SaveSlot;
+                b.plan.Loaded(level.Pack.Id,session.SaveSlot);
                 var save = session.Progress.SaveData;
                 var variant = level.Scene.GetSceneVarient(Players);
                 if (variant == null || string.IsNullOrEmpty(variant.SceneName) ||

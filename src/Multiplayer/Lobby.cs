@@ -77,11 +77,14 @@ namespace LevelBrowser
                     LeaveView();
                     guestSelection=false;
                     guestPickerOpen=false;
-                    if (!Host) confirmedSlots.Clear();
+                    plan.Leave();
+                    CancelPreparation();
+                    sentPlan=sentRequest=guestRequest=null;
+                    for (int p=0;p<4;p++) peerSlots[p]=-1;
                     lobby = id;
                     sentView = sentScore = sentVersion = null;
                 }
-                if (!id.IsValid() || !id.IsLobby()) return;
+                if (!HasLobby) { if (preparing) SyncPlan(); return; }
                 Publish(VersionKey,Info.Metadata.Version.ToString(),ref sentVersion);
                 var owner = SteamMatchmaking.GetLobbyOwner(id);
                 if (Host)
@@ -103,6 +106,7 @@ namespace LevelBrowser
                         LeaveView();
                     else if (view != seenView && !Follow(view)) LeaveView();
                 }
+                SyncPlan();
                 if (!visible || InDiy || Current == null)
                 {
                     Publish(ScoreKey,"",ref sentScore);
@@ -141,6 +145,7 @@ namespace LevelBrowser
             }
             catch (Exception error)
             {
+                if (preparing) { CancelPreparation(); PanelFailed("Preparation",error); }
                 LeaveView();
                 Logger.LogWarning(error);
                 pollAfter = Time.unscaledTime + 10;

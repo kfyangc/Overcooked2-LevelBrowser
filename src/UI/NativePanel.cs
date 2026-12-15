@@ -400,26 +400,27 @@ namespace LevelBrowser
                 for (int row=0;row<5;row++)
                 {
                     float w=col==0?88:75;
-                    float h=row==0?54:row==4?60:91;
+                    float h=row==0?42:row==4?42:72;
                     bool header=col==0||row==0;
                     var tile=tiles[col,row]=Box(t,"Score",17+(col==0?0:88+(col-1)*75),
-                        172+(row==0?0:54+(row-1)*91),w-4,h-4,8,Deep);
+                        164+(row==0?0:42+(row-1)*72),w-4,h-4,8,Deep);
                     var cell=cells[col,row]=TextAt(tile.transform,2,0,w-8,h-4,header?22:24);
                     if (header) cell.color=Color.white;
                     else if (row<4)
                     {
-                        var medal=medalLabels[col,row]=TextAt(tile.transform,1,46,w-6,27,16);
+                        var medal=medalLabels[col,row]=TextAt(tile.transform,1,37,w-6,26,16);
                         medal.color=Rgb(0xe39813);
                     }
                 }
+                CreateSaveStrip(t);
                 enterTitle=ActionButton(t,"Enter",20,WallHeight-101,AsideWidth-40,Confirm,true);
-                slotTitle=ActionButton(surface,"PreviewSlot",1120,77,424,browser.NextSlot);
+                slotTitle=ActionButton(surface,"PreviewSlot",1120,77,424,()=>{});
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode);
             }
 
             void UpdateScore(Level level,CardState state,int col,int row)
             {
-                bool active=row==state.Slot+1 && level!=null;
+                bool active=false;
                 Color fill=row==0?Deep:col==0?(active?Rust:Deep):active?Rgb(0xffedbe):
                     row==4?Rgb(0xc9f1e6):Rgb(0xdceff9);
                 tiles[col,row].Fill(fill,fill);
@@ -434,7 +435,7 @@ namespace LevelBrowser
                     if (stars!=medals.text || resetMedals)
                     {
                         Label(medals,stars);
-                        Place(text.transform,2,stars.Length==0?0:6,67,stars.Length==0?87:43);
+                        Place(text.transform,2,stars.Length==0?0:3,67,stars.Length==0?68:34);
                     }
                 }
                 Label(text,value);
@@ -443,6 +444,7 @@ namespace LevelBrowser
             void Guard(Action action)
             {
                 if (!open || browser.watching || browser.mapLaunching || !browser.visible) return;
+                if (browser.Frozen && action!=Back && !(browser.exiting && action==Confirm)) return;
                 try { action(); }
                 catch (Exception e) { browser.PanelFailed("Event",e); }
             }
@@ -661,8 +663,7 @@ namespace LevelBrowser
                 var events = Owner.CachedEventSystem;
                 if (b.watching)
                 {
-                    // Spectators suppress local input, so the queued selection in
-                    // T17EventSystem.LateUpdate would otherwise never be applied.
+                    // Track the host immediately, while keeping local slot controls active.
                     events.SetSelectedGameObject(target.gameObject,new UnityEngine.EventSystems.BaseEventData(events));
                 }
                 else events.SetSelectedGameObject(target.gameObject);
@@ -707,6 +708,12 @@ namespace LevelBrowser
 
             internal void Refresh()
             {
+                RefreshContent();
+                if (open) RefreshSlots();
+            }
+
+            void RefreshContent()
+            {
                 var b = browser;
                 if (!open) return;
                 if (Diy) { RefreshDiy(); return; }
@@ -744,9 +751,7 @@ namespace LevelBrowser
                     shownPlayers=playerCount;
                     Label(heading,current==null?Words.Get(1):current.Pack.Name+"  "+current.Name);
                     Label(note,current==null?"":state.Locked?Hint(current,state):Words.Get(5));
-                    int remembered;
-                    bool active=current!=null && !b.watching && b.confirmedSlots.TryGetValue(current.Pack.Id,out remembered) && remembered==state.Slot;
-                    Label(slotTitle,current==null?"":"S   "+Words.Get(active?13:16)+"  "+Words.Get(4)+" "+(state.Slot+1)+"    ★ "+state.Total);
+                    Label(slotTitle,current==null?"":DiyLibrary.Local("房主档 ","Host ")+(state.Slot+1)+"    ★ "+state.Total);
                     bool blocked=current==null || state.Locked || b.watching;
                     enterFace.Fill(blocked?Rgb(0x82aec0):Rgb(0xffb949),blocked?Rgb(0x6293ae):Rgb(0xf88021));
                     Label(enterTitle,current==null?"":state.Locked?Words.Get(2):Words.Get(7));

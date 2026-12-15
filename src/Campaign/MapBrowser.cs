@@ -149,9 +149,17 @@ namespace LevelBrowser
             {
                 var b=instance;
                 if (!b || !b.visible || b.mapRoot!=__instance) return true;
-                if (!b.watching && !b.mapLaunching) b.Close();
+                if (!b.watching && !b.mapLaunching) b.BackOrExit();
                 return false;
             }
+        }
+
+        void ChangeCampaign(string key)
+        {
+            Close();
+            returnKey=key;
+            chooseAfterReturn=returning=true;
+            GameUtils.QuitLevel();
         }
 
         void SelectFromMap(Level level)
@@ -159,13 +167,10 @@ namespace LevelBrowser
             var session=GameUtils.GetGameSession();
             var variant=level.Scene.GetSceneVarient(Players);
             if (!session || variant==null || string.IsNullOrEmpty(variant.SceneName)) return;
-            if (session.DLC!=level.Pack.Id || session.SaveSlot!=PreviewSlot(level.Pack))
+            if (reloadGuests || session.DLC!=level.Pack.Id || session.SaveSlot!=PreviewSlot(level.Pack))
             {
                 // The real save picker belongs to StartScreen.
-                Close();
-                returnKey=level.Key;
-                chooseAfterReturn=returning=true;
-                GameUtils.QuitLevel();
+                ChangeCampaign(level.Key);
                 return;
             }
             var save=session.Progress.SaveData;

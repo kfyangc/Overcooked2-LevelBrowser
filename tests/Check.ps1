@@ -1,10 +1,11 @@
-param([string]$GameDir = 'D:/Games/Steam Games/steamapps/common/Overcooked! 2')
+param([string]$GameDir = 'D:/Games/Steam Games/steamapps/common/Overcooked! 2',
+    [ValidateSet('Debug','Release')][string]$Configuration='Release')
 $ErrorActionPreference = 'Stop'
 $managed = Join-Path $GameDir 'Overcooked2_Data/Managed'
 foreach ($name in @('UnityEngine.CoreModule','UnityEngine','UnityEngine.UI','Assembly-CSharp-firstpass','Assembly-CSharp')) {
     $asm = [Reflection.Assembly]::LoadFrom("$managed/$name.dll")
 }
-$plugin = [Reflection.Assembly]::LoadFrom((Resolve-Path "$PSScriptRoot/../bin/Release/LevelBrowser.dll"))
+$plugin = [Reflection.Assembly]::LoadFrom((Resolve-Path "$PSScriptRoot/../bin/$Configuration/LevelBrowser.dll"))
 $flags = [Reflection.BindingFlags]'NonPublic,Public,Instance,Static'
 function Assert-BrowserCheck([bool]$Condition, [string]$Message) {
     if (!$Condition) { throw $Message }
@@ -137,6 +138,33 @@ Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return r
 [void]$defer.Invoke($lease,@('startscreen',1,$true))
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
+$planType=$plugin.GetType('LevelBrowser.SavePlan',$true)
+$plan=[Activator]::CreateInstance($planType,$true)
+function Invoke-SavePlan([string]$Method,[object[]]$Values) {
+    $planType.GetMethod($Method,$flags).Invoke($plan,$Values)
+}
+Assert-BrowserCheck ((Invoke-SavePlan Get @(-1,-1)) -eq 0) 'Invalid last save starts on first slot'
+Assert-BrowserCheck (!(Invoke-SavePlan Matches @(-1,0,$false))) 'Preview does not confirm'
+Invoke-SavePlan Approve @(-1,$false)
+Invoke-SavePlan Select @(15,2)
+Invoke-SavePlan Approve @(15,$true)
+Assert-BrowserCheck (Invoke-SavePlan Matches @(-1,0,$false)) 'Changing DIY leaves story confirmed'
+Assert-BrowserCheck (Invoke-SavePlan Matches @(15,2,$true)) 'Consent for new DIY save'
+Assert-BrowserCheck (!(Invoke-SavePlan Matches @(15,2,$false))) 'Refuse changed file after preview'
+Invoke-SavePlan Loaded @(15,2)
+Assert-BrowserCheck (Invoke-SavePlan Matches @(15,2,$false)) 'Newly created slot reusable'
+Invoke-SavePlan Select @(-1,1)
+Invoke-SavePlan Select @(-1,0)
+Assert-BrowserCheck (!(Invoke-SavePlan Matches @(-1,0,$false))) 'Switching back needs consent'
+Invoke-SavePlan Leave @()
+Assert-BrowserCheck (!(Invoke-SavePlan Matches @(15,2,$false))) 'Leaving lobby clears consent'
+Assert-BrowserCheck ((Invoke-SavePlan Get @(15,0)) -eq 2) 'Leaving lobby remembers slot'
+$parse=$plugin.GetType('LevelBrowser.Browser').GetMethod('ReadPlan',$flags)
+$reply=[object[]]@('15|2|1|fresh',15,'fresh',0,$false)
+Assert-BrowserCheck ($parse.Invoke($null,$reply) -and $reply[3] -eq 2 -and $reply[4]) 'Request matches and requires reload'
+foreach ($invalid in @('15|0|0|stale','-1|2|0|fresh','15|4|1|fresh','15|0|0|+','15|2|1','15|2|0|-')) {
+    Assert-BrowserCheck (!$parse.Invoke($null,@($invalid,15,'fresh',0,$false))) "Reject invalid confirmation $invalid"
+}
 $cards = $decode.Invoke($null,@('-1:5:0:18:20,3:2:2:9:24'))
 Assert-BrowserCheck ($cards.Count -eq 2) 'Multiple DLCs in shared favorites'
 $card = $cards['-1:5']

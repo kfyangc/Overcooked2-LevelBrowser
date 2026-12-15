@@ -114,30 +114,7 @@ namespace LevelBrowser
             return value;
         }
 
-        // Previewing a slot must never change the game's last-played slot.
-        readonly Dictionary<int,int> previews = new Dictionary<int,int>();
-        readonly Dictionary<int,int> confirmedSlots = new Dictionary<int,int>();
         int revision;
-
-        int PreviewSlot(Pack pack)
-        {
-            int slot;
-            if (!previews.TryGetValue(pack.Id,out slot))
-            {
-                slot = GameUtils.GetMetaGameProgress().GetLastSaveSlot(pack.Id);
-                if (slot < 0 || slot >= 3) slot = 0;
-                previews[pack.Id] = slot;
-            }
-            return slot;
-        }
-
-        void NextSlot()
-        {
-            if (Current == null || watching) return;
-            var pack = Current.Pack;
-            previews[pack.Id] = (PreviewSlot(pack)+1)%3;
-            revision++;
-        }
 
         string ScoreText(Level level, int column, int row)
         {
