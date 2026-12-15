@@ -16,7 +16,7 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.36")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.37")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -130,18 +130,26 @@ namespace LevelBrowser
                 clone.onClick = new Button.ButtonClickedEvent();
                 clone.onClick.AddListener(() => Open());
                 clone.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(label);
-                clone.transform.SetSiblingIndex(source.GetSiblingIndex() + 1);
+                // TicketNumber is a decorative footer below the final menu option.
+                var footer=parent.Find("TicketNumber");
+                if (footer) clone.transform.SetSiblingIndex(footer.GetSiblingIndex());
                 // Keep the top edge fixed while the vertical group lays out the extra row.
                 float height = ((RectTransform)source).rect.height;
                 parent.offsetMin -= Vector2.up * height;
                 LayoutRebuilder.MarkLayoutForRebuild(parent);
-                var nav = button.navigation;
+                var previous=button;
+                for (int i=clone.transform.GetSiblingIndex()-1;i>=0;i--)
+                {
+                    var row=parent.GetChild(i).GetComponent<T17Button>();
+                    if (row&&row.gameObject.activeSelf) { previous=row; break; }
+                }
+                var nav = previous.navigation;
                 if (nav.mode == Navigation.Mode.Explicit)
                 {
                     var next = nav.selectOnDown;
                     nav.selectOnDown = clone;
-                    button.navigation = nav;
-                    nav.selectOnUp = button;
+                    previous.navigation = nav;
+                    nav.selectOnUp = previous;
                     nav.selectOnDown = next;
                     clone.navigation = nav;
                     if (next)

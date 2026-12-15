@@ -119,9 +119,8 @@ namespace LevelBrowser
 
             T17Button DiyGridUp()
             {
-                if (openedSet!=null) return searchButton;
                 var obj=ButtonOf(filterTitle);
-                return obj.activeSelf?obj.GetComponent<T17Button>():diyButton;
+                return obj.activeSelf?obj.GetComponent<T17Button>():searchButton;
             }
 
             T17Button DiyNavigationTarget()
@@ -130,15 +129,14 @@ namespace LevelBrowser
                 var down=levels.Count==0?null:levels[diyIndex];
                 var clear=ButtonOf(clearSearch).GetComponent<T17Button>();
                 searchButton.navigation=new Navigation {
-                    mode=Navigation.Mode.Explicit,selectOnLeft=diyButton,
-                    selectOnRight=clear,selectOnUp=openedSet==null?null:diyButton,selectOnDown=down
+                    mode=Navigation.Mode.Explicit,selectOnLeft=button==searchButton?diyButton:button,
+                    selectOnRight=clear,selectOnUp=diyButton,selectOnDown=down
                 };
                 clear.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,selectOnLeft=searchButton,
-                    selectOnUp=openedSet==null?null:diyButton,selectOnDown=down
+                    selectOnUp=diyButton,selectOnDown=down
                 };
                 if (button==searchButton) return searchButton;
-                if (button==diyButton) return down;
                 button.navigation=new Navigation {mode=Navigation.Mode.Explicit,selectOnUp=diyButton,
                     selectOnRight=searchButton,selectOnDown=down};
                 return button;

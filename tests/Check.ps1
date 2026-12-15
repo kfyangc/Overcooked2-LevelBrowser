@@ -35,6 +35,14 @@ try {
     Assert-BrowserCheck ($calls -contains 'SlotUnchanged') 'Recheck storage before submitting a cached native slot'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
+    $entryCode=($browser.Methods | Where-Object Name -eq 'InstallEntry').Body.Instructions
+    Assert-BrowserCheck (($entryCode.Operand -contains 'TicketNumber') -and
+        ($entryCode.Operand.Name -contains 'SetSiblingIndex') -and ($entryCode.Operand.Name -contains 'set_selectOnUp') -and
+        ($entryCode.Operand.Name -contains 'set_selectOnDown')) 'Last story action sits above the ticket footer with bidirectional navigation'
+    $header=($panel.Methods | Where-Object Name -eq 'RefreshLevelControls').Body.Instructions.Operand.Name
+    $view=($panel.Methods | Where-Object Name -eq 'DiyView').Body.Instructions
+    Assert-BrowserCheck (($header -contains 'get_Diy') -and ($header -contains 'DiyModeIndex') -and
+        ($view.Operand -contains '|@:') -and ($view.Operand -contains ',#:')) 'Collection header shares host mode and save settings with guests'
     # T17StandaloneInputModule.ProcessMousePress only dispatches Click when the
     # object that handled Down is the closest click handler on release.
     $action = $plugin.GetType('LevelBrowser.PointerAction')
@@ -108,7 +116,7 @@ try {
         ($submit -contains 'watching') -and ($submit -contains 'BeginPreparation')) 'Slot submission distinguishes guest, manual change and host launch'
     $links=($panel.Methods | Where-Object Name -eq 'LinkMode').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($links -contains 'set_selectOnRight') -and ($links -contains 'set_selectOnLeft') -and
-        ($links -contains 'DiyGridUp') -and ($links -contains 'FavoriteNavigationTarget')) 'Mode returns to the active header, not to a save row'
+        ($links -contains 'searchButton') -and ($links -contains 'FavoriteNavigationTarget')) 'Mode navigates down to the DIY search field or campaign header'
     Assert-BrowserCheck (!($panel.Fields | Where-Object Name -eq 'slotRows') -and
         !($panel.Methods | Where-Object Name -eq 'FocusSlot')) 'Save rows do not hold navigation focus'
     $pointer=$module.GetType('LevelBrowser.PointerAction')
@@ -125,7 +133,7 @@ try {
         ($input.Operand.Name -notcontains 'SwitchSource')) 'Text entry suppresses save and favorite shortcuts'
     $searchNav=($panel.Methods | Where-Object Name -eq 'DiyNavigationTarget').Body.Instructions.Operand.Name
     $gridUp=($panel.Methods | Where-Object Name -eq 'DiyGridUp').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($gridUp -contains 'openedSet') -and ($gridUp -contains 'searchButton') -and
+    Assert-BrowserCheck (($gridUp -contains 'filterTitle') -and ($gridUp -contains 'searchButton') -and
         ($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and
         ($searchNav -contains 'set_selectOnUp') -and ($searchNav -contains 'set_selectOnDown')) 'Collection grid navigates through search to the DIY tab'
     $slotRefresh=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name

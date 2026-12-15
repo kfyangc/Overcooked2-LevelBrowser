@@ -22,7 +22,7 @@ namespace LevelBrowser
             string warning;
             bool dirtyGrid;
             bool resetMedals;
-            T17Text packageVersions,summary;
+            T17Text summary;
             GameObject diyBar;
             readonly List<DiyCard> diyCards=new List<DiyCard>();
             readonly List<Collection> displayed=new List<Collection>();
@@ -49,8 +49,6 @@ namespace LevelBrowser
                 filterTitle=ActionButton(t,"Filter",0,0,265,()=>ChangeFilter(1),()=>true);
                 summary=TextAt(t,291,0,592,55,25);
                 summary.alignment=TextAnchor.MiddleLeft;
-                packageVersions=TextAt(t,895,0,830,55,22);
-                packageVersions.alignment=TextAnchor.MiddleRight;
                 CreateDiySearch(board);
                 CreateVersionTable(heading.transform.parent);
                 var receiver=new GameObject("ThumbnailReceiver",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));
@@ -62,7 +60,8 @@ namespace LevelBrowser
 
             void CreateDiySearch(Transform t)
             {
-                var box=Box(t,"DiySearch",SearchX,77,SearchWidth,57,28,Color.white);
+                const float y=155;
+                var box=Box(t,"DiySearch",SearchX,y,SearchWidth,57,28,Color.white);
                 box.raycastTarget=true;
                 const float inset=62, textWidth=SearchWidth-inset-64;
                 Box(box.transform,"Lens",20,14,29,29,0,Deep,null,PanelGraphic.Shape.Search);
@@ -88,14 +87,14 @@ namespace LevelBrowser
                 }));
                 // Navigating past search must not start typing or swallow the
                 // next direction. Activate the text field only on submit.
-                searchButton=Tab(t,"Search","",SearchX,77,SearchWidth,true,()=>false,BeginSearch,true);
+                searchButton=Tab(t,"Search","",SearchX,y,SearchWidth,true,()=>false,BeginSearch,true);
                 searchCaption=Require<T17Text>(searchButton.transform,"Title");
                 searchCaption.alignment=TextAnchor.MiddleLeft;
                 Place(searchCaption.transform,inset,0,textWidth,57);
                 searchCaption.resizeTextMaxSize=23;
                 var lens=Box(searchButton.transform,"Lens",20,14,29,29,0,Ink,null,PanelGraphic.Shape.Search);
                 paintTabs.Add(()=>lens.Fill(searchCaption.color,searchCaption.color));
-                var clear=Tab(t,"Clear","×",ClearX,77,57,true,()=>false,()=>SearchDiy(""),true);
+                var clear=Tab(t,"Clear","×",ClearX,y,57,true,()=>false,()=>SearchDiy(""),true);
                 clearSearch=Require<T17Text>(clear.transform,"Title");
                 clearSearch.transform.parent.localScale=Vector3.one*.72f;
                 clearSearch.resizeTextMaxSize=32;
@@ -407,11 +406,7 @@ namespace LevelBrowser
                 ShowVersionTable(stack);
                 ButtonOf(filterTitle).SetActive(stack&&RemotePlayers()>0);
                 float start=ButtonOf(filterTitle).activeSelf?290:10;
-                Place(summary.transform,start,0,(stack?880:SearchX-Left-20)-start,55);
-                packageVersions.gameObject.SetActive(stack);
-                Place(search.transform,SearchX,stack?77:155,SearchWidth,57);
-                Place(searchButton.transform,SearchX,stack?77:155,SearchWidth,57);
-                Place(clearSearch.transform.parent,ClearX,stack?77:155,57,57);
+                Place(summary.transform,start,0,SearchX-Left-20-start,55);
                 Label(searchHint,stack?Local("搜索关卡、关卡集或作者","Search levels, packs or authors"):
                     Local("搜索当前关卡集","Search this collection"));
                 if (!editing) search.text=stack?libraryQuery:kitchenQuery;
@@ -478,7 +473,7 @@ namespace LevelBrowser
                         filter==0&&library.Sets.Count==0?Local("等待 DIYLevel 加载关卡集","Waiting for DIYLevel"):Local("没有匹配的关卡集","No matching collections"));
                     if (!stack) foreach(var tile in tiles) tile.gameObject.SetActive(false);
                     if (stack) Label(summary,"");
-                    Label(packageVersions,""); Label(enterTitle,"");
+                    Label(enterTitle,"");
                     PaintEnter(true);
                 }
             }
@@ -542,13 +537,13 @@ namespace LevelBrowser
                         PaintAvailability(c.strip,c.status,r);
                     }
                     Label(heading,set.Name);
-                    Label(note,set.Author+(active.item==null?"":"    v"+set.Version+"    "+set.Items.Count+Local(" 关"," levels")));
-                    Label(packageVersions,report.Details.Replace("\n","    "));
+                    string info=set.Author+(active.item==null?"":"    v"+set.Version+"    "+set.Items.Count+Local(" 关"," levels"));
+                    if (RemotePlayers()>0) info+="\n"+report.Details.Replace("\n","    ");
+                    Label(note,info);
                     Label(enterTitle,active.item==null?Local("房主未安装","Host missing"):Local("浏览关卡","Browse levels"));
                 }
                 else
                 {
-                    Label(packageVersions,"");
                     ShowKitchenScores(TargetKitchen,report);
                 }
                 if (openedSet==null) PaintEnter(active.item==null);

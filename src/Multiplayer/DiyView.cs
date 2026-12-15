@@ -66,7 +66,8 @@ namespace LevelBrowser
                 if (level==null||!level.IsDiy)
                 {
                     var set=SelectedSet;
-                    return set==null||set.Items.Count==0?"":"C|"+set.Items[0].Key+"|";
+                    return set==null||set.Items.Count==0?"":"C|"+set.Items[0].Key+
+                        "|@:"+DiyModeIndex(null)+",#:"+browser.LocalSlot(15);
                 }
                 var result=new StringBuilder("D|"+level.Key+"|");
                 result.Append("@:").Append(DiyModeIndex(level)).Append(",#:").Append(browser.LocalSlot(level.StorageId)).Append(',');

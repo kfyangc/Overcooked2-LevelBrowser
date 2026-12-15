@@ -21,14 +21,14 @@ namespace LevelBrowser
         void CycleMode()
         {
             var level=Target;
-            if (level==null||watching||Frozen) return;
-            if (level.IsDiy)
+            if (watching||Frozen) return;
+            if (InDiy||level?.IsDiy==true)
             {
-                if (!DiyModes.AllowsVariants(level.Kitchen.Info,Players)) return;
+                if (level!=null&&!DiyModes.AllowsVariants(level.Kitchen.Info,Players)) return;
                 diyCatalog.Modes?.Cycle();
                 panel.RefreshModeScores();
             }
-            else mode=NextMode(level.Scene.m_supportedGameModes,mode);
+            else if (level!=null) mode=NextMode(level.Scene.m_supportedGameModes,mode);
             pollAfter=0;
         }
 
@@ -55,7 +55,7 @@ namespace LevelBrowser
                     lastModePlayers=Players;
                     refreshModeAt=Time.unscaledTime+.25f;
                     diySelectable=library.Modes!=null&&library.Modes.CanChoose&&
-                        DiyModes.AllowsVariants(level.Kitchen.Info,lastModePlayers);
+                        (level==null||DiyModes.AllowsVariants(level.Kitchen.Info,lastModePlayers));
                 }
                 return diySelectable?(int)library.Modes.Selection:0;
             }
@@ -64,16 +64,16 @@ namespace LevelBrowser
             {
                 var b=browser;
                 var level=b.Target;
-                bool active=level!=null;
+                bool active=level!=null||Diy;
                 if (slotTitle.gameObject.activeSelf!=active) slotTitle.gameObject.SetActive(active);
                 if (ButtonOf(modeTitle).activeSelf!=active) ButtonOf(modeTitle).SetActive(active);
                 if (!active) { LinkMode(false); return; }
 
                 bool canCycle;
                 int kind;
-                if (level.IsDiy)
+                if (Diy||level.IsDiy)
                 {
-                    int slot=b.watching?b.hostDiySlot:b.LocalSlot(level.StorageId);
+                    int slot=b.watching?b.hostDiySlot:b.LocalSlot(15);
                     Label(slotTitle,DiyLibrary.Local("房主档 ","Host ")+(slot<0?"—":(slot+1).ToString())+
                         DiyLibrary.Local("    ·    DIY 共用","    ·    Shared DIY"));
                     kind=DiyModeIndex(level);
@@ -98,11 +98,11 @@ namespace LevelBrowser
                 modeButton.targetGraphic.raycastTarget=enabled;
                 var last=sources[sources.Count-1];
                 var tab=last.navigation;
-                tab.selectOnRight=enabled?modeButton:Diy&&openedSet==null?searchButton:null;
+                tab.selectOnRight=enabled?modeButton:null;
                 last.navigation=tab;
                 modeButton.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,selectOnLeft=last,
-                    selectOnDown=Diy?DiyGridUp():FavoriteNavigationTarget()
+                    selectOnDown=Diy?searchButton:FavoriteNavigationTarget()
                 };
                 if (!enabled&&Selected==modeButton.gameObject) FocusCard();
             }
