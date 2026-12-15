@@ -10,7 +10,7 @@ namespace LevelBrowser
         sealed partial class NativePanel
         {
             GameObject favoriteBar;
-            T17Text emptyFavorites;
+            T17Text emptyFavorites,favoriteHelp;
             T17Button[] favoriteFilters;
             Level favoriteKitchen;
             float checkCatalogAt,checkScoresAt,checkReportsAt;
@@ -49,6 +49,9 @@ namespace LevelBrowser
                 favoriteBar=Box(board,"FavoriteFilters",Left,155,Right-Left,54,14,Rgb(0xb9e4f4)).gameObject;
                 var t=favoriteBar.transform;
                 emptyFavorites=TextAt(board,Left,WallTop+220,GridWidth,100,32);
+                favoriteHelp=IconLabel(emptyFavorites.transform,0,0,GridWidth,100,32,
+                    Local("点击爱心或按 ","Click a heart or press ")+Key(ControlPadInput.Button.X,36)+
+                    Local(" 收藏关卡"," to add a level"));
                 emptyFavorites.gameObject.SetActive(false);
                 favoriteFilters=new T17Button[sources.Count];
                 var names=new[]{Local("全部","All"),Words.Get(0),Local("DIY 关卡","DIY")};
@@ -98,9 +101,12 @@ namespace LevelBrowser
                 bool active=browser.group==0;
                 bool empty=active&&browser.rows.Count==0;
                 if (emptyFavorites.gameObject.activeSelf!=empty) emptyFavorites.gameObject.SetActive(empty);
-                if (empty) Label(emptyFavorites,browser.pins.Count==0?
-                    Local("点击爱心或按 F / X 收藏关卡","Click a heart or press F / X to add a level"):
-                    Local("没有匹配的已加载关卡","No matching levels loaded"));
+                if (empty)
+                {
+                    bool help=browser.pins.Count==0;
+                    if (favoriteHelp.gameObject.activeSelf!=help) favoriteHelp.gameObject.SetActive(help);
+                    Label(emptyFavorites,help?"":Local("没有匹配的已加载关卡","No matching levels loaded"));
+                }
                 if (favoriteBar.activeSelf!=active)
                 {
                     favoriteBar.SetActive(active);

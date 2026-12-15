@@ -34,8 +34,9 @@ namespace LevelBrowser
                 shade.SetActive(false);
                 var dialog=Box(backdrop.transform,"Dialog",650,(1080-height)/2,620,height,28,Color.white,Ice).transform;
                 TextAt(dialog,20,14,580,66,34,title);
-                TextAt(dialog,20,height-71,580,54,22,
-                    Local("空格 / A 确认     Esc / B 取消","Space / A Confirm     Esc / B Cancel"));
+                IconLabel(dialog,20,height-71,580,54,22,
+                    Key(ControlPadInput.Button.A,30)+" "+Local("确认","Confirm")+"     "+
+                    Key(ControlPadInput.Button.B,30)+" "+Local("取消","Cancel"));
                 return dialog;
             }
 

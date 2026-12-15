@@ -37,6 +37,7 @@ namespace LevelBrowser
                 inputPad=pad;
                 inputEvents=events;
                 keyboard=keys;
+                ApplyDeviceIcons();
                 resetPad=true;
                 bool resume=interrupted||!first||lostLegend;
                 interrupted=false;
@@ -65,7 +66,6 @@ namespace LevelBrowser
                 // for an unchanged tag so T17 regenerates the keyboard variant.
                 legend.SetLocalisedTextCatchAll(legendTag);
                 legend.Convert();
-                icons.RefreshImage();
                 renderedLegend=null;
                 browser.Logger.LogInfo("[Input] Resumed device="+(keyboard?"keyboard":"pad")+" slot="+pad);
                 return true;

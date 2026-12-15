@@ -62,8 +62,9 @@ namespace LevelBrowser
             {
                 var box=Box(t,"DiySearch",1120,77,647,57,17,Ice);
                 box.raycastTarget=true;
-                var input=TextAt(box.transform,18,0,611,57,23);
-                var placeholder=searchHint=TextAt(box.transform,18,0,611,57,22);
+                const float inset=26, textWidth=647-2*inset;
+                var input=TextAt(box.transform,inset,0,textWidth,57,23);
+                var placeholder=searchHint=TextAt(box.transform,inset,0,textWidth,57,23);
                 placeholder.color=Deep;
                 input.alignment=placeholder.alignment=TextAnchor.MiddleLeft;
                 search=box.gameObject.AddComponent<InputField>();
@@ -87,6 +88,8 @@ namespace LevelBrowser
                     search.ActivateInputField();
                 });
                 searchCaption.alignment=TextAnchor.MiddleLeft;
+                Place(searchCaption.transform,inset,0,textWidth,57);
+                searchCaption.resizeTextMaxSize=23;
                 searchButton=ButtonOf(searchCaption).GetComponent<T17Button>();
                 clearSearch=ActionButton(t,"Clear",1779,77,57,()=>SearchDiy(""));
                 Label(clearSearch,"×");

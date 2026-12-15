@@ -107,7 +107,8 @@ namespace LevelBrowser
                 var t=bar.transform;
                 mine=TextAt(t,4,0,182,56,22);
                 var change=Box(t,"Change",191,0,199,56,12,Rgb(0x108778));
-                TextAt(change.transform,2,0,195,56,22,Local("E / Y  切换存档","E / Y  Change save")).color=Color.white;
+                IconLabel(change.transform,2,0,195,56,22,
+                    Key(ControlPadInput.Button.Y,30)+" "+Local("切换存档","Change save")).color=Color.white;
                 PersonalButton(change,()=>OpenSlots(false));
                 status=TextAt(parent,14,534,394,50,20);
             }

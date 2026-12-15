@@ -43,9 +43,15 @@ try {
         ($hintCalls -notcontains 'SetNonLocalizedText')) 'Keep native legend localization and device markup'
     $deviceCalls=($panel.Methods | Where-Object Name -eq 'SyncInput').Body.Instructions.Operand.Name
     foreach ($required in 'HasAnyOpenDialogs','GetPadForPlayer','IsKeyboard','SetEventSystem','LinkColumns',
-            'LinkOptions','SetLocalisedTextCatchAll','Convert','RefreshImage') {
+            'LinkOptions','SetLocalisedTextCatchAll','Convert','ApplyDeviceIcons') {
         Assert-BrowserCheck ($deviceCalls -contains $required) "Switching 1P restores browser input and legend using $required"
     }
+    foreach ($name in 'CreatePrompt','CreateSaveStrip','CreateFavoriteFilters') {
+        $calls=($panel.Methods | Where-Object Name -eq $name).Body.Instructions.Operand.Name
+        Assert-BrowserCheck (($calls -contains 'IconLabel') -and ($calls -contains 'Key')) "$name uses native inline device icons"
+    }
+    $deviceIcons=($panel.Methods | Where-Object Name -eq 'ApplyDeviceIcons').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($deviceIcons -contains 'RefreshImage') -and ($deviceIcons -contains 'GetIcon')) 'Update inline images after device changes'
     foreach ($method in 'Hidden','DestroyPanel') {
         $owner=if ($method -eq 'Hidden') { $panel } else { $browser }
         Assert-BrowserCheck (($owner.Methods | Where-Object Name -eq $method).Body.Instructions.Operand.Name -contains 'ReleaseLegend') "$method releases legend changes"
@@ -285,9 +291,11 @@ foreach ($sample in @(@(0,3,$true,0),@(3,3,$false,0),@(3,0,$false,0),@(0,1,$fals
 $icon=$wall.GetMethod('Icon',$flags)
 $buttons=[ControlPadInput+Button[]]@('A','B','Y','X')
 foreach ($button in $buttons) {
-    $markup=$icon.Invoke($null,@($buttons,$button))
     $index=[array]::IndexOf($buttons,$button)
-    Assert-BrowserCheck ($markup -eq "<quad material=$index size=35 />") "Native legend resolves $button at slot $index"
+    foreach ($size in 30,35,36) {
+        $markup=$icon.Invoke($null,@($buttons,$button,$size))
+        Assert-BrowserCheck ($markup -eq "<quad material=$index size=$size />") "Native hint resolves $button at slot $index size $size"
+    }
 }
 $offset=$wall.GetMethod('CardOffset',$flags)
 $follow=$wall.GetMethod('VisibleCard',$flags)
