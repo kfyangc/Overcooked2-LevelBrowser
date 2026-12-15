@@ -36,7 +36,7 @@ namespace LevelBrowser
             {
                 if (!Diy||dirtyGrid||openedSet==null||card.set!=openedSet) return;
                 browser.TogglePin(card.item.Key);
-                PaintHeart(card.heart,browser.pins.Contains(card.item.Key));
+                PaintHeart(card.tile.heart,browser.pins.Contains(card.item.Key));
                 UpdateFavoriteCount();
             }
 
@@ -180,7 +180,6 @@ namespace LevelBrowser
                     checkScoresAt=Time.unscaledTime+1;
                     var report=library.Check(row.DiySet,library.Context(row.DiySet),RemotePlayers());
                     ShowKitchenScores(row,report);
-                    PaintEnter(report.Blocked);
                 }
                 return true;
             }

@@ -213,8 +213,9 @@ namespace LevelBrowser
             sealed class DiyCard
             {
                 internal Collection set;
-                internal PanelGraphic face,photo,strip,heart;
-                internal T17Text title,count,status;
+                internal Tile tile;
+                internal PanelGraphic face,photo,strip;
+                internal T17Text title,status;
                 internal Kitchen item;
                 internal Level level;
             }
@@ -277,6 +278,35 @@ namespace LevelBrowser
                     for(int i=0;i<displayed.Count;i++) diyCards[i].set=displayed[i];
             }
 
+            void CreateCollectionCard(T17Button button,DiyCard c)
+            {
+                var t=button.transform;
+                const float y=19;
+                c.face=Face(button,CardWidth,CardHeight-y,17,Color.white,Ice,Rgb(0x68a4c4));
+                Place(c.face.transform,0,y,CardWidth,CardHeight-y);
+                Place(t.Find("Depth"),0,y+5,CardWidth,CardHeight-y);
+                for(int j=0;j<2;j++)
+                {
+                    var paper=Box(t,"Paper",j==0?13:24,j==0?12:6,j==0?284:262,100,15,
+                        j==0?Rgb(0x74bedf):Deep,Ice);
+                    paper.transform.localRotation=Quaternion.Euler(0,0,j==0?-2:2);
+                    paper.transform.SetAsFirstSibling();
+                }
+                c.title=Require<T17Text>(t,"Title");
+                Configure(c.title,24);
+                Place(c.title.transform,10,154,290,32);
+                Label(c.title,c.set.Name);
+                c.photo=Box(t,"Kitchen",8,y+7,PhotoWidth,126,11,Deep);
+                if (c.item!=null)
+                {
+                    var pill=Box(t,"Counter",217,111,78,34,12,new Color(.04f,.16f,.24f,.9f));
+                    TextAt(pill.transform,2,0,74,34,19,c.set.Items.Count+Local(" 关"," levels")).color=Color.white;
+                }
+                else TextAt(t,15,55,280,55,28,Local("仅队友安装","Team only")).color=Color.white;
+                c.strip=Box(t,"Status",7,186,296,28,9,Ice);
+                c.status=TextAt(c.strip.transform,3,0,290,28,19);
+            }
+
             void RebuildDiy()
             {
                 CancelPreview();
@@ -311,43 +341,12 @@ namespace LevelBrowser
                     button.OnButtonSelect+=_=>Guard(()=>SelectDiy(n,c));
                     button.OnButtonPointerEnter+=_=>Guard(()=>SelectDiy(n,c));
                     levels.Add(button);
-                    var t=button.transform;
-                    float y=stack?19:0;
-                    c.face=Face(button,CardWidth,CardHeight-y,17,Color.white,Ice,Rgb(0x68a4c4));
-                    Place(c.face.transform,0,y,CardWidth,CardHeight-y);
-                    Place(t.Find("Depth"),0,y+5,CardWidth,CardHeight-y);
-                    if (stack)
+                    if (stack) CreateCollectionCard(button,c);
+                    else
                     {
-                        for (int j=0;j<2;j++)
-                        {
-                            var paper=Box(t,"Paper",j==0?13:24,j==0?12:6,j==0?284:262,100,15,
-                                j==0?Rgb(0x74bedf):Deep,Ice);
-                            paper.transform.localRotation=Quaternion.Euler(0,0,j==0?-2:2);
-                            paper.transform.SetAsFirstSibling();
-                        }
-                    }
-                    c.title=Require<T17Text>(t,"Title");
-                    Configure(c.title,stack?24:27);
-                    Place(c.title.transform,10,stack?154:178,290,stack?32:39);
-                    Label(c.title,stack?set.Name:c.item.Name);
-                    c.photo=Box(t,"Kitchen",8,y+7,PhotoWidth,stack?126:PhotoHeight,11,Deep);
-                    if (!stack)
-                    {
-                        c.heart=CreateHeart(t,()=>ToggleKitchen(c));
-                        PaintHeart(c.heart,browser.pins.Contains(c.item.Key));
-                    }
-                    var pill=Box(t,"Counter",217,stack?111:135,78,34,12,new Color(.04f,.16f,.24f,.9f));
-                    c.count=TextAt(pill.transform,2,0,74,34,19);
-                    c.count.color=Color.white;
-                    if (c.item==null)
-                    {
-                        pill.gameObject.SetActive(false);
-                        TextAt(t,15,55,280,55,28,Local("仅队友安装","Team only")).color=Color.white;
-                    }
-                    if (stack)
-                    {
-                        c.strip=Box(t,"Status",7,186,296,28,9,Ice);
-                        c.status=TextAt(c.strip.transform,3,0,290,28,19);
+                        c.tile=CreateKitchenCard(button,c.level,()=>ToggleKitchen(c));
+                        c.photo=c.tile.photo;
+                        PaintHeart(c.tile.heart,browser.ActivePins.Contains(c.item.Key));
                     }
                     kitchens.AddNewObject(button.gameObject);
                 }
@@ -366,6 +365,7 @@ namespace LevelBrowser
                         filter==0&&library.Sets.Count==0?Local("等待 DIYLevel 加载关卡集","Waiting for DIYLevel"):Local("没有匹配的关卡集","No matching collections"));
                     if (!stack) foreach(var tile in tiles) tile.gameObject.SetActive(false);
                     Label(summary,""); Label(packageVersions,""); Label(enterTitle,"");
+                    PaintEnter(true);
                 }
             }
 
@@ -389,9 +389,14 @@ namespace LevelBrowser
                 for(int i=0;i<diyCards.Count;i++)
                 {
                     var c=diyCards[i];
-                    c.face.Fill(i==diyIndex?Amber:Color.white,i==diyIndex?Rgb(0xff8628):Ice);
+                    if (c.tile!=null)
+                    {
+                        c.tile.rating=Rating(c.item);
+                        c.tile.Highlight(i==diyIndex);
+                        continue;
+                    }
+                    c.face.Fill(i==diyIndex?Rgb(0xffb841):Color.white,i==diyIndex?Rgb(0xff872a):Ice);
                     c.title.color=i==diyIndex?Color.white:Ink;
-                    Label(c.count,openedSet==null?c.set.Items.Count+Local(" 关"," lv."):Rating(c.item)+" ★");
                 }
                 if (SelectedSet==null) return;
                 Label(summary,(openedSet==null?Local("关卡集","Collections"):openedSet.Name)+"    "+(diyIndex+1)+" / "+diyCards.Count);
@@ -431,8 +436,7 @@ namespace LevelBrowser
                     Label(packageVersions,"");
                     ShowKitchenScores(TargetKitchen,report);
                 }
-                bool blocked=active.item==null||openedSet!=null&&report.Blocked;
-                PaintEnter(blocked);
+                if (openedSet==null) PaintEnter(active.item==null);
             }
 
             void ShowKitchenScores(Level level,Report report)
@@ -440,13 +444,8 @@ namespace LevelBrowser
                 Label(heading,level.Name);
                 if (warning==null||Time.unscaledTime>warningUntil)
                     Label(note,level.DiySet.Name+"  ·  "+report.Status);
-                Label(enterTitle,report.Blocked?report.Status:Words.Get(7));
+                diyBlock=report.Blocked?report.Status:null;
                 ShowScores(level);
-            }
-
-            void PaintEnter(bool blocked)
-            {
-                enterFace.Fill(blocked?Rgb(0x82aec0):Rgb(0xffb949),blocked?Rgb(0x6293ae):Rgb(0xf88021));
             }
 
             Image loader;

@@ -26,6 +26,7 @@ namespace LevelBrowser
 
         sealed partial class NativePanel
         {
+            string diyBlock;
             GameObject saveStrip;
             T17Text mine, approveTitle, status;
             void Confirm()
@@ -134,14 +135,13 @@ namespace LevelBrowser
                     }
                 }
                 Label(status,summary.TrimEnd());
+                string unavailable=level.IsDiy?diyBlock:b.Card(level).Locked?Words.Get(2):null;
                 if (b.preparing) Label(enterTitle,b.waitingFor==0?Local("正在准备","Preparing"):
                     Local("等待 ","Waiting for ")+b.waitingFor+"P · "+Local("B 取消","B Cancel"));
                 else if (b.watching) Label(enterTitle,b.SlotSubmitted?Local("已准备，等待房主","Ready · Waiting"):
                     !approved?Local("请确认自己的存档","Confirm your slot"):Local("跟随房主","Following host"));
-                else if (!approved) Label(enterTitle,Local("请先确认存档","Confirm slot first"));
-                else if (!level.IsDiy) Label(enterTitle,b.Card(level).Locked?Words.Get(2):Words.Get(7));
-                if (b.preparing||b.watching||!approved) PaintEnter(true);
-                else if (!level.IsDiy) PaintEnter(b.Card(level).Locked);
+                else Label(enterTitle,unavailable??(!approved?Local("请先确认存档","Confirm slot first"):Words.Get(7)));
+                PaintEnter(b.preparing||b.watching||!approved||unavailable!=null);
             }
         }
     }

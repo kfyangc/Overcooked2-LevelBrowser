@@ -35,6 +35,11 @@ try {
     Assert-BrowserCheck ($calls -contains 'SlotUnchanged') 'Recheck storage before submitting a cached native slot'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
+    foreach ($renderer in @('CreateLevels','RebuildDiy')) {
+        $draw = ($panel.Methods | Where-Object Name -eq $renderer).Body.Instructions
+        Assert-BrowserCheck (($draw.Operand.Name -contains 'CreateKitchenCard') -and
+            ($draw.Operand.Name -contains 'AddNewObject')) "$renderer uses shared kitchen cards in the native grid"
+    }
     $createGroups=($panel.Methods | Where-Object Name -eq 'CreateGroups').Body.Instructions
     $libraryBar=($panel.Methods | Where-Object Name -eq 'CreateLibraryBar').Body.Instructions
     Assert-BrowserCheck (($createGroups.Operand.Name -contains 'Tab') -and

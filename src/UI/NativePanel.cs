@@ -101,7 +101,7 @@ namespace LevelBrowser
             const float Left=84, Right=1836, Aside=1414, AsideWidth=Right-Aside;
             const float PhotoWidth=CardWidth-16, PhotoHeight=170;
             const float GridWidth=4*CardWidth+3*16, WallHeight=VisibleRows*Pitch-16;
-            PanelGraphic enterFace;
+            PanelGraphic enterFace,enterDepth;
             int highlighted=-1;
 
             static PanelGraphic Box(Transform parent,string name,float x,float y,float w,float h,float radius,
@@ -370,7 +370,11 @@ namespace LevelBrowser
                 var face=primary
                     ? Face(button,width,h,17,Rgb(0xffb745),Amber,Rust)
                     : Face(button,width,h,28,Rgb(0x358cb3),Deep,Rgb(0x17557d));
-                if (primary) enterFace=face;
+                if (primary)
+                {
+                    enterFace=face;
+                    enterDepth=button.transform.Find("Depth").GetComponent<PanelGraphic>();
+                }
                 button.OnButtonPointerEnter+=_=>face.canvasRenderer.SetColor(new Color(.87f,.94f,1f));
                 button.OnButtonPointerExit+=_=>face.canvasRenderer.SetColor(Color.white);
                 var title=Require<T17Text>(button.transform,"Title");
@@ -502,6 +506,41 @@ namespace LevelBrowser
             }
             readonly List<Tile> cards=new List<Tile>();
 
+            Tile CreateKitchenCard(T17Button button,Level level,Action favorite)
+            {
+                var t=button.transform;
+                var card=new Tile();
+                card.face=Face(button,CardWidth,CardHeight,18,Color.white,Ice,Rgb(0x68a4c4));
+                card.title=Require<T17Text>(t,"Title");
+                Configure(card.title,28);
+                Place(card.title.transform,15,178,153,40);
+                card.title.alignment=TextAnchor.MiddleLeft;
+                Label(card.title,level.Name);
+                card.photo=Box(t,"Kitchen",8,8,PhotoWidth,PhotoHeight,12,Color.white);
+                if (!level.IsDiy)
+                {
+                    card.shade=Box(t,"Locked",8,8,PhotoWidth,PhotoHeight,12,
+                        new Color(.03f,.24f,.35f,.48f),new Color(.02f,.16f,.25f,.83f));
+                    card.badge=TextAt(t,15,52,280,80,32);
+                    card.badge.color=Color.white;
+                }
+                for(int j=0;j<4;j++)
+                {
+                    float x=174+31*j;
+                    Box(t,"StarDepth",x,186,28,28,0,new Color(.42f,.29f,.1f,.26f),null,PanelGraphic.Shape.Star);
+                    card.stars[j]=Box(t,"Star",x,184,28,28,0,Ice,null,PanelGraphic.Shape.Star);
+                }
+                card.heart=CreateHeart(t,favorite);
+                return card;
+            }
+
+            void PaintEnter(bool blocked)
+            {
+                enterFace.Fill(blocked?Rgb(0x82aec0):Rgb(0xffb949),blocked?Rgb(0x6293ae):Rgb(0xf88021));
+                var depth=blocked?Rgb(0x417693):Rust;
+                enterDepth.Fill(depth,depth);
+            }
+
             void CreateLevels(bool live)
             {
                 bound = browser.rows;
@@ -519,33 +558,15 @@ namespace LevelBrowser
                     button.OnButtonSelect += _ => Guard(()=>Select(n));
                     button.OnButtonPointerEnter += _ => Guard(()=>Select(n));
                     levels.Add(button);
-                    var card=new Tile();
+                    var card=CreateKitchenCard(button,level,()=>browser.Pin(level));
                     cards.Add(card);
-                    card.face=Face(button,CardWidth,CardHeight,18,Color.white,Ice,Rgb(0x68a4c4));
-                    var title=card.title=Require<T17Text>(button.transform,"Title");
-                    Configure(title,28);
-                    Place(title.transform,15,178,153,40);
-                    title.alignment=TextAnchor.MiddleLeft;
-                    Label(title,level.Name);
-                    card.photo=Box(button.transform,"Kitchen",8,8,PhotoWidth,PhotoHeight,12,Color.white);
-                    card.shade=Box(button.transform,"Locked",8,8,PhotoWidth,PhotoHeight,12,
-                        new Color(.03f,.24f,.35f,.48f),new Color(.02f,.16f,.25f,.83f));
+                    if (boundGroup==0) OriginBadge(button.transform,level);
                     if (level.IsDiy)
                     {
                         card.availability=Box(button.transform,"Availability",15,133,178,36,10,Ice);
                         card.badge=TextAt(card.availability.transform,5,0,168,36,20);
                         checkReportsAt=0;
                     }
-                    else card.badge=TextAt(button.transform,15,52,280,80,32);
-                    card.badge.color=Color.white;
-                    for (int j=0;j<4;j++)
-                    {
-                        float x=174+31*j;
-                        Box(button.transform,"StarDepth",x,186,28,28,0,new Color(.42f,.29f,.1f,.26f),null,PanelGraphic.Shape.Star);
-                        card.stars[j]=Box(button.transform,"Star",x,184,28,28,0,Ice,null,PanelGraphic.Shape.Star);
-                    }
-                    if (boundGroup==0) OriginBadge(button.transform,level);
-                    card.heart=CreateHeart(button.transform,()=>browser.Pin(level));
                     if (live) kitchens.AddNewObject(button.gameObject);
                 }
                 UpdateCards();
@@ -563,7 +584,6 @@ namespace LevelBrowser
                     PaintHeart(card.heart,browser.ActivePins.Contains(level.Key));
                     if (level.IsDiy)
                     {
-                        card.shade.enabled=false;
                         card.rating=Rating(level.Kitchen);
                         card.Highlight(i==browser.index);
                         continue;
@@ -718,7 +738,7 @@ namespace LevelBrowser
                     Label(note,current==null?"":state.Locked?Hint(current,state):Words.Get(5));
                     Label(slotTitle,current==null?"":DiyLibrary.Local("房主档 ","Host ")+(state.Slot+1)+"    ★ "+state.Total);
                     bool blocked=current==null || state.Locked || b.watching;
-                    enterFace.Fill(blocked?Rgb(0x82aec0):Rgb(0xffb949),blocked?Rgb(0x6293ae):Rgb(0xf88021));
+                    PaintEnter(blocked);
                     Label(enterTitle,current==null?"":state.Locked?Words.Get(2):Words.Get(7));
                 }
                 ShowScores(current);
