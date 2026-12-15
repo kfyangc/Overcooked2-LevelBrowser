@@ -125,6 +125,14 @@ namespace LevelBrowser
             return fields[3]==(token??"+");
         }
 
+        bool SupportsPlan(CSteamID id)
+        {
+            var ver=SteamMatchmaking.GetLobbyMemberData(lobby,id,VersionKey);
+            if (string.IsNullOrEmpty(ver)||ver.Length>32) return false;
+            try { return new Version(ver).CompareTo(new Version(0,1,0,18))>=0; }
+            catch (Exception) { return false; }
+        }
+
         void SyncPlan()
         {
             var l=visible?Target:null;
@@ -162,10 +170,7 @@ namespace LevelBrowser
                     bool reload;
                     peersReady[i]=ReadPlan(raw,dlc,request??guestRequest,out peerSlots[i],out reload);
                     if (!preparing) continue;
-                    var ver=SteamMatchmaking.GetLobbyMemberData(lobby,id,VersionKey);
-                    Version parsed;
-                    try { parsed=new Version(ver); } catch { continue; }
-                    if (parsed.CompareTo(new Version(0,1,0,18))<0) continue;
+                    if (!SupportsPlan(id)) continue;
                     wait|=!peersReady[i];
                     reloadGuests|=reload;
                 }

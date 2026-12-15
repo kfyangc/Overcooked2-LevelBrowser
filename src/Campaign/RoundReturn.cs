@@ -4,6 +4,7 @@ using System.Reflection;
 using HarmonyLib;
 using Steamworks;
 using Team17.Online;
+using Team17.Online.Multiplayer.Messaging;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -50,14 +51,30 @@ namespace LevelBrowser
             return true;
         }
 
-        [HarmonyPatch(typeof(ClientFlowControllerBase),"RunLevelEnd")]
+        bool AllModded()
+        {
+            var users=ClientUserSystem.m_Users;
+            for (int i=0;i<users.Count;i++)
+            {
+                var user=users._items[i];
+                if (user.IsLocal) continue;
+                if (!HasLobby||user.PlatformID==null||!SupportsPlan(user.PlatformID.m_steamId)) return false;
+            }
+            return true;
+        }
+
+        [HarmonyPatch(typeof(ClientFlowControllerBase),"OnGameStateChanged")]
         static class SaveOnFinish
         {
-            static void Postfix(ref IEnumerator __result)
+            static void Postfix(Serialisable __1,ref IEnumerator ___m_outroRoutine)
             {
                 var b=instance;
-                if (!b || (b.returnKey==null && !b.guestSelection)) return;
-                __result=b.CompleteRound(__result);
+                if (!b||___m_outroRoutine==null||(b.returnKey==null&&!b.guestSelection)||
+                    ((GameStateMessage)__1).m_State!=GameState.RunLevelOutro) return;
+                var session=GameUtils.GetGameSession();
+                if (!session||session.DLC==15) return;
+                if (!b.AllModded()) return;
+                ___m_outroRoutine=b.CompleteRound(___m_outroRoutine);
             }
         }
 
@@ -68,7 +85,11 @@ namespace LevelBrowser
             while (original.MoveNext()) yield return original.Current;
             var session=GameUtils.GetGameSession();
             string token=ActiveRound(session);
-            if (token==null || session.SaveSlot<0 || (!Host && !session.Progress.UseSlaveSlot)) yield break;
+            if (token==null || session.SaveSlot<0 || (!Host && !session.Progress.UseSlaveSlot))
+            {
+                Logger.LogWarning("[Return] Save unavailable: "+(token==null?"round mismatch":"no writable slot"));
+                yield break;
+            }
             var manager=GameUtils.RequireManager<SaveManager>();
             while (manager.IsSaving) yield return null;
             if (!session || session!=GameUtils.GetGameSession()) yield break;
@@ -83,6 +104,7 @@ namespace LevelBrowser
                 yield break;
             }
             savedRound=token;
+            Logger.LogInfo("[Return] Local save confirmed before RanLevelOutro.");
             if (!Host)
             {
                 if (HasLobby) SteamMatchmaking.SetLobbyMemberData(lobby,SavedKey,token);
@@ -119,6 +141,12 @@ namespace LevelBrowser
                 var session=GameUtils.GetGameSession();
                 if (!session || b.ActiveRound(session)==null || SceneManager.GetActiveScene().name==session.TypeSettings.WorldMapScene ||
                     !string.Equals(session.LevelSettings.SceneDirectoryVarientEntry?.SceneName,SceneManager.GetActiveScene().name,StringComparison.OrdinalIgnoreCase)) return true;
+                if (!b.AllModded())
+                {
+                    b.mapPending=true;
+                    b.Logger.LogInfo("[Return] Mixed room quit: preserving native map transition.");
+                    return true;
+                }
                 b.PrepareFrontend();
                 LoadScene.Invoke(null,new object[]{"StartScreen",GameState.MainMenu,true,GameState.NotSet});
                 return false;

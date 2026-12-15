@@ -192,6 +192,8 @@ namespace LevelBrowser
         void Update()
         {
             Poll();
+            if (mapRoot) PreviewMap();
+            else mapFocus.Tick(null,0);
             if (!Owner || !Owner.isActiveAndEnabled)
             {
                 if (visible) Close();

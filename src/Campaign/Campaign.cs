@@ -116,7 +116,7 @@ namespace LevelBrowser
                 if (!b.AllSaved())
                 {
                     b.mapPending=true;
-                    string missing=b.round==null ? "round token" :
+                    string missing=!b.AllModded() ? "compatible player plugin" : b.round==null ? "round token" :
                         b.savedRound!=b.round ? "local save confirmation" : "remote save confirmation";
                     b.Logger.LogInfo("[Return] Keeping original map: missing "+missing+".");
                     return;

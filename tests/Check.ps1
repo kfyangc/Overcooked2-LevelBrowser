@@ -90,7 +90,9 @@ foreach ($spec in @('FrontendOptionsMenu.Show','FrontendOptionsMenu.Hide','Front
         'InGameRootMenu.OnMenuShow','InGameRootMenu.OnMenuHide','InGameRootMenu.DoNavigateOnUICancel',
         'ClientWorldMapFlowController.OnGameStateChanged','ClientWorldMapFlowController.UpdateSynchronising',
         'AssetBundles.AssetBundleManager.UnloadAssetBundle','AssetBundles.AssetBundleManager.GetLoadedAssetBundle',
-        'ClientFlowControllerBase.RunLevelEnd','GameUtils.QuitLevel','GameSession.SaveSession',
+        'ClientFlowControllerBase.OnGameStateChanged','ClientFlowControllerBase.RunLevelEnd','GameUtils.QuitLevel','GameSession.SaveSession',
+        'ServerMapAvatarControls.FindNodeForLevel','MapAvatarGroundCast.ForceUpdateNow',
+        'MapAvatarControls.CalculateCurrentSelectable','ServerMapAvatarControls.Update_Selection',
         'SelectSaveDialog.ShowSlotElements','T17FrontendFlow.ShowClientSaveDialog','SaveSlotElement.OnSaveGameReady',
         'FrontendRootMenu.Show','SelectSaveDialog.Hide','SaveSlotElement.OnSlotClicked','SaveSlotElement.TriggerSlotRoutine',
         'SaveSlotElement.ServerLoadCampaign','ServerCampaignFlowController.GetNextScene',
@@ -104,7 +106,7 @@ $load = $asm.GetType('ServerMessenger').GetMethod('LoadLevel',$flags,$null,
     [Type[]]@([uint32],[uint32],[GameState],[GameState]),$null)
 Assert-BrowserCheck ($null -ne $load) 'Load by level index'
 foreach ($pair in @('FrontendOptionsMenu:m_SyncOptions','FrontendOptionsMenu:m_ConsoleTopSelectable',
-        'SaveSlotElement:m_slotState','ClientWorldMapFlowController:m_popupRoutine',
+        'SaveSlotElement:m_slotState','ClientWorldMapFlowController:m_popupRoutine','ClientFlowControllerBase:m_outroRoutine',
         'SaveSlotElement:m_bTriggeredLoad','T17FrontendFlow:m_CoopGameSessionPrefabs',
         'Team17.Online.SteamOnlineMultiplayerSessionCoordinator:m_lobbyId',
         'ConnectionStatus:m_iOnlineMultiplayerSessionCoordinator')) {
@@ -139,6 +141,15 @@ Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return r
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
 $planType=$plugin.GetType('LevelBrowser.SavePlan',$true)
+$focusType=$plugin.GetType('LevelBrowser.MapFocus',$true)
+$focus=[Activator]::CreateInstance($focusType,$true)
+function Test-Focus([string]$Key,[single]$Time) {
+    $value=if($Key){$Key}else{$null}
+    return $focusType.GetMethod('Tick',$flags).Invoke($focus,@($value,$Time))
+}
+Assert-BrowserCheck (!(Test-Focus '1-6' 0) -and !(Test-Focus '2-1' 0.8) -and !(Test-Focus '2-1' 1.5)) 'Changing focus resets the one second delay'
+Assert-BrowserCheck ((Test-Focus '2-1' 2) -and !(Test-Focus '2-1' 4)) 'Stable target moves the van once'
+Assert-BrowserCheck (!(Test-Focus '2-2' 5) -and !(Test-Focus '' 5.5) -and !(Test-Focus '2-2' 7)) 'Leaving active map cancels a pending preview'
 $plan=[Activator]::CreateInstance($planType,$true)
 function Invoke-SavePlan([string]$Method,[object[]]$Values) {
     $planType.GetMethod($Method,$flags).Invoke($plan,$Values)
