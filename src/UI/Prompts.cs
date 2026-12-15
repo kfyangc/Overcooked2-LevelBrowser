@@ -34,9 +34,6 @@ namespace LevelBrowser
                 shade.SetActive(false);
                 var dialog=Box(backdrop.transform,"Dialog",650,(1080-height)/2,620,height,28,Color.white,Ice).transform;
                 TextAt(dialog,20,14,580,66,34,title);
-                IconLabel(dialog,20,height-71,580,54,22,
-                    Key(ControlPadInput.Button.A,30)+" "+Local("确认","Confirm")+"     "+
-                    Key(ControlPadInput.Button.B,30)+" "+Local("取消","Cancel"));
                 return dialog;
             }
 
@@ -64,12 +61,12 @@ namespace LevelBrowser
 
             void CreatePrompts(Transform board)
             {
-                var exit=CreatePrompt(board,"ExitPrompt",Local("退出选关？","Exit browser?"),248,out exitPrompt);
+                var exit=CreatePrompt(board,"ExitPrompt",Local("退出选关？","Exit browser?"),188,out exitPrompt);
                 leave=Option(exit,"Exit",Local("退出","Exit"),42,94,258,browser.ExitBrowser);
                 exitCancel=Option(exit,"Cancel",Local("取消","Cancel"),320,94,258,DismissPrompt);
                 LinkOptions(new[]{leave,exitCancel},true);
 
-                var saves=CreatePrompt(board,"SavePrompt",Local("选择存档","Choose save"),488,out slotPrompt);
+                var saves=CreatePrompt(board,"SavePrompt",Local("选择存档","Choose save"),445,out slotPrompt);
                 slotContext=TextAt(saves,26,74,568,38,22);
                 for(int i=0;i<3;i++)
                 {

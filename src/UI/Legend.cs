@@ -74,6 +74,10 @@ namespace LevelBrowser
                 return text;
             }
 
+            // Coordinates start at the bottom left of the 128px keycap.
+            static bool FavoriteStroke(int x,int y) =>
+                x>=46&&y>=44&&y<100&&(x<57||y>=90&&x<86||y>=68&&y<78&&x<78);
+
             void CreateFavoriteKey()
             {
                 var lookup=GameUtils.RequireManager<ControllerIconLookup>();
@@ -82,9 +86,8 @@ namespace LevelBrowser
                 if (!e||!e.texture||e.texture.name!="Keyboard_E"&&e.name!="Keyboard_E")
                     throw new InvalidOperationException("Keyboard_E is unavailable");
 
-                // The native E texture has no CPU copy. Render its keycap to a
-                // small readable surface, replacing the bottom stroke with the
-                // strip of blank keycap directly above it.
+                // Keep the native rim and sample both colors before replacing
+                // the entire glyph, including the antialiased edge of the E.
                 const int size=128;
                 var previous=RenderTexture.active;
                 var target=RenderTexture.GetTemporary(size,size,0,RenderTextureFormat.ARGB32);
@@ -95,7 +98,13 @@ namespace LevelBrowser
                     keyTexture=new Texture2D(size,size,TextureFormat.RGBA32,false);
                     var bounds=new Rect(0,0,size,size);
                     keyTexture.ReadPixels(bounds,0,0,false);
-                    keyTexture.ReadPixels(new Rect(55,56,32,12),55,44,false);
+                    var pixels=keyTexture.GetPixels32();
+                    var ink=pixels[73*size+49];
+                    var face=pixels[73*size+94];
+                    for (int y=38;y<106;y++)
+                    for (int x=36;x<92;x++)
+                        pixels[y*size+x]=FavoriteStroke(x,y)?ink:face;
+                    keyTexture.SetPixels32(pixels);
                     keyTexture.Apply(false,true);
                     keyF=Sprite.Create(keyTexture,bounds,new Vector2(.5f,.5f),e.pixelsPerUnit,0,SpriteMeshType.FullRect);
                     if (!keyF) throw new InvalidOperationException("Could not create F key sprite");

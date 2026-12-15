@@ -46,7 +46,9 @@ try {
             'LinkOptions','SetLocalisedTextCatchAll','Convert','ApplyDeviceIcons') {
         Assert-BrowserCheck ($deviceCalls -contains $required) "Switching 1P restores browser input and legend using $required"
     }
-    foreach ($name in 'CreatePrompt','CreateSaveStrip','CreateFavoriteFilters') {
+    $dialogCalls=($panel.Methods | Where-Object Name -eq 'CreatePrompt').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($dialogCalls -notcontains 'IconLabel') 'Prompts leave confirm and cancel hints to the native legend'
+    foreach ($name in 'CreateSaveStrip','CreateFavoriteFilters') {
         $calls=($panel.Methods | Where-Object Name -eq $name).Body.Instructions.Operand.Name
         Assert-BrowserCheck (($calls -contains 'IconLabel') -and ($calls -contains 'Key')) "$name uses native inline device icons"
     }
@@ -290,6 +292,15 @@ $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',
 $stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
 $tabState=$plugin.GetType('LevelBrowser.Browser').GetMethod('ResolveTab',$flags)
 $wall=$plugin.GetType('LevelBrowser.Browser+NativePanel')
+$stroke=$wall.GetMethod('FavoriteStroke',$flags)
+Assert-BrowserCheck ($stroke.Invoke($null,@(50,45)) -and $stroke.Invoke($null,@(84,95)) -and
+    $stroke.Invoke($null,@(76,73)) -and !$stroke.Invoke($null,@(84,73))) 'F has a tall stem and a shorter middle arm'
+foreach ($y in 38..67) {
+    foreach ($x in 57..91) {
+        if ($stroke.Invoke($null,@($x,$y))) { throw "Unexpected bottom stroke on F at $x,$y" }
+    }
+}
+Assert-BrowserCheck $true 'F key has no lower arm or residual E pixels'
 $edge=$wall.GetMethod('Pressed',$flags)
 foreach ($sample in @(@(0,3,$true,0),@(3,3,$false,0),@(3,0,$false,0),@(0,1,$false,1),@(1,3,$false,2),@(3,3,$false,0),@(3,0,$true,0))) {
     $result=$edge.Invoke($null,@($sample[0],$sample[1],$sample[2]))
