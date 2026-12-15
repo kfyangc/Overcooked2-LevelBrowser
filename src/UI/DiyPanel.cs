@@ -177,7 +177,7 @@ namespace LevelBrowser
                 HighlightDiy();
                 LinkSources();
                 Owner.CachedEventSystem.SetSelectedGameObject(levels[n].gameObject);
-                kitchens.ScrollToEntry(levels[n].gameObject,false);
+                RevealCard(n);
                 return true;
             }
 
@@ -373,7 +373,7 @@ namespace LevelBrowser
                 var focus=keepFilter&&ButtonOf(filterTitle).activeSelf?ButtonOf(filterTitle):
                     count>0?levels[diyIndex].gameObject:DiyGridUp().gameObject;
                 Owner.CachedEventSystem.SetSelectedGameObject(focus);
-                if (count>0) kitchens.ScrollToEntry(levels[diyIndex].gameObject,false);
+                RevealCard(diyIndex,diyIndex/Columns*Pitch);
                 if (count==0)
                 {
                     Label(heading,"DIY");
@@ -388,6 +388,7 @@ namespace LevelBrowser
             bool SelectDiy(int n,DiyCard card)
             {
                 if (!Diy||dirtyGrid||n>=diyCards.Count||card!=diyCards[n]) return false;
+                RevealCard(n);
                 if (n!=diyIndex)
                 {
                     diyIndex=n;
@@ -530,6 +531,7 @@ namespace LevelBrowser
                     RefreshReports();
                 }
                 if (diyCards.Count==0) return;
+                FollowScroll(diyIndex);
                 RefreshPictures();
             }
         }

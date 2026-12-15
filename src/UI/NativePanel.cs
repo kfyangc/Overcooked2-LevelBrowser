@@ -327,6 +327,9 @@ namespace LevelBrowser
                 view.gameObject.SetActive(true);
                 view.m_ContentIsDynamic = true;
                 view.m_bSelectTopElementOnShow = false;
+                // The native tween accumulates row deltas against the previous target.
+                // The card wall owns positioning, while T17 still handles wheel and drag.
+                view.m_bScrollToSelectedElement = false;
                 const float width=GridWidth+29;
                 Place(view.transform,Left,WallTop,width,WallHeight+6);
                 view.m_ViewPort.anchorMax=new Vector2(GridWidth/width,1);
@@ -623,8 +626,9 @@ namespace LevelBrowser
 
             void Select(int n)
             {
-                if (bound!=browser.rows) return;
+                if (Diy||bound!=browser.rows) return;
                 browser.index=n;
+                RevealCard(n);
                 LinkSources();
             }
 
@@ -665,11 +669,7 @@ namespace LevelBrowser
                     events.SetSelectedGameObject(target.gameObject,new UnityEngine.EventSystems.BaseEventData(events));
                 }
                 else events.SetSelectedGameObject(target.gameObject);
-                if (levels.Count > 0)
-                {
-                    var first = Mathf.Clamp(b.top,0,b.LastTop)*Columns;
-                    kitchens.ScrollToEntry(levels[first].gameObject,false);
-                }
+                RevealCard(b.index,b.top*Pitch);
             }
 
             internal void Deactivate()
@@ -738,7 +738,10 @@ namespace LevelBrowser
                     }
                 }
                 else if (levels.Count>0)
-                    b.top=Mathf.Clamp(Mathf.RoundToInt(kitchens.m_ContentParent.anchoredPosition.y/Pitch),0,b.LastTop);
+                {
+                    FollowScroll(b.index);
+                    b.top=Mathf.Clamp(Mathf.RoundToInt(wallOffset/Pitch),0,b.LastTop);
+                }
                 UpdateHighlight();
                 if (RefreshFavoriteDetails()) return;
                 Control="Details";

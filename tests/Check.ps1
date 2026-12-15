@@ -141,6 +141,23 @@ try {
         $layout.PhotoHeight -ge 0.75 * $layout.CardHeight) 'Kitchen fills card width and height'
     Assert-BrowserCheck ($layout.Left + $layout.GridWidth + 29 -lt $layout.Aside) 'Grid and scrollbar clear the score panel'
     Assert-BrowserCheck ($layout.WallTop + 2 * $layout.Pitch + $layout.CardHeight + 6 -lt 937) 'Third row and shadow fit inside panel'
+    # T17ScrollView.Show/ResetSelection schedules a scroll five frames later.
+    # A restore followed immediately by Down must not leave that old target queued.
+    foreach ($method in $panel.Methods | Where-Object HasBody) {
+        foreach ($call in $method.Body.Instructions | Where-Object { $_.Operand.Name -eq 'ScrollToEntry' }) {
+            Assert-BrowserCheck ($call.Previous.Previous.OpCode.Name -eq 'ldnull') "$($method.Name) never queues a stale card scroll"
+        }
+    }
+    foreach ($name in 'Focus','Select','SelectDiy','RebuildDiy','GoToKitchen') {
+        $calls=($panel.Methods | Where-Object Name -eq $name).Body.Instructions.Operand.Name
+        Assert-BrowserCheck ($calls -contains 'RevealCard') "$name positions the current card synchronously"
+    }
+    $setup=($panel.Methods | Where-Object Name -eq 'SetupView').Body.Instructions
+    Assert-BrowserCheck ([bool]($setup | Where-Object { $_.Operand.Name -eq 'm_bScrollToSelectedElement' -and
+        $_.Previous.OpCode.Name -eq 'ldc.i4.0' })) 'Native selection tween cannot override the card wall'
+    $reveal=($panel.Methods | Where-Object Name -eq 'RevealCard').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($reveal -contains 'ScrollToEntry') -and ($reveal -contains 'CardOffset') -and
+        ($reveal -contains 'set_verticalNormalizedPosition')) 'Cancel delayed restore and apply visible offset immediately'
     Assert-BrowserCheck ($module.GetType('LevelBrowser.PanelGraphic').BaseType.Name -eq 'MaskableGraphic') 'Card meshes participate in scroll masking'
     $members = $module.GetMemberReferences() | ForEach-Object { $_.DeclaringType.Name + '.' + $_.Name }
     foreach ($required in @('FrontendOptionsMenu.m_ScrollView','BaseMenuBehaviour.OnShow',
@@ -242,6 +259,32 @@ Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current fro
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
 $stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
 $tabState=$plugin.GetType('LevelBrowser.Browser').GetMethod('ResolveTab',$flags)
+$wall=$plugin.GetType('LevelBrowser.Browser+NativePanel')
+$offset=$wall.GetMethod('CardOffset',$flags)
+$follow=$wall.GetMethod('VisibleCard',$flags)
+foreach ($count in 1,12,13,45,403) {
+    $height=[single]($layout.WallHeight+6)
+    $limit=[single][Math]::Max(0.0,([Math]::Ceiling($count/4)*$layout.Pitch-16-$height))
+    $y=[single]0
+    foreach ($n in @(0,($count-1),0)+@(0..($count-1))+@(($count-1)..0)) {
+        $y=$offset.Invoke($null,@([int]$n,$y,$height,$limit))
+        $start=[Math]::Floor($n/4)*$layout.Pitch
+        if ($y -lt 0 -or $y -gt $limit -or $start -lt $y -or $start+$layout.CardHeight -gt $y+$height) {
+            throw "Card $n outside viewport at $y for $count cards"
+        }
+    }
+    foreach ($fraction in 0,0.17,0.51,0.99,1) {
+        $y=[single]($limit*$fraction)
+        foreach ($from in 0,($count-1)) {
+            $n=$follow.Invoke($null,@([int]$from,[int]$count,$y,$height))
+            $start=[Math]::Floor($n/4)*$layout.Pitch
+            if ($n -lt 0 -or $n -ge $count -or $start -lt $y -or $start+$layout.CardHeight -gt $y+$height) {
+                throw "Wheel left card $n outside viewport at $y for $count cards"
+            }
+        }
+    }
+    Assert-BrowserCheck $true "Restore, rapid navigation and scrollbar jumps keep focus visible for $count cards"
+}
 foreach ($selected in @($true,$false)) {
     Assert-BrowserCheck ($tabState.Invoke($null,@($selected,$true)).ToString() -eq 'Focused') "Focus wins over tab selection $selected"
 }
