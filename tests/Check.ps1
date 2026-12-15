@@ -33,6 +33,18 @@ try {
     # The cached template can outlive the frontend hierarchy. Only the
     # frontend path may use its parent and Friends for sibling ordering.
     $build = ($panel.Methods | Where-Object Name -eq 'Build').Body.Instructions
+    # StartScreen initially contains ScreenSpaceCanvas/GameOptions. The game's
+    # FixedAspectRatioCanvas.Start reparents it on a later lifecycle callback.
+    $paths = $browser.Methods + $panel.Methods | Where-Object HasBody |
+        ForEach-Object { $_.Body.Instructions } | Where-Object { $_.OpCode.Name -eq 'ldstr' -and $_.Operand -like '*FixedAspectRootCanvas*' }
+    Assert-BrowserCheck (!$paths) 'Neither guest caching nor host restore depends on the dynamic canvas parent'
+    $source = ($browser.Methods | Where-Object Name -eq 'FrontendOptions').Body.Instructions
+    Assert-BrowserCheck (($source.Operand.Name -contains 'SearchAllForMenuOfType') -and
+        ($build.Operand.Name -contains 'FrontendOptions')) 'Use the registered frontend menu as clone source'
+    $update = ($browser.Methods | Where-Object Name -eq 'Update').Body.Instructions
+    $gate = $update | Where-Object { $_.Operand.Name -eq 'get_FrontendReady' }
+    $restore = $update | Where-Object { $_.Operand.Name -eq 'Restore' }
+    Assert-BrowserCheck ($gate -and $restore -and $gate.Offset -lt $restore.Offset) 'Check frontend readiness before consuming a return'
     $mapClone = ($panel.Methods | Where-Object Name -eq 'CloneMapMenu').Body.Instructions
     Assert-BrowserCheck ($mapClone -and ($build.Operand.Name -contains 'CloneMapMenu') -and
         ($build.Operand -notcontains 'Friends') -and ($mapClone.Operand.Name -notcontains 'get_parent') -and
@@ -82,7 +94,15 @@ try {
     }
 } finally { $module.Dispose() }
 
+$ready = $plugin.GetType('LevelBrowser.FrontendLoad',$true).GetMethod('Ready',$flags)
+# Both failed returns had root.Show before loading finished.
+Assert-BrowserCheck (!$ready.Invoke($null,@(10,10,$true,$true))) 'Wait through root.Show'
+Assert-BrowserCheck (!$ready.Invoke($null,@(10,11,$true,$true))) 'Wait for the end of the loading transition'
+Assert-BrowserCheck (!$ready.Invoke($null,@(10,11,$false,$false))) 'Wait for a gamepad user and event system'
+Assert-BrowserCheck ($ready.Invoke($null,@(10,12,$false,$true))) 'Restore at the first ready frame'
+Assert-BrowserCheck (!$ready.Invoke($null,@(10,10,$false,$true))) 'Finish before Show still allows canvas Start to run'
 foreach ($spec in @('FrontendOptionsMenu.Show','FrontendOptionsMenu.Hide','FrontendOptionsMenu.ResetOptions',
+        'FrontendRootMenu.SearchAllForMenuOfType','LoadingScreenFlow.get_IsLoading',
         'FrontendRootMenu.OnMenuShow','FrontendRootMenu.OnMenuHide','FrontendRootMenu.DoNavigateOnUICancel',
         'T17ScrollView.Show','T17ScrollView.ScrollToEntry','T17ScrollView.ResetSelection',
         'T17NavigableGrid.ClearContents','T17NavigableGrid.AddNewObject','T17Button.SetEventSystem','T17Button.OnSelect','T17Button.OnDeselect',

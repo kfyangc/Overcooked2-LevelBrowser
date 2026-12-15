@@ -43,8 +43,12 @@ namespace LevelBrowser
             if (!packs.Exists(pack=>pack.Id==dlc&&pack.Levels.Exists(level=>level.Key==key))) return false;
             if (!mapTemplate)
             {
-                var source=root.transform.Find("FixedAspectRootCanvas/ScreenSpaceCanvas/GameOptions");
-                if (source) CacheTemplate(source.GetComponent<FrontendOptionsMenu>());
+                try { FrontendOptions(); }
+                catch (Exception error)
+                {
+                    Logger.LogError("[Picker] Cannot cache the guest map menu: "+error);
+                    return false;
+                }
             }
             return true;
         }
@@ -106,7 +110,8 @@ namespace LevelBrowser
                 else
                 {
                     string view = SteamMatchmaking.GetLobbyMemberData(id,owner,ViewKey);
-                    if (guestPickerOpen || !Owner || !Owner.isActiveAndEnabled || string.IsNullOrEmpty(view) || view.Length > 8000)
+                    if (guestPickerOpen || !Owner || !Owner.isActiveAndEnabled || (!mapRoot && !FrontendReady) ||
+                        string.IsNullOrEmpty(view) || view.Length > 8000)
                         LeaveView();
                     else if (view != seenView && !Follow(view)) LeaveView();
                 }

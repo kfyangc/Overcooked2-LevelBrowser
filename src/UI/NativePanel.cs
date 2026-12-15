@@ -271,10 +271,9 @@ namespace LevelBrowser
 
             internal void Build()
             {
-                const string path = "FixedAspectRootCanvas/ScreenSpaceCanvas/GameOptions";
-                var source = browser.mapRoot ? browser.mapTemplate : Require<FrontendOptionsMenu>(Owner.transform,path);
-                if (!browser.mapRoot) browser.CacheTemplate(source);
-                else canvas=browser.MapCanvas();
+                Control = browser.mapRoot ? "MapCanvas/GameOptions" : "FrontendRootMenu/registered GameOptions";
+                var source = browser.mapRoot ? browser.mapTemplate : browser.FrontendOptions();
+                if (browser.mapRoot) canvas=browser.MapCanvas();
                 template = Require<T17Button>(source.transform,"SettingsBody/ContentPC/Viewport/Content/ScreenAdjuster");
                 caption = Require<T17Text>(template.transform,"Title");
                 Menu = browser.mapRoot ? CloneMapMenu(source) : CloneFrontendMenu(source);

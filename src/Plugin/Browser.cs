@@ -8,12 +8,34 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
+    internal static class FrontendLoad
+    {
+        // Root.Show and LoadingScreenFlow.Finish can run in either order.
+        // Give components enabled by Show a Start pass before cloning them.
+        internal static bool Ready(int shown, int frame, bool loading, bool inputReady) =>
+            frame != shown && !loading && inputReady;
+    }
+
     [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.18")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
         readonly Harmony hooks = new Harmony("oc2.levelbrowser");
         FrontendRootMenu root;
+        int rootShown;
+        bool FrontendReady => root && root.isActiveAndEnabled && T17FrontendFlow.Instance &&
+            T17FrontendFlow.Instance.m_Rootmenu == root &&
+            FrontendLoad.Ready(rootShown, Time.frameCount, LoadingScreenFlow.IsLoading,
+                root.CurrentGamepadUser != null && root.CachedEventSystem);
+
+        FrontendOptionsMenu FrontendOptions()
+        {
+            // Same registry used by T17FrontendFlow.ShowClientSaveDialog.
+            var source = root.SearchAllForMenuOfType<FrontendOptionsMenu>();
+            if (!source) throw new InvalidOperationException("FrontendRootMenu has no registered FrontendOptionsMenu");
+            CacheTemplate(source);
+            return source;
+        }
         bool visible;
         List<Pack> packs;
         List<Level> rows = new List<Level>();
@@ -59,6 +81,7 @@ namespace LevelBrowser
                 instance.mapAssets.FrontendLoaded();
                 if (instance.root!=__instance) instance.diyCatalog=null;
                 instance.root = __instance;
+                instance.rootShown = Time.frameCount;
                 if (instance.diyReturn!=null)
                 {
                     instance.returnKey=instance.diyReturn;
@@ -129,7 +152,7 @@ namespace LevelBrowser
 
         void Open(string restoreKey = null)
         {
-            if (!root || visible || !Host || selecting) return;
+            if (!FrontendReady || visible || !Host || selecting) return;
             try
             {
                 Words.Refresh();
@@ -203,8 +226,11 @@ namespace LevelBrowser
             if (mapLaunching) return;
             if (!visible)
             {
-                if (mapRoot) return;
-                if (returning) Restore();
+                if (mapRoot || !FrontendReady) return;
+                if (returning)
+                {
+                    if (!selecting && Host && !T17DialogBoxManager.HasAnyOpenDialogs()) Restore();
+                }
                 else if (resume) { resume = false; Show(); }
                 else if (!selecting && Input.GetKeyDown(KeyCode.F8) && !root.IsChildMenuOpen()) Open();
                 return;
