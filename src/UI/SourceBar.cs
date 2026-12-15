@@ -11,15 +11,9 @@ namespace LevelBrowser
         internal static int StepTab(int current,int direction,int count) =>
             (current+direction+count)%count;
 
-        internal enum StepScope { None, Category, Pack, Favorites, Compatibility }
-
-        internal static StepScope ShortcutScope(bool top,int source,bool canFilter)
-        {
-            if (top) return StepScope.Category;
-            if (source==0) return StepScope.Favorites;
-            if (source==1) return StepScope.Pack;
-            return canFilter?StepScope.Compatibility:StepScope.None;
-        }
+        internal enum TabState { Idle, Selected, Focused }
+        internal static TabState ResolveTab(bool selected,bool focused) =>
+            focused?TabState.Focused:selected?TabState.Selected:TabState.Idle;
 
         sealed partial class NativePanel
         {
@@ -30,8 +24,7 @@ namespace LevelBrowser
             int Source => Diy?2:browser.group==0?0:1;
             int lastOfficial=1;
 
-            // A category and a filter have separate palettes. Focus must never
-            // turn an inactive category into a second selected category.
+            bool headerFocused;
             T17Button Tab(Transform parent,string name,string label,float x,float y,float width,
                 bool primary,Func<bool> active,Action click)
             {
@@ -45,25 +38,27 @@ namespace LevelBrowser
                 title.horizontalOverflow=HorizontalWrapMode.Wrap;
                 Place(title.transform,6,1,width-12,h-2);
                 Label(title,label);
-                bool focus=false,hover=false;
-                button.OnButtonSelect+=_=>{
-                    focus=true;
-                    if (editingKey!=null&&!browser.watching) CancelSlot();
-                };
-                button.OnButtonDeselect+=_=>focus=false;
+                bool hover=false;
                 button.OnButtonPointerEnter+=_=>hover=true;
                 button.OnButtonPointerExit+=_=>hover=false;
                 paintTabs.Add(()=>{
-                    if (!button.gameObject.activeInHierarchy) { focus=hover=false; return; }
-                    bool selected=active(),hot=focus||hover;
-                    bool orange=primary&&selected;
-                    bool blue=primary||selected;
-                    var top=orange?Rgb(hot?0xffca60:0xffb745):blue?Rgb(hot?0x47b3cf:0x358cb3):Rgb(hot?0xd9f6ff:0xb9e4f4);
-                    var bottom=orange?Rgb(0xff8628):blue?Deep:Rgb(0xa5d8ed);
+                    if (!button.gameObject.activeInHierarchy) { hover=false; return; }
+                    if (button==modeButton)
+                    {
+                        face.enabled=shadow.enabled=modeEnabled;
+                        if (!modeEnabled) { title.color=Ink; hover=false; return; }
+                    }
+                    var target=Selected;
+                    bool focus=target==button.gameObject||(!target&&hover);
+                    var state=ResolveTab(active(),focus);
+                    headerFocused|=focus;
+                    bool orange=state==TabState.Focused;
+                    bool blue=state==TabState.Selected;
+                    face.Fill(orange?Rgb(0xffb745):blue?Rgb(0x3284ad):Rgb(0xb9e4f4),
+                        orange?Rgb(0xff8628):blue?Deep:Rgb(0xa5d8ed));
                     var depth=orange?Rust:blue?Rgb(0x17557d):Rgb(0x84bdd6);
-                    face.Fill(top,bottom);
                     shadow.Fill(depth,depth);
-                    title.color=blue?Color.white:Ink;
+                    title.color=state==TabState.Idle?Ink:Color.white;
                 });
                 return button;
             }
@@ -131,81 +126,45 @@ namespace LevelBrowser
             {
                 var button=DiyGridUp();
                 var down=levels.Count==0?null:levels[diyIndex];
+                var clear=ButtonOf(clearSearch).GetComponent<T17Button>();
+                searchButton.navigation=new Navigation {
+                    mode=Navigation.Mode.Explicit,selectOnLeft=openedSet==null?diyButton:button,
+                    selectOnRight=clear,selectOnUp=openedSet==null?null:diyButton,selectOnDown=down??button
+                };
+                clear.navigation=new Navigation {
+                    mode=Navigation.Mode.Explicit,selectOnLeft=searchButton,
+                    selectOnUp=openedSet==null?null:diyButton,selectOnDown=down??button
+                };
                 if (button==diyButton) return down;
-                button.navigation=new Navigation {mode=Navigation.Mode.Explicit,selectOnUp=diyButton,selectOnDown=down};
+                button.navigation=new Navigation {mode=Navigation.Mode.Explicit,selectOnUp=diyButton,
+                    selectOnRight=searchButton,selectOnDown=down};
                 return button;
             }
 
-            bool refocusSource;
-            int FocusedSource()
-            {
-                var selected=Selected;
-                for(int i=0;i<sources.Count;i++)
-                    if (sources[i].gameObject==selected) return i;
-                return -1;
-            }
-
-            StepScope Scope(int focused) => ShortcutScope(focused>=0,Source,
-                Diy&&openedSet==null&&RemotePlayers()>0);
-
-            StepScope? lastScope;
-            bool lastPinHint,lastSlotHint;
             void RefreshShortcuts()
             {
                 string hint;
-                if (browser.Frozen||search&&search.isFocused) hint="";
+                if (browser.Frozen||Typing) hint="";
                 else if (browser.SlotSubmitted) hint=Local("等待房主","Waiting for host");
                 else if (Selected==modeButton.gameObject) hint=Local("空格 / A  切换模式","Space / A  Mode");
-                else if (editingKey!=null) hint=Local("上下选择存档     空格 / A  确认","Up / Down  Save     Space / A  Confirm");
-                else if (browser.watching) hint=Local("跟随房主","Following host");
-                else
-                {
-                    var scope=Scope(FocusedSource());
-                    bool pin=scope!=StepScope.Category&&browser.Target!=null;
-                    bool slot=pin&&AtRightEdge&&Selected==CurrentCard.gameObject;
-                    if (lastScope==scope&&lastPinHint==pin&&lastSlotHint==slot) return;
-                    lastScope=scope;
-                    lastPinHint=pin;
-                    lastSlotHint=slot;
-                    hint=scope==StepScope.None?"":"Q / E   LB / RB  "+
-                        (scope==StepScope.Category?Local("分类","Category"):
-                        scope==StepScope.Pack?"DLC":Local("筛选","Filter"));
-                    if (pin) hint+="      F / X  "+Words.Get(1);
-                    if (slot) hint+="      "+Local("向右换档","Right  Saves");
-                    Label(shortcut,hint);
-                    return;
-                }
-                lastScope=null;
+                else if (headerFocused) hint=Local("方向键移动     空格 / A  确认","Move     Space / A  Confirm");
+                else if (browser.Target==null) hint="";
+                else if (editingStorage!=null||browser.watching)
+                    hint=Local("E / Y  切换存档     空格 / A  确认存档","E / Y  Change save     Space / A  Confirm save");
+                else hint=Local("F / X  收藏     E / Y  切换存档","F / X  Favorite     E / Y  Change save");
                 Label(shortcut,hint);
             }
 
+            bool Typing => Diy&&(search.isFocused||Selected==search.gameObject||searchEnded==Time.frameCount);
+
             internal void HandleShortcuts()
             {
-                int step=Input.GetKeyDown(KeyCode.Q)||Input.GetKeyDown(KeyCode.JoystickButton4)?-1:
-                    Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.JoystickButton5)?1:0;
-                int focused=FocusedSource();
-                if (step!=0)
-                {
-                    switch (Scope(focused))
-                    {
-                        case StepScope.Category:
-                            SwitchSource(StepTab(focused,step,sources.Count));
-                            refocusSource=true;
-                            break;
-                        case StepScope.Pack:
-                            Official(1+StepTab(browser.group-1,step,packs.Count-1));
-                            break;
-                        case StepScope.Favorites:
-                            FilterFavorites(StepTab(browser.favoriteFilter,step,favoriteFilters.Length));
-                            break;
-                        case StepScope.Compatibility:
-                            ChangeFilter(step);
-                            break;
-                    }
-                    return;
-                }
-                if (focused>=0||browser.Target==null) return;
-                if (Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.JoystickButton2))
+                if (browser.Target==null||browser.SlotSubmitted||Typing) return;
+                var selected=Selected;
+                if (!browser.watching&&(selected?selected!=CurrentCard?.gameObject:headerFocused)) return;
+                if (Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.JoystickButton3))
+                    MoveSlot(1);
+                else if (!browser.watching&&(Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.JoystickButton2)))
                 {
                     if (Diy) ToggleKitchen(diyCards[diyIndex]);
                     else browser.Pin(browser.Target);

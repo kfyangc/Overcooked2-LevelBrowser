@@ -311,6 +311,7 @@ namespace LevelBrowser
                 CreateDetails(board);
                 CreateFavoriteFilters(board);
                 if (HasDiy) CreateLibraryBar(board);
+                CreateExitPrompt(board);
             }
 
             BaseMenuBehaviour.BaseMenuBehaviourEvent RootHandler(string method)
@@ -361,29 +362,11 @@ namespace LevelBrowser
                 return text;
             }
 
-            T17Text ActionButton(Transform surface,string name,float x,float y,float width,Action click,bool primary=false)
+            T17Text ActionButton(Transform surface,string name,float x,float y,float width,Action click,Func<bool> active=null)
             {
-                var button=MakeButton(surface,name,click);
-                float h=primary?72:57;
-                Place(button.transform,x,y,width,h);
+                var button=Tab(surface,name,"",x,y,width,true,active??(()=>false),click);
                 button.navigation=new Navigation { mode=Navigation.Mode.None };
-                var face=primary
-                    ? Face(button,width,h,17,Rgb(0xffb745),Amber,Rust)
-                    : Face(button,width,h,28,Rgb(0x358cb3),Deep,Rgb(0x17557d));
-                if (primary)
-                {
-                    enterFace=face;
-                    enterDepth=button.transform.Find("Depth").GetComponent<PanelGraphic>();
-                }
-                button.OnButtonSelect+=_=>face.canvasRenderer.SetColor(new Color(1f,.84f,.55f));
-                button.OnButtonDeselect+=_=>face.canvasRenderer.SetColor(Color.white);
-                button.OnButtonPointerEnter+=_=>face.canvasRenderer.SetColor(new Color(.87f,.94f,1f));
-                button.OnButtonPointerExit+=_=>face.canvasRenderer.SetColor(Color.white);
-                var title=Require<T17Text>(button.transform,"Title");
-                Configure(title,primary?32:25);
-                title.color=Color.white;
-                Place(title.transform,12,0,width-24,h);
-                return title;
+                return Require<T17Text>(button.transform,"Title");
             }
 
             readonly T17Text[,] medalLabels=new T17Text[5,5];
@@ -417,13 +400,16 @@ namespace LevelBrowser
                     }
                 }
                 CreateSaveStrip(t);
-                enterTitle=ActionButton(t,"Enter",20,WallHeight-101,AsideWidth-40,Confirm,true);
-                var hostSlot=Box(surface,"HostSlot",1120,77,424,57,28,Deep);
-                slotTitle=TextAt(hostSlot.transform,10,0,404,57,25);
-                slotTitle.color=Color.white;
-                modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode);
+                const float enterWidth=AsideWidth-40;
+                enterDepth=Box(t,"Depth",20,WallHeight-96,enterWidth,72,17,Rust);
+                enterFace=Box(t,"Enter",20,WallHeight-101,enterWidth,72,17,Amber);
+                enterFace.raycastTarget=true;
+                enterFace.gameObject.AddComponent<PointerAction>().Click=()=>Guard(Confirm);
+                enterTitle=TextAt(enterFace.transform,12,0,enterWidth-24,72,32);
+                enterTitle.color=Color.white;
+                slotTitle=TextAt(surface,1120,77,424,57,25);
+                modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode,()=>modeEnabled);
                 modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
-                modeButton.OnButtonSelect+=_=>{ if (!browser.watching) CancelSlot(); };
             }
 
             void ShowScores(Level level)
@@ -484,7 +470,10 @@ namespace LevelBrowser
                 button.GetComponent<Image>().enabled=false;
                 button.m_bShowTooltip = false;
                 button.onClick = new Button.ButtonClickedEvent();
-                button.onClick.AddListener(() => Guard(click));
+                button.onClick.AddListener(()=>{
+                    if (browser.watching&&button==CurrentCard) PersonalAction(SubmitSlot);
+                    else Guard(click);
+                });
                 button.SetEventSystem(Owner.CachedEventSystem);
                 button.gameObject.SetActive(true);
                 return button;
@@ -497,9 +486,9 @@ namespace LevelBrowser
                 internal PanelGraphic[] stars=new PanelGraphic[4];
                 internal int rating;
 
-                internal void Highlight(bool active)
+                internal void Highlight(bool active,bool focused=true)
                 {
-                    face.Fill(active?Rgb(0xffb841):Color.white,active?Rgb(0xff872a):Ice);
+                    face.Fill(active?(focused?Rgb(0xffb841):Rgb(0x3284ad)):Color.white,active?(focused?Rgb(0xff872a):Deep):Ice);
                     title.color=active?Color.white:Ink;
                     for (int i=0;i<4;i++)
                     {
@@ -561,7 +550,7 @@ namespace LevelBrowser
                         Confirm();
                     });
                     button.OnButtonSelect += _ => Guard(()=>Select(n));
-                    button.OnButtonPointerEnter += _ => { if (editingKey==null) Guard(()=>Select(n)); };
+                    button.OnButtonPointerEnter += _ => Guard(()=>Select(n));
                     levels.Add(button);
                     var card=CreateKitchenCard(button,level,()=>browser.Pin(level));
                     cards.Add(card);
@@ -606,6 +595,20 @@ namespace LevelBrowser
                 highlighted=browser.index;
             }
 
+            // Keep the current kitchen visible while reserving orange for
+            // the one control that will receive the next submit.
+            void PaintCurrentCard()
+            {
+                if (!CurrentCard) return;
+                if (!Diy) cards[browser.index].Highlight(true,!headerFocused);
+                else
+                {
+                    var card=diyCards[diyIndex];
+                    if (card.tile!=null) card.tile.Highlight(true,!headerFocused);
+                    else card.face.Fill(headerFocused?Rgb(0x3284ad):Rgb(0xffb841),headerFocused?Deep:Rgb(0xff872a));
+                }
+            }
+
             void UpdateHighlight()
             {
                 if (highlighted==browser.index) return;
@@ -617,7 +620,6 @@ namespace LevelBrowser
             void Select(int n)
             {
                 if (bound!=browser.rows) return;
-                if (editingKey!=null) CancelSlot();
                 browser.index=n;
                 LinkSources();
             }
@@ -627,7 +629,7 @@ namespace LevelBrowser
                 LinkSources();
                 var up=Diy?DiyGridUp():FavoriteNavigationTarget();
                 for(int i=0;i<levels.Count;i++)
-                    levels[i].navigation=new Navigation {
+                    levels[i].navigation=browser.watching?new Navigation {mode=Navigation.Mode.None}:new Navigation {
                         mode=Navigation.Mode.Explicit,
                         selectOnUp=i>=Columns?levels[i-Columns]:up,
                         selectOnDown=i+Columns<levels.Count?levels[i+Columns]:null,
@@ -702,14 +704,11 @@ namespace LevelBrowser
             {
                 RefreshContent();
                 if (!open) return;
-                if (refocusSource)
-                {
-                    Owner.CachedEventSystem.SetSelectedGameObject(sources[Source].gameObject);
-                    refocusSource=false;
-                }
-                foreach (var paint in paintTabs) paint();
                 RefreshLevelControls();
                 RefreshSlots();
+                headerFocused=Typing;
+                foreach (var paint in paintTabs) paint();
+                PaintCurrentCard();
                 RefreshShortcuts();
             }
 

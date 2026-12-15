@@ -30,6 +30,9 @@ namespace LevelBrowser
             string filterSignature;
             Collection SelectedSet => diyCards.Count==0?null:diyCards[diyIndex].set;
             InputField search;
+            T17Button searchButton;
+            T17Text searchCaption;
+            int searchEnded=-1;
             T17Text clearSearch;
             T17Text searchHint;
             string libraryQuery="", kitchenQuery="";
@@ -42,7 +45,7 @@ namespace LevelBrowser
                 var t=diyBar.transform;
                 backTitle=ActionButton(t,"Collections",0,0,265,Back);
                 Label(backTitle,Words.Get(8)+"  "+Local("关卡集","Collections"));
-                filterTitle=ActionButton(t,"Filter",0,0,265,()=>ChangeFilter(1));
+                filterTitle=ActionButton(t,"Filter",0,0,265,()=>ChangeFilter(1),()=>true);
                 summary=TextAt(t,291,0,592,55,25);
                 summary.alignment=TextAnchor.MiddleLeft;
                 packageVersions=TextAt(t,895,0,830,55,22);
@@ -70,7 +73,22 @@ namespace LevelBrowser
                 search.placeholder=placeholder;
                 search.characterLimit=80;
                 search.interactable=!browser.watching;
-                search.onEndEdit.AddListener(value=>Guard(()=>SearchDiy(value.Trim())));
+                search.onEndEdit.AddListener(value=>Guard(()=>{
+                    if (!Diy) return;
+                    searchEnded=Time.frameCount;
+                    SearchDiy(value.Trim());
+                    searchButton.gameObject.SetActive(true);
+                    if (Selected==search.gameObject) Owner.CachedEventSystem.SetSelectedGameObject(searchButton.gameObject);
+                }));
+                // Navigating past search must not start typing or swallow the
+                // next direction. Activate the text field only on submit.
+                searchCaption=ActionButton(t,"Search",1120,77,647,()=>{
+                    searchButton.gameObject.SetActive(false);
+                    Owner.CachedEventSystem.SetSelectedGameObject(search.gameObject);
+                    search.ActivateInputField();
+                });
+                searchCaption.alignment=TextAnchor.MiddleLeft;
+                searchButton=ButtonOf(searchCaption).GetComponent<T17Button>();
                 clearSearch=ActionButton(t,"Clear",1779,77,57,()=>SearchDiy(""));
                 Label(clearSearch,"×");
             }
@@ -79,6 +97,7 @@ namespace LevelBrowser
             {
                 if (!Diy) return;
                 search.text=value;
+                Label(searchCaption,value.Length==0?searchHint.text:value);
                 if (openedSet==null)
                 {
                     if (libraryQuery==value) return;
@@ -98,6 +117,7 @@ namespace LevelBrowser
                 Diy=value;
                 diyBar.SetActive(value);
                 search.gameObject.SetActive(value);
+                searchButton.gameObject.SetActive(value);
                 ButtonOf(clearSearch).SetActive(value);
                 for(int i=1;i<packs.Count;i++) packs[i].gameObject.SetActive(!value);
                 ShowVersionTable(value);
@@ -301,6 +321,7 @@ namespace LevelBrowser
             void RebuildDiy()
             {
                 CancelPreview();
+                bool keepFilter=Selected==ButtonOf(filterTitle);
                 Control="DIYLevel cards";
                 kitchens.ClearContents();
                 levels.Clear();
@@ -314,10 +335,12 @@ namespace LevelBrowser
                 Place(summary.transform,leftControl?290:22,0,stack?(leftControl?590:860):722,55);
                 packageVersions.gameObject.SetActive(stack);
                 Place(search.transform,1120,stack?77:155,647,57);
+                Place(searchButton.transform,1120,stack?77:155,647,57);
                 Place(clearSearch.transform.parent,1779,stack?77:155,57,57);
                 Label(searchHint,stack?Local("搜索关卡、关卡集或作者","Search levels, packs or authors"):
                     Local("搜索当前关卡集","Search this collection"));
                 search.text=stack?libraryQuery:kitchenQuery;
+                Label(searchCaption,search.text.Length==0?searchHint.text:search.text);
                 var items=stack?null:openedSet.Search(kitchenQuery);
                 int count=stack?displayed.Count:items.Count;
                 diyIndex=stack?Mathf.Clamp(setIndex,0,Math.Max(0,count-1)):0;
@@ -330,7 +353,7 @@ namespace LevelBrowser
                     diyCards.Add(c);
                     var button=MakeButton(kitchens.m_ContentParent,"DiyCard_"+i,()=>{if (SelectDiy(n,c)) Confirm();});
                     button.OnButtonSelect+=_=>Guard(()=>SelectDiy(n,c));
-                    button.OnButtonPointerEnter+=_=>{ if (editingKey==null) Guard(()=>SelectDiy(n,c)); };
+                    button.OnButtonPointerEnter+=_=>Guard(()=>SelectDiy(n,c));
                     levels.Add(button);
                     if (stack) CreateCollectionCard(button,c);
                     else
@@ -347,7 +370,9 @@ namespace LevelBrowser
                 dirtyGrid=false;
                 HighlightDiy();
                 LinkColumns();
-                Owner.CachedEventSystem.SetSelectedGameObject(count>0?levels[diyIndex].gameObject:DiyGridUp().gameObject);
+                var focus=keepFilter&&ButtonOf(filterTitle).activeSelf?ButtonOf(filterTitle):
+                    count>0?levels[diyIndex].gameObject:DiyGridUp().gameObject;
+                Owner.CachedEventSystem.SetSelectedGameObject(focus);
                 if (count>0) kitchens.ScrollToEntry(levels[diyIndex].gameObject,false);
                 if (count==0)
                 {
@@ -363,7 +388,6 @@ namespace LevelBrowser
             bool SelectDiy(int n,DiyCard card)
             {
                 if (!Diy||dirtyGrid||n>=diyCards.Count||card!=diyCards[n]) return false;
-                if (editingKey!=null) CancelSlot();
                 if (n!=diyIndex)
                 {
                     diyIndex=n;

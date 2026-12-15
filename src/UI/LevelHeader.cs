@@ -1,12 +1,13 @@
 using GameModes;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace LevelBrowser
 {
     public sealed partial class Browser
     {
         // The official mask and the optional DIY mode provider have separate
-        // state. The same affordance and shortcuts operate on the focused level.
+        // state. Both use the same mode button above the grid.
         internal static Kind NextMode(int mask,Kind current)
         {
             for(int i=1;i<=3;i++)
@@ -37,6 +38,7 @@ namespace LevelBrowser
             int lastModePlayers;
             float refreshModeAt;
             bool diySelectable;
+            bool modeEnabled;
 
             internal int DiyModeIndex(Level level)
             {
@@ -57,9 +59,9 @@ namespace LevelBrowser
                 var b=browser;
                 var level=b.Target;
                 bool active=level!=null;
-                if (ButtonOf(slotTitle).activeSelf!=active) ButtonOf(slotTitle).SetActive(active);
+                if (slotTitle.gameObject.activeSelf!=active) slotTitle.gameObject.SetActive(active);
                 if (ButtonOf(modeTitle).activeSelf!=active) ButtonOf(modeTitle).SetActive(active);
-                if (!active) return;
+                if (!active) { LinkMode(false); return; }
 
                 bool canCycle;
                 int kind;
@@ -81,11 +83,22 @@ namespace LevelBrowser
                 canCycle&=!b.watching&&!b.Frozen;
                 var caption=kind<0?"—":Words.Get(10+kind);
                 Label(modeTitle,canCycle?DiyLibrary.Local("模式  ","Mode  ")+caption:caption);
-                var face=(PanelGraphic)modeButton.targetGraphic;
-                face.raycastTarget=canCycle;
-                bool focused=canCycle&&Selected==modeButton.gameObject;
-                face.Fill(focused?Rgb(0xffb949):canCycle?Rgb(0x358cb3):Rgb(0x82aec0),
-                    focused?Rgb(0xf88021):canCycle?Deep:Rgb(0x6293ae));
+                LinkMode(canCycle);
+            }
+
+            void LinkMode(bool enabled)
+            {
+                modeEnabled=enabled;
+                modeButton.targetGraphic.raycastTarget=enabled;
+                var last=sources[sources.Count-1];
+                var tab=last.navigation;
+                tab.selectOnRight=enabled?modeButton:Diy&&openedSet==null?searchButton:null;
+                last.navigation=tab;
+                modeButton.navigation=new Navigation {
+                    mode=Navigation.Mode.Explicit,selectOnLeft=last,
+                    selectOnDown=Diy?DiyGridUp():FavoriteNavigationTarget()
+                };
+                if (!enabled&&Selected==modeButton.gameObject) FocusCard();
             }
         }
     }

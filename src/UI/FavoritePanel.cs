@@ -20,10 +20,7 @@ namespace LevelBrowser
                 var pin=Box(parent,"Favorite",256,15,39,39,14,Color.white);
                 pin.raycastTarget=true;
                 var heart=Box(pin.transform,"Heart",7,7,25,25,0,Deep,null,PanelGraphic.Shape.Heart);
-                var toggle=pin.gameObject.AddComponent<Button>();
-                toggle.navigation=new Navigation { mode=Navigation.Mode.None };
-                toggle.targetGraphic=pin;
-                toggle.onClick.AddListener(()=>Guard(click));
+                pin.gameObject.AddComponent<PointerAction>().Click=()=>Guard(click);
                 return heart;
             }
 

@@ -53,19 +53,38 @@ try {
             }
         }
     }
-    $expectedKeys='E','F','JoystickButton2','JoystickButton4','JoystickButton5','Q'
+    $expectedKeys='E','F','JoystickButton2','JoystickButton3'
     Assert-BrowserCheck ((($rawKeys | ForEach-Object { $_.ToString() } | Sort-Object) -join ',') -eq
-        ($expectedKeys -join ',')) 'Only fast switching and favorites poll raw keys'
+        ($expectedKeys -join ',')) 'Only E/Y for saves and F/X for favorites poll raw keys'
     $confirm=($panel.Methods | Where-Object Name -eq 'Confirm').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($confirm -contains 'Approved') -and ($confirm -contains 'FocusSlot') -and
+    Assert-BrowserCheck (($confirm -contains 'Approved') -and ($confirm -contains 'PreviewSlot') -and
         ($confirm -contains 'BeginPreparation')) 'Card activation routes through slot consent or immediate preparation'
     $submit=($panel.Methods | Where-Object Name -eq 'SubmitSlot').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($submit -contains 'Approve') -and ($submit -contains 'startAfterApproval') -and
         ($submit -contains 'watching') -and ($submit -contains 'BeginPreparation')) 'Slot submission distinguishes guest, manual change and host launch'
-    $links=($panel.Methods | Where-Object Name -eq 'LinkDetails').Body.Instructions.Operand.Name
+    $links=($panel.Methods | Where-Object Name -eq 'LinkMode').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($links -contains 'set_selectOnRight') -and ($links -contains 'set_selectOnLeft') -and
-        ($links -contains 'set_selectOnUp') -and ($links -contains 'set_selectOnDown') -and
-        ($links -contains 'FocusSlot')) 'Native directional navigation links cards, mode and personal slot rows'
+        ($links -contains 'DiyGridUp') -and ($links -contains 'FavoriteNavigationTarget')) 'Mode returns to the active header, not to a save row'
+    Assert-BrowserCheck (!($panel.Fields | Where-Object Name -eq 'slotRows') -and
+        !($panel.Methods | Where-Object Name -eq 'FocusSlot')) 'Save rows do not hold navigation focus'
+    $pointer=$module.GetType('LevelBrowser.PointerAction')
+    Assert-BrowserCheck ($pointer.BaseType.Name -eq 'MonoBehaviour' -and
+        $pointer.Interfaces.InterfaceType.Name -contains 'IPointerClickHandler') 'Mouse-only actions cannot become Unity Selectables'
+    $details=($panel.Methods | Where-Object Name -eq 'CreateDetails').Body.Instructions
+    Assert-BrowserCheck (($details.Operand -notcontains 'HostSlot') -and ($details.Operand.Name -contains 'slotTitle')) 'Host slot is a plain label on the board'
+    $saves=($panel.Methods | Where-Object Name -in @('MoveSlot','PreviewSlot','SubmitSlot','CreateSaveStrip','PersonalButton')).Body.Instructions
+    Assert-BrowserCheck (($saves.Operand.Name -notcontains 'SetSelectedGameObject') -and
+        ($saves.Operand.Name -notcontains 'set_navigation')) 'Changing or confirming a slot never redirects focus'
+    $input=($panel.Methods | Where-Object Name -eq 'HandleShortcuts').Body.Instructions
+    Assert-BrowserCheck (($input.Operand.Name -contains 'get_Typing') -and
+        ($input.Operand.Name -contains 'MoveSlot') -and ($input.Operand.Name -contains 'ToggleKitchen') -and
+        ($input.Operand.Name -notcontains 'SwitchSource')) 'Text entry suppresses save and favorite shortcuts'
+    $searchNav=($panel.Methods | Where-Object Name -eq 'DiyNavigationTarget').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and
+        ($searchNav -contains 'set_selectOnDown')) 'DIY search and clear have routes back to the grid'
+    $slotRefresh=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($slotRefresh -contains 'exitConfirm') -and ($slotRefresh -contains 'FocusCard') -and
+        ($slotRefresh -notcontains 'ButtonOf')) 'Guest and exit focus stay outside the details panel'
     # The cached template can outlive the frontend hierarchy. Only the
     # frontend path may use its parent and Friends for sibling ordering.
     $build = ($panel.Methods | Where-Object Name -eq 'Build').Body.Instructions
@@ -204,14 +223,15 @@ Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return r
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
 $stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
-$scope=$plugin.GetType('LevelBrowser.Browser').GetMethod('ShortcutScope',$flags)
-foreach ($source in 0..2) {
-    Assert-BrowserCheck ($scope.Invoke($null,@($true,$source,$true)).ToString() -eq 'Category') "Top row cycles categories from $source"
+$tabState=$plugin.GetType('LevelBrowser.Browser').GetMethod('ResolveTab',$flags)
+foreach ($selected in @($true,$false)) {
+    Assert-BrowserCheck ($tabState.Invoke($null,@($selected,$true)).ToString() -eq 'Focused') "Focus wins over tab selection $selected"
 }
-Assert-BrowserCheck ($scope.Invoke($null,@($false,0,$false)).ToString() -eq 'Favorites') 'Favorites cycle source filters'
-Assert-BrowserCheck ($scope.Invoke($null,@($false,1,$false)).ToString() -eq 'Pack') 'Official levels cycle DLC'
-Assert-BrowserCheck ($scope.Invoke($null,@($false,2,$true)).ToString() -eq 'Compatibility') 'Online collection wall cycles compatibility'
-Assert-BrowserCheck ($scope.Invoke($null,@($false,2,$false)).ToString() -eq 'None') 'No hidden filter in solo DIY or inside a collection'
+Assert-BrowserCheck ($tabState.Invoke($null,@($true,$false)).ToString() -eq 'Selected') 'Active category and filter stay selected away from focus'
+Assert-BrowserCheck ($tabState.Invoke($null,@($false,$false)).ToString() -eq 'Idle') 'Inactive tabs use the idle palette'
+foreach ($slot in 0..2) {
+    Assert-BrowserCheck ($stepTab.Invoke($null,@($slot,1,3)) -eq (($slot+1)%3)) "Next save after slot index $slot"
+}
 $nextMode=$plugin.GetType('LevelBrowser.Browser').GetMethod('NextMode',$flags)
 Assert-BrowserCheck ($nextMode.Invoke($null,@(7,[GameModes.Kind]::Campaign)) -eq [GameModes.Kind]::Practice) 'Normal to practice'
 Assert-BrowserCheck ($nextMode.Invoke($null,@(5,[GameModes.Kind]::Campaign)) -eq [GameModes.Kind]::Survival) 'Skip an unsupported official mode'
