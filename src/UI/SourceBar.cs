@@ -88,7 +88,6 @@ namespace LevelBrowser
             void SwitchSource(int next)
             {
                 if (Source==next) return;
-                CancelSlot();
                 if (Source==1) lastOfficial=browser.group;
                 if (next==2) OpenLibrary();
                 else Official(next==0?0:lastOfficial);
@@ -149,8 +148,8 @@ namespace LevelBrowser
                 else if (Selected==modeButton.gameObject) hint=Local("空格 / A  切换模式","Space / A  Mode");
                 else if (headerFocused) hint=Local("方向键移动     空格 / A  确认","Move     Space / A  Confirm");
                 else if (browser.Target==null) hint="";
-                else if (editingStorage!=null||browser.watching)
-                    hint=Local("E / Y  切换存档     空格 / A  确认存档","E / Y  Change save     Space / A  Confirm save");
+                else if (browser.watching)
+                    hint=Local("跟随房主     E / Y  切换存档","Following host     E / Y  Change save");
                 else hint=Local("F / X  收藏     E / Y  切换存档","F / X  Favorite     E / Y  Change save");
                 Label(shortcut,hint);
             }
@@ -160,11 +159,14 @@ namespace LevelBrowser
             internal void HandleShortcuts()
             {
                 if (browser.Target==null||browser.SlotSubmitted||Typing) return;
-                var selected=Selected;
-                if (!browser.watching&&(selected?selected!=CurrentCard?.gameObject:headerFocused)) return;
                 if (Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.JoystickButton3))
-                    MoveSlot(1);
-                else if (!browser.watching&&(Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.JoystickButton2)))
+                {
+                    OpenSlots(false);
+                    return;
+                }
+                var selected=Selected;
+                if (browser.watching||(selected?selected!=CurrentCard?.gameObject:headerFocused)) return;
+                if (Input.GetKeyDown(KeyCode.F)||Input.GetKeyDown(KeyCode.JoystickButton2))
                 {
                     if (Diy) ToggleKitchen(diyCards[diyIndex]);
                     else browser.Pin(browser.Target);

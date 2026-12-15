@@ -57,7 +57,7 @@ try {
     Assert-BrowserCheck ((($rawKeys | ForEach-Object { $_.ToString() } | Sort-Object) -join ',') -eq
         ($expectedKeys -join ',')) 'Only E/Y for saves and F/X for favorites poll raw keys'
     $confirm=($panel.Methods | Where-Object Name -eq 'Confirm').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($confirm -contains 'Approved') -and ($confirm -contains 'PreviewSlot') -and
+    Assert-BrowserCheck (($confirm -contains 'Approved') -and ($confirm -contains 'OpenSlots') -and
         ($confirm -contains 'BeginPreparation')) 'Card activation routes through slot consent or immediate preparation'
     $submit=($panel.Methods | Where-Object Name -eq 'SubmitSlot').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($submit -contains 'Approve') -and ($submit -contains 'startAfterApproval') -and
@@ -72,19 +72,37 @@ try {
         $pointer.Interfaces.InterfaceType.Name -contains 'IPointerClickHandler') 'Mouse-only actions cannot become Unity Selectables'
     $details=($panel.Methods | Where-Object Name -eq 'CreateDetails').Body.Instructions
     Assert-BrowserCheck (($details.Operand -notcontains 'HostSlot') -and ($details.Operand.Name -contains 'slotTitle')) 'Host slot is a plain label on the board'
-    $saves=($panel.Methods | Where-Object Name -in @('MoveSlot','PreviewSlot','SubmitSlot','CreateSaveStrip','PersonalButton')).Body.Instructions
+    $saves=($panel.Methods | Where-Object Name -in @('CreateSaveStrip','PersonalButton')).Body.Instructions
     Assert-BrowserCheck (($saves.Operand.Name -notcontains 'SetSelectedGameObject') -and
-        ($saves.Operand.Name -notcontains 'set_navigation')) 'Changing or confirming a slot never redirects focus'
+        ($saves.Operand.Name -notcontains 'set_navigation')) 'Mouse actions in the details panel have no navigation links'
     $input=($panel.Methods | Where-Object Name -eq 'HandleShortcuts').Body.Instructions
     Assert-BrowserCheck (($input.Operand.Name -contains 'get_Typing') -and
-        ($input.Operand.Name -contains 'MoveSlot') -and ($input.Operand.Name -contains 'ToggleKitchen') -and
+        ($input.Operand.Name -contains 'OpenSlots') -and ($input.Operand.Name -contains 'ToggleKitchen') -and
         ($input.Operand.Name -notcontains 'SwitchSource')) 'Text entry suppresses save and favorite shortcuts'
     $searchNav=($panel.Methods | Where-Object Name -eq 'DiyNavigationTarget').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and
         ($searchNav -contains 'set_selectOnDown')) 'DIY search and clear have routes back to the grid'
     $slotRefresh=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($slotRefresh -contains 'exitConfirm') -and ($slotRefresh -contains 'FocusCard') -and
+    Assert-BrowserCheck (($slotRefresh -contains 'RefreshPrompt') -and ($slotRefresh -contains 'FocusCard') -and
         ($slotRefresh -notcontains 'ButtonOf')) 'Guest and exit focus stay outside the details panel'
+    $back=($panel.Methods | Where-Object Name -eq 'Back').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($back -contains 'DismissPrompt') -and ($back -contains 'ShowPrompt') -and
+        ($back -contains 'exitCancel') -and ($back -notcontains 'ExitBrowser')) 'Back opens exit on Cancel and dismisses a visible prompt'
+    $prompts=($panel.Methods | Where-Object Name -eq 'CreatePrompts').Body.Instructions
+    Assert-BrowserCheck ((@($prompts | Where-Object { $_.Operand.Name -eq 'CreatePrompt' }).Count -eq 2) -and
+        ($prompts.Operand.Name -contains 'ExitBrowser') -and ($prompts.Operand.Name -contains 'DismissPrompt')) 'Exit and slot dialogs share a layout with separate submit and cancel actions'
+    $links=($panel.Methods | Where-Object Name -eq 'LinkOptions').Body.Instructions.Operand.Name
+    foreach ($direction in 'Left','Right','Up','Down') {
+        Assert-BrowserCheck ($links -contains "set_selectOn$direction") "Dialog options link $direction within their own group"
+    }
+    $dismiss=($panel.Methods | Where-Object Name -eq 'DismissPrompt').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($dismiss -contains 'FocusCard') -and ($dismiss -notcontains 'Approve') -and
+        ($dismiss -notcontains 'BeginPreparation')) 'Cancel restores card focus without committing or starting'
+    $openSlots=($panel.Methods | Where-Object Name -eq 'OpenSlots').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($openSlots -contains 'LocalScore') -and ($openSlots -contains 'InitialSaveOption') -and
+        ($openSlots -notcontains 'Approve')) 'Opening the picker shows local scores without changing saves'
+    $approved=($browser.Methods | Where-Object Name -eq 'Approved').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($approved -contains 'get_ChoosingSlot') 'Pending guest choice withholds the old approval'
     # The cached template can outlive the frontend hierarchy. Only the
     # frontend path may use its parent and Friends for sibling ordering.
     $build = ($panel.Methods | Where-Object Name -eq 'Build').Body.Instructions
@@ -229,8 +247,10 @@ foreach ($selected in @($true,$false)) {
 }
 Assert-BrowserCheck ($tabState.Invoke($null,@($true,$false)).ToString() -eq 'Selected') 'Active category and filter stay selected away from focus'
 Assert-BrowserCheck ($tabState.Invoke($null,@($false,$false)).ToString() -eq 'Idle') 'Inactive tabs use the idle palette'
+$initialSlot=$plugin.GetType('LevelBrowser.Browser').GetMethod('InitialSaveOption',$flags)
 foreach ($slot in 0..2) {
-    Assert-BrowserCheck ($stepTab.Invoke($null,@($slot,1,3)) -eq (($slot+1)%3)) "Next save after slot index $slot"
+    Assert-BrowserCheck ($initialSlot.Invoke($null,@($slot,$true)) -eq $slot) "Open on selected slot index $slot"
+    Assert-BrowserCheck ($initialSlot.Invoke($null,@($slot,$false)) -eq 3) "Unreadable slot index $slot falls back to Cancel"
 }
 $nextMode=$plugin.GetType('LevelBrowser.Browser').GetMethod('NextMode',$flags)
 Assert-BrowserCheck ($nextMode.Invoke($null,@(7,[GameModes.Kind]::Campaign)) -eq [GameModes.Kind]::Practice) 'Normal to practice'
@@ -334,19 +354,11 @@ function Invoke-SavePlan([string]$Method,[object[]]$Values) {
 }
 Assert-BrowserCheck ((Invoke-SavePlan Get @(-1,-1)) -eq 0) 'Invalid last save starts on first slot'
 Assert-BrowserCheck (!(Invoke-SavePlan Matches @(-1,0,$false))) 'Preview does not confirm'
-Invoke-SavePlan Approve @(-1,$false)
-Invoke-SavePlan Preview @(-1,2)
-Assert-BrowserCheck ((Invoke-SavePlan Get @(-1,0)) -eq 2) 'Moving focus previews the chosen slot'
-Assert-BrowserCheck (!(Invoke-SavePlan Matches @(-1,2,$false))) 'Preview cannot submit a different slot'
-Assert-BrowserCheck ((Invoke-SavePlan Get @(15,1)) -eq 1) 'Official preview cannot affect DIY selection'
-Invoke-SavePlan Preview @(-1,1)
-Assert-BrowserCheck (Invoke-SavePlan CancelPreview @()) 'Back discards the pending slot change'
-Assert-BrowserCheck (((Invoke-SavePlan Get @(-1,2)) -eq 0) -and (Invoke-SavePlan Matches @(-1,0,$false))) 'Back restores the prior approved slot'
-Invoke-SavePlan Preview @(15,2)
-Invoke-SavePlan Approve @(15,$true)
-Assert-BrowserCheck (!(Invoke-SavePlan CancelPreview @()) -and (Invoke-SavePlan Matches @(15,2,$true))) 'Submit commits the preview including empty-slot consent'
-Invoke-SavePlan Select @(15,2)
-Invoke-SavePlan Approve @(15,$true)
+Invoke-SavePlan Approve @(-1,0,$false)
+Assert-BrowserCheck (!(Invoke-SavePlan Matches @(-1,2,$false))) 'A different slot has no consent'
+Assert-BrowserCheck ((Invoke-SavePlan Get @(15,1)) -eq 1) 'Official selection cannot affect DIY selection'
+Invoke-SavePlan Approve @(15,2,$true)
+Assert-BrowserCheck ((Invoke-SavePlan Get @(15,1)) -eq 2) 'Selecting a dialog option commits its slot'
 Assert-BrowserCheck (Invoke-SavePlan Matches @(-1,0,$false)) 'Changing DIY leaves story confirmed'
 Assert-BrowserCheck (Invoke-SavePlan Matches @(15,2,$true)) 'Consent for new DIY save'
 Assert-BrowserCheck (!(Invoke-SavePlan Matches @(15,2,$false))) 'Refuse changed file after preview'
@@ -355,7 +367,6 @@ Assert-BrowserCheck (Invoke-SavePlan Matches @(15,2,$false)) 'Newly created slot
 Invoke-SavePlan Select @(-1,1)
 Invoke-SavePlan Select @(-1,0)
 Assert-BrowserCheck (!(Invoke-SavePlan Matches @(-1,0,$false))) 'Switching back needs consent'
-Invoke-SavePlan Preview @(15,0)
 Invoke-SavePlan Leave @()
 Assert-BrowserCheck (!(Invoke-SavePlan Matches @(15,2,$false))) 'Leaving lobby clears consent'
 Assert-BrowserCheck ((Invoke-SavePlan Get @(15,0)) -eq 2) 'Leaving lobby remembers slot'

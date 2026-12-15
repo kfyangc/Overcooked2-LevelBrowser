@@ -32,11 +32,7 @@ namespace LevelBrowser
         {
             string diyBlock;
             GameObject saveStrip;
-            T17Text mine, approveTitle, status;
-            GameObject exitPrompt;
-            T17Button exitConfirm;
-            int? editingStorage;
-            string startAfterApproval;
+            T17Text mine, status;
 
             GameObject Selected => Owner.CachedEventSystem.GetPendingSelectedGameObject() ??
                 Owner.CachedEventSystem.currentSelectedGameObject;
@@ -57,104 +53,32 @@ namespace LevelBrowser
 
             internal void Back()
             {
+                if (PromptOpen) { DismissPrompt(); return; }
                 if (Typing)
                 {
                     search.DeactivateInputField();
                     return;
                 }
-                if (browser.watching)
-                {
-                    if (!browser.SlotSubmitted) CancelSlot();
-                    return;
-                }
-                if (browser.Frozen)
+                if (browser.watching) return;
+                if (browser.preparing)
                 {
                     browser.CancelPreparation();
                     shownRevision=-1;
                     nextCheck=0;
                     FocusCard();
                 }
-                else if (editingStorage!=null||Selected==modeButton.gameObject)
-                {
-                    CancelSlot();
-                    FocusCard();
-                }
+                else if (Selected==modeButton.gameObject) FocusCard();
                 else if (Diy&&openedSet!=null) OpenLibrary();
-                else browser.exiting=true;
-            }
-
-            void CreateExitPrompt(Transform board)
-            {
-                var shade=Box(board,"ExitPrompt",0,0,1920,1080,0,new Color(.02f,.11f,.18f,.64f));
-                shade.raycastTarget=true;
-                exitPrompt=shade.gameObject;
-                var dialog=Box(shade.transform,"Dialog",670,416,580,248,28,Color.white,Ice).transform;
-                TextAt(dialog,20,14,540,70,34,Local("退出选关？","Exit browser?"));
-                var title=ActionButton(dialog,"Exit",104,90,372,Confirm);
-                exitConfirm=ButtonOf(title).GetComponent<T17Button>();
-                Label(title,Local("返回餐车","Main menu"));
-                TextAt(dialog,20,170,540,54,22,Local("空格 / A 确认     Esc / B 取消","Space / A Confirm     Esc / B Cancel"));
-                exitPrompt.SetActive(false);
+                else ShowPrompt(exitPrompt,exitCancel);
             }
 
             void Confirm()
             {
-                if (browser.exiting) browser.ExitBrowser();
-                else if (Diy && openedSet==null) OpenSelectedCollection();
-                else
-                {
-                    var level=browser.Target;
-                    if (level==null) return;
-                    if (editingStorage==level.StorageId) SubmitSlot();
-                    else if (browser.Approved(level)) browser.BeginPreparation();
-                    else
-                    {
-                        PreviewSlot(browser.LocalSlot(level.StorageId));
-                        startAfterApproval=level.Key;
-                    }
-                }
-            }
-
-            void SlotChanged()
-            {
-                browser.revision++;
-                browser.pollAfter=0;
-                if (Diy&&openedSet!=null) HighlightDiy();
-            }
-
-            void CancelSlot()
-            {
-                editingStorage=null;
-                startAfterApproval=null;
-                if (browser.plan.CancelPreview()) SlotChanged();
-            }
-
-            void PreviewSlot(int slot)
-            {
+                if (Diy&&openedSet==null) { OpenSelectedCollection(); return; }
                 var level=browser.Target;
                 if (level==null) return;
-                if (editingStorage!=level.StorageId) CancelSlot();
-                editingStorage=level.StorageId;
-                if (browser.LocalSlot(level.StorageId)==slot) return;
-                browser.plan.Preview(level.StorageId,slot);
-                SlotChanged();
-            }
-
-            void MoveSlot(int direction)
-            {
-                var level=browser.Target;
-                if (level!=null) PreviewSlot(StepTab(browser.LocalSlot(level.StorageId),direction,3));
-            }
-
-            void SubmitSlot()
-            {
-                var level=browser.Target;
-                if (level==null||(editingStorage!=null&&editingStorage!=level.StorageId)) return;
-                bool start=startAfterApproval==level.Key&&!browser.watching;
-                if (!browser.Approve()) return;
-                CancelSlot();
-                if (browser.watching) return;
-                if (start) browser.BeginPreparation();
+                if (browser.Approved(level)) browser.BeginPreparation();
+                else OpenSlots(true);
             }
 
             void PersonalAction(Action action)
@@ -176,23 +100,15 @@ namespace LevelBrowser
                 for(int row=1;row<=3;row++)
                 {
                     int player=col-1,slot=row-1;
-                    PersonalButton(tiles[col,row],()=>{if (LocalColumn(player)) PreviewSlot(slot);});
+                    PersonalButton(tiles[col,row],()=>{if (LocalColumn(player)) OpenSlots(false,slot);});
                 }
                 var bar=Box(parent,"MySlot",16,476,390,56,12,Ice);
                 saveStrip=bar.gameObject;
                 var t=bar.transform;
-                for(int i=0;i<2;i++)
-                {
-                    int direction=i==0?-1:1;
-                    var move=Box(t,"Cycle",i==0?0:158,0,48,56,12,Deep);
-                    TextAt(move.transform,0,0,48,56,30,i==0?"<":">").color=Color.white;
-                    PersonalButton(move,()=>MoveSlot(direction));
-                }
-                mine=TextAt(t,49,0,108,56,22);
-                var accept=Box(t,"Approve",213,0,177,56,12,Rgb(0x108778));
-                approveTitle=TextAt(accept.transform,2,0,173,56,22);
-                approveTitle.color=Color.white;
-                PersonalButton(accept,SubmitSlot);
+                mine=TextAt(t,4,0,182,56,22);
+                var change=Box(t,"Change",191,0,199,56,12,Rgb(0x108778));
+                TextAt(change.transform,2,0,195,56,22,Local("E / Y  切换存档","E / Y  Change save")).color=Color.white;
+                PersonalButton(change,()=>OpenSlots(false));
                 status=TextAt(parent,14,534,394,50,20);
             }
 
@@ -200,27 +116,17 @@ namespace LevelBrowser
             {
                 var b=browser;
                 var level=b.Target;
-                if (editingStorage!=null&&editingStorage!=level?.StorageId) CancelSlot();
-                // Carry a preview across the same pack, never an intent to launch a different kitchen.
-                if (startAfterApproval!=level?.Key) startAfterApproval=null;
-                saveStrip.SetActive(level!=null);
-                if (exitPrompt.activeSelf!=b.exiting) exitPrompt.SetActive(b.exiting);
-                if (b.exiting)
+                if (PromptOpen)
                 {
-                    if (Selected!=exitConfirm.gameObject) Owner.CachedEventSystem.SetSelectedGameObject(exitConfirm.gameObject);
-                    return;
+                    RefreshPrompt(level);
+                    if (PromptOpen) return;
                 }
+                saveStrip.SetActive(level!=null);
                 if (level==null) { Label(status,""); return; }
                 int dlc=level.StorageId,slot=b.LocalSlot(dlc);
                 if (b.watching&&CurrentCard&&Selected!=CurrentCard.gameObject) FocusCard();
                 bool approved=b.Approved(level);
-                bool empty=b.Empty(level,slot);
-                bool invalid=!level.IsDiy&&!empty&&b.GetSlots(level.Pack).Saves[slot]==null;
-                bool choosing=editingStorage!=null&&(!b.watching||!approved);
-                Label(mine,Words.Get(4)+" "+(slot+1));
-                Label(approveTitle,invalid?Local("不可读取","Unreadable"):approved?Local("已确认","Ready"):
-                    startAfterApproval!=null?Local("确认并继续","Continue"):
-                    empty?Local("确认新建","Create save"):Local("确认存档","Confirm save"));
+                Label(mine,Local("本机存档 ","My save ")+(slot+1));
                 string summary="";
                 for(int p=0;p<4;p++)
                 {
@@ -232,7 +138,7 @@ namespace LevelBrowser
                     for(int s=0;s<3;s++)
                     {
                         var tile=tiles[p+1,s+1];
-                        var fill=picked==s?(local&&choosing?Rgb(0x86d5f5):Rgb(0xa4ead5)):
+                        var fill=picked==s?Rgb(0xa4ead5):
                             local?Rgb(0xc0e6fa):Rgb(0xdceff9);
                         tile.Fill(fill,fill);
                     }
@@ -243,12 +149,8 @@ namespace LevelBrowser
                     Local("等待 ","Waiting for ")+b.waitingFor+"P · "+Local("B 取消","B Cancel"));
                 else if (b.watching) Label(enterTitle,b.SlotSubmitted?Local("已准备，等待房主","Ready · Waiting"):
                     !approved?Local("请确认自己的存档","Confirm your slot"):Local("跟随房主","Following host"));
-                else if (editingStorage!=null)
-                    Label(enterTitle,invalid?Local("不可读取","Unreadable"):
-                        startAfterApproval==null||unavailable!=null?Local("确认存档","Confirm save"):
-                        empty?Local("新建并开始","Create & play"):Local("确认并开始","Confirm & play"));
                 else Label(enterTitle,!approved?Local("选择存档","Choose save"):unavailable??Words.Get(7));
-                PaintEnter(b.preparing||b.watching||(editingStorage!=null?invalid:approved&&unavailable!=null));
+                PaintEnter(b.preparing||b.watching||(approved&&unavailable!=null));
             }
         }
     }

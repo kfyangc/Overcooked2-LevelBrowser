@@ -311,7 +311,7 @@ namespace LevelBrowser
                 CreateDetails(board);
                 CreateFavoriteFilters(board);
                 if (HasDiy) CreateLibraryBar(board);
-                CreateExitPrompt(board);
+                CreatePrompts(board);
             }
 
             BaseMenuBehaviour.BaseMenuBehaviourEvent RootHandler(string method)
@@ -449,11 +449,10 @@ namespace LevelBrowser
                 resetMedals=false;
             }
 
-            void Guard(Action action)
+            void Guard(Action action,bool promptAction=false)
             {
                 if (!open || browser.mapLaunching || !browser.visible) return;
-                if (browser.watching && action!=Back) return;
-                if (browser.Frozen && action!=Back && !(browser.exiting && action==Confirm)) return;
+                if (!promptAction&&action!=Back&&(browser.watching||browser.Frozen)) return;
                 try { action(); }
                 catch (Exception e) { browser.PanelFailed("Event",e); }
             }
@@ -471,7 +470,12 @@ namespace LevelBrowser
                 button.m_bShowTooltip = false;
                 button.onClick = new Button.ButtonClickedEvent();
                 button.onClick.AddListener(()=>{
-                    if (browser.watching&&button==CurrentCard) PersonalAction(SubmitSlot);
+                    if (PromptOpen)
+                    {
+                        if (button.transform.IsChildOf(activePrompt.transform)) Guard(click,true);
+                        return;
+                    }
+                    if (browser.watching&&button==CurrentCard) PersonalAction(()=>OpenSlots(false));
                     else Guard(click);
                 });
                 button.SetEventSystem(Owner.CachedEventSystem);
@@ -706,7 +710,7 @@ namespace LevelBrowser
                 if (!open) return;
                 RefreshLevelControls();
                 RefreshSlots();
-                headerFocused=Typing;
+                headerFocused=PromptOpen||Typing;
                 foreach (var paint in paintTabs) paint();
                 PaintCurrentCard();
                 RefreshShortcuts();

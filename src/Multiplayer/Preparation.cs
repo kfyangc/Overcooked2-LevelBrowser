@@ -13,23 +13,6 @@ namespace LevelBrowser
     {
         readonly Dictionary<int,int> slots=new Dictionary<int,int>();
         readonly Dictionary<int,bool> approvals=new Dictionary<int,bool>();
-        int previewId, previewSlot=-1;
-
-        // Navigation can preview another save without losing consent for
-        // the original one. Only an explicit submit commits the new slot.
-        internal void Preview(int dlc,int slot)
-        {
-            if (slot<0||slot>=3) throw new ArgumentOutOfRangeException("slot");
-            previewId=dlc;
-            previewSlot=slot;
-        }
-
-        internal bool CancelPreview()
-        {
-            bool changed=previewSlot>=0;
-            previewSlot=-1;
-            return changed;
-        }
 
         internal int Get(int dlc,int fallback)
         {
@@ -42,15 +25,14 @@ namespace LevelBrowser
         internal void Select(int dlc,int slot)
         {
             if (slot<0||slot>=3) throw new ArgumentOutOfRangeException("slot");
-            if (previewId==dlc) CancelPreview();
             int before;
             if (!slots.TryGetValue(dlc,out before)||before!=slot) approvals.Remove(dlc);
             slots[dlc]=slot;
         }
 
-        internal void Approve(int dlc,bool empty)
+        internal void Approve(int dlc,int slot,bool empty)
         {
-            if (previewId==dlc&&previewSlot>=0) Select(dlc,previewSlot);
+            Select(dlc,slot);
             approvals[dlc]=empty;
         }
         internal bool Matches(int dlc,int slot,bool empty)
@@ -60,13 +42,9 @@ namespace LevelBrowser
             return approvals.TryGetValue(dlc,out creating)&&creating==empty&&
                 slots.TryGetValue(dlc,out selected)&&selected==slot;
         }
-        internal void Loaded(int dlc,int slot) { Select(dlc,slot); Approve(dlc,false); }
-        internal void Leave() { CancelPreview(); approvals.Clear(); }
-        internal bool TryGet(int dlc,out int slot)
-        {
-            if (previewId==dlc&&previewSlot>=0) { slot=previewSlot; return true; }
-            return slots.TryGetValue(dlc,out slot);
-        }
+        internal void Loaded(int dlc,int slot) => Approve(dlc,slot,false);
+        internal void Leave() => approvals.Clear();
+        internal bool TryGet(int dlc,out int slot) => slots.TryGetValue(dlc,out slot);
     }
 
     public sealed partial class Browser
@@ -78,8 +56,7 @@ namespace LevelBrowser
         LaunchRequest request;
         string sentRequest, sentPlan, guestRequest, submitted;
         bool preparing => request!=null;
-        bool exiting;
-        bool Frozen => preparing||exiting;
+        bool Frozen => preparing||panel?.PromptOpen==true;
         bool reloadGuests;
         int waitingFor;
         int LocalSlot(int dlc)
@@ -93,15 +70,17 @@ namespace LevelBrowser
         bool Approved(Level l)
         {
             int id=l.StorageId, slot=LocalSlot(id);
-            return plan.Matches(id,slot,Empty(l,slot));
+            // A pending picker must not acknowledge a new host request using
+            // the previously confirmed slot while the guest is deciding.
+            return panel?.ChoosingSlot!=true&&plan.Matches(id,slot,Empty(l,slot));
         }
-        bool Approve()
+        bool Approve(int slot)
         {
             var l=Target;
-            if (l==null||!visible||Frozen||SlotSubmitted||mapLaunching) return false;
-            int dlc=l.StorageId, slot=LocalSlot(dlc);
+            if (l==null||!visible||preparing||mapLaunching||slot<0||slot>=3) return false;
+            int dlc=l.StorageId;
             if (!l.IsDiy&&GetSlots(l.Pack).Saves[slot]==null&&!Empty(l,slot)) return false;
-            plan.Approve(dlc,Empty(l,slot));
+            plan.Approve(dlc,slot,Empty(l,slot));
             revision++;
             pollAfter=0;
             return true;
@@ -127,7 +106,6 @@ namespace LevelBrowser
         {
             request=null;
             waitingFor=0;
-            exiting=false;
             pollAfter=0;
             revision++;
         }
