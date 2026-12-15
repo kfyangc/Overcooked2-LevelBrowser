@@ -12,10 +12,13 @@ namespace LevelBrowser
     // Keep the optional plugin types out of the assembly's load-time dependencies.
     internal sealed partial class DiyLibrary
     {
+        static bool Contains(string value,string term) =>
+            !string.IsNullOrEmpty(value)&&value.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0;
+
         internal sealed class Kitchen
         {
             internal object Info;
-            internal string Name, Scene, Key;
+            internal string Name, OtherName, Scene, Key;
             internal Sprite Image;
         }
 
@@ -26,16 +29,28 @@ namespace LevelBrowser
             internal int Completed=-1;
             internal Report Availability;
             internal readonly List<Kitchen> Items=new List<Kitchen>();
+            internal string Chinese,English;
+            string lastQuery;
+            List<Kitchen> results;
 
-            internal bool MatchesMetadata(string query) => query.Length==0||
-                Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||
-                Author.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
+            // Pack terms apply to every kitchen. The rest must match the same kitchen.
+            internal List<Kitchen> Search(string query)
+            {
+                if (query.Length==0) return Items;
+                if (lastQuery==query) return results;
+                var matches=Items;
+                foreach(string term in query.Split((char[])null,StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (Contains(Chinese??Name,term)||Contains(English,term)||Contains(Author,term)) continue;
+                    matches=matches.FindAll(k=>Contains(k.Name,term)||Contains(k.OtherName,term));
+                    if (matches.Count==0) break;
+                }
+                lastQuery=query;
+                return results=matches;
+            }
 
-            internal bool Matches(string query) => MatchesMetadata(query)||
-                Items.Exists(k=>k.Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0);
-
-            internal List<Kitchen> Search(string query) => MatchesMetadata(query)?Items:
-                Items.FindAll(k=>k.Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0);
+            internal bool MatchesMetadata(string query) => Search(query)==Items;
+            internal bool Matches(string query) => MatchesMetadata(query)||Search(query).Count>0;
         }
 
         internal readonly List<Collection> Sets=new List<Collection>();
@@ -106,7 +121,7 @@ namespace LevelBrowser
                 if (items==null) continue;
                 var zh=Text(set,"levelSetNameZH");
                 var en=Text(set,"levelSetName");
-                var group=new Collection {Name=Name(zh,en),Author=Text(set,"author"),
+                var group=new Collection {Name=Name(zh,en),Chinese=zh,English=en,Author=Text(set,"author"),
                     Version=Text(set,"version"),Uid=Text(set,"uid")};
                 if (identityType!=null)
                     group.Identity=Activator.CreateInstance(identityType,BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public,
@@ -120,8 +135,10 @@ namespace LevelBrowser
                     if (!(item as UnityEngine.Object)) continue;
                     string scene=Text(item,"sceneName");
                     if (scene.Length==0) continue;
-                    string title=Name(Text(item,"levelNameZH"),Text(item,"levelName"));
-                    group.Items.Add(new Kitchen {Info=item,Scene=scene,Key=Browser.KitchenKey(identity,scene),Name=title.Length==0?scene:title});
+                    string chinese=Text(item,"levelNameZH"),english=Text(item,"levelName");
+                    string title=Name(chinese,english);
+                    group.Items.Add(new Kitchen {Info=item,Scene=scene,Key=Browser.KitchenKey(identity,scene),
+                        Name=title.Length==0?scene:title,OtherName=title==chinese?english:chinese});
                 }
                 if (group.Items.Count>0) Sets.Add(group);
             }
@@ -188,8 +205,8 @@ namespace LevelBrowser
             foreach (object entry in (IEnumerable)Field(sharing,"remoteEntries"))
             {
                 object id=Property(entry,"Identity");
-                yield return new Collection {Identity=id,Version="",
-                    Name=Name((string)Property(id,"ChineseName"),(string)Property(id,"EnglishName")),
+                string zh=(string)Property(id,"ChineseName"),en=(string)Property(id,"EnglishName");
+                yield return new Collection {Identity=id,Version="",Chinese=zh,English=en,Name=Name(zh,en),
                     Author=(string)Property(id,"Author")};
             }
         }

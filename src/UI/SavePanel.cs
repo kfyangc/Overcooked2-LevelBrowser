@@ -7,9 +7,11 @@ namespace LevelBrowser
 {
     // The native input module remembers the last Selectable under the mouse,
     // even with Navigation.None. Details must never become a submit target.
-    internal sealed class PointerAction : MonoBehaviour, IPointerClickHandler
+    internal sealed class PointerAction : MonoBehaviour, IPointerDownHandler, IPointerClickHandler
     {
         internal Action Click;
+        // Claim the press before the parent T17Button. Only a matching release invokes Click.
+        public void OnPointerDown(PointerEventData data) { }
         public void OnPointerClick(PointerEventData data)
         {
             if (data.button==PointerEventData.InputButton.Left) Click?.Invoke();

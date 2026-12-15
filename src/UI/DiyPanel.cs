@@ -37,6 +37,7 @@ namespace LevelBrowser
             T17Text clearSearch;
             T17Text searchHint;
             string libraryQuery="", kitchenQuery="";
+            float searchAt=float.PositiveInfinity;
 
             static GameObject ButtonOf(T17Text title) => title.transform.parent.gameObject;
 
@@ -73,8 +74,11 @@ namespace LevelBrowser
                 search.targetGraphic=box;
                 search.textComponent=input;
                 search.placeholder=placeholder;
-                search.characterLimit=80;
+                search.characterLimit=0;
                 search.interactable=!browser.watching;
+                search.onValueChanged.AddListener(_=>{
+                    if (Diy&&search.isFocused) searchAt=Time.unscaledTime+.15f;
+                });
                 search.onEndEdit.AddListener(value=>Guard(()=>{
                     if (!Diy) return;
                     searchEnded=Time.frameCount;
@@ -113,7 +117,8 @@ namespace LevelBrowser
             void SearchDiy(string value)
             {
                 if (!Diy) return;
-                search.text=value;
+                searchAt=float.PositiveInfinity;
+                if (!search.isFocused) search.text=value;
                 Label(searchCaption,value.Length==0?searchHint.text:value);
                 if (openedSet==null)
                 {
@@ -131,6 +136,7 @@ namespace LevelBrowser
 
             void DisplayDiy(bool value)
             {
+                searchAt=float.PositiveInfinity;
                 Diy=value;
                 diyBar.SetActive(value);
                 search.gameObject.SetActive(value);
@@ -154,6 +160,7 @@ namespace LevelBrowser
                     CancelPreview();
                     DisplayDiy(false);
                     diyCards.Clear();
+                    cardPool.Clear();
                     shownRevision=-1;
                     resetMedals=true;
                     bound=null;
@@ -241,6 +248,9 @@ namespace LevelBrowser
 
             sealed class DiyCard
             {
+                internal T17Button button;
+                internal T17Text counter;
+                internal PanelGraphic pin;
                 internal Collection set;
                 internal Tile tile;
                 internal PanelGraphic face,photo,strip;
@@ -248,6 +258,9 @@ namespace LevelBrowser
                 internal Kitchen item;
                 internal Level level;
             }
+
+            readonly List<DiyCard> cardPool=new List<DiyCard>();
+            bool pooledStack,pooledRemote,pooledGuest;
 
             void ChangeFilter(int step)
             {
@@ -338,15 +351,13 @@ namespace LevelBrowser
                 c.title=Require<T17Text>(t,"Title");
                 Configure(c.title,24);
                 Place(c.title.transform,10,154,290,32);
-                Label(c.title,c.set.Name);
                 c.photo=Box(t,"Kitchen",8,y+7,PhotoWidth,126,11,Deep);
                 if (c.item!=null)
                 {
                     if (!browser.watching)
                     {
-                        bool pinned=browser.collectionPins.Contains(c.set.PinKey);
-                        var pin=Box(t,"Pin",256,34,39,39,14,pinned?Amber:Color.white,pinned?Rust:Ice);
-                        var ink=pinned?Color.white:Deep;
+                        var pin=c.pin=Box(t,"Pin",256,34,39,39,14,Deep);
+                        var ink=Color.white;
                         Box(pin.transform,"Head",11,7,17,4,2,ink);
                         Box(pin.transform,"Body",14,10,11,10,1,ink);
                         Box(pin.transform,"Base",9,18,21,5,2,ink);
@@ -354,24 +365,50 @@ namespace LevelBrowser
                         pin.raycastTarget=true;
                         pin.gameObject.AddComponent<PointerAction>().Click=()=>Guard(()=>ToggleCollection(c));
                     }
-                    var pill=Box(t,"Counter",217,111,78,34,12,new Color(.04f,.16f,.24f,.9f));
-                    TextAt(pill.transform,2,0,74,34,19,c.set.Items.Count+Local(" 关"," levels")).color=Color.white;
+                    var pill=Box(t,"Counter",175,111,120,34,12,new Color(.04f,.16f,.24f,.9f));
+                    c.counter=TextAt(pill.transform,3,0,114,34,19);
+                    c.counter.color=Color.white;
                 }
                 else TextAt(t,15,55,280,55,28,Local("仅队友安装","Team only")).color=Color.white;
                 c.strip=Box(t,"Status",7,186,296,28,9,Ice);
                 c.status=TextAt(c.strip.transform,3,0,290,28,19);
             }
 
+            void BindCollection(DiyCard c)
+            {
+                Label(c.title,c.set.Name);
+                if (c.pin)
+                {
+                    bool pinned=browser.collectionPins.Contains(c.set.PinKey);
+                    c.pin.Fill(pinned?Amber:Rgb(0x539bbf),pinned?Rust:Deep);
+                }
+                if (!c.counter) return;
+                int total=c.set.Items.Count;
+                Label(c.counter,libraryQuery.Length==0?total+Local(" 关"," levels"):
+                    c.set.Search(libraryQuery).Count+" / "+total+Local(" 关"," levels"));
+            }
+
             void RebuildDiy()
             {
                 CancelPreview();
                 bool keepFilter=Selected==ButtonOf(filterTitle);
+                bool editing=search.isFocused||Selected==search.gameObject;
                 Control="DIYLevel cards";
-                kitchens.ClearContents();
+                bool stack=openedSet==null;
+                bool remote=stack&&filter==5;
+                // Keep native grid indices fixed. Only the active prefix participates
+                // in layout and explicit navigation when search results shrink.
+                if (cardPool.Count==0||pooledStack!=stack||pooledRemote!=remote||pooledGuest!=browser.watching)
+                {
+                    kitchens.ClearContents();
+                    cardPool.Clear();
+                    pooledStack=stack;
+                    pooledRemote=remote;
+                    pooledGuest=browser.watching;
+                }
                 levels.Clear();
                 cards.Clear();
                 diyCards.Clear();
-                bool stack=openedSet==null;
                 ShowVersionTable(stack);
                 ButtonOf(backTitle).SetActive(!stack);
                 ButtonOf(filterTitle).SetActive(stack&&RemotePlayers()>0);
@@ -384,7 +421,7 @@ namespace LevelBrowser
                 Place(searchIcon.transform,1779,stack?77:155,57,57);
                 Label(searchHint,stack?Local("搜索关卡、关卡集或作者","Search levels, packs or authors"):
                     Local("搜索当前关卡集","Search this collection"));
-                search.text=stack?libraryQuery:kitchenQuery;
+                if (!editing) search.text=stack?libraryQuery:kitchenQuery;
                 Label(searchCaption,search.text.Length==0?searchHint.text:search.text);
                 var items=stack?null:openedSet.Search(kitchenQuery);
                 int count=stack?displayed.Count:items.Count;
@@ -393,31 +430,47 @@ namespace LevelBrowser
                 {
                     int n=i;
                     var set=openedSet??displayed[i];
-                    var c=new DiyCard {set=set,item=stack?(set.Items.Count==0?null:set.Items[0]):items[i]};
+                    bool create=i==cardPool.Count;
+                    var c=create?new DiyCard():cardPool[i];
+                    var item=stack?(set.Items.Count==0?null:set.Items[0]):items[i];
+                    if (!create&&c.item!=item) c.photo.Photo(null);
+                    c.set=set;
+                    c.item=item;
                     if (!stack) c.level=Level.FromKitchen(set,c.item);
                     diyCards.Add(c);
-                    var button=MakeButton(kitchens.m_ContentParent,"DiyCard_"+i,()=>{if (SelectDiy(n,c)) Confirm();});
-                    button.OnButtonSelect+=_=>Guard(()=>SelectDiy(n,c));
-                    button.OnButtonPointerEnter+=_=>Guard(()=>SelectDiy(n,c));
-                    levels.Add(button);
-                    if (stack) CreateCollectionCard(button,c);
+                    if (create)
+                    {
+                        var button=c.button=MakeButton(kitchens.m_ContentParent,"DiyCard_"+i,()=>{if (SelectDiy(n,c)) Confirm();});
+                        button.OnButtonSelect+=_=>Guard(()=>SelectDiy(n,c));
+                        button.OnButtonPointerEnter+=_=>Guard(()=>SelectDiy(n,c));
+                        if (stack) CreateCollectionCard(button,c);
+                        else
+                        {
+                            c.tile=CreateKitchenCard(button,c.level,()=>ToggleKitchen(c));
+                            c.photo=c.tile.photo;
+                        }
+                        kitchens.AddNewObject(button.gameObject);
+                        cardPool.Add(c);
+                    }
+                    levels.Add(c.button);
+                    c.button.gameObject.SetActive(true);
+                    if (stack) BindCollection(c);
                     else
                     {
-                        c.tile=CreateKitchenCard(button,c.level,()=>ToggleKitchen(c));
-                        c.photo=c.tile.photo;
+                        Label(c.tile.title,c.level.Name);
                         PaintHeart(c.tile.heart,browser.ActivePins.Contains(c.item.Key));
                     }
-                    kitchens.AddNewObject(button.gameObject);
                 }
+                for(int i=count;i<cardPool.Count;i++) cardPool[i].button.gameObject.SetActive(false);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(kitchens.m_ContentParent);
                 kitchens.ResetPosition();
-                kitchens.ResetSelection(true);
+                if (!editing&&count>0) kitchens.ResetSelection(true);
                 dirtyGrid=false;
                 HighlightDiy();
                 LinkColumns();
                 var focus=keepFilter&&ButtonOf(filterTitle).activeSelf?ButtonOf(filterTitle):
                     count>0?levels[diyIndex].gameObject:DiyGridUp().gameObject;
-                Owner.CachedEventSystem.SetSelectedGameObject(focus);
+                if (!editing) Owner.CachedEventSystem.SetSelectedGameObject(focus);
                 RevealCard(diyIndex,diyIndex/Columns*Pitch);
                 if (count==0)
                 {
@@ -565,6 +618,7 @@ namespace LevelBrowser
             {
                 Control="DIYLevel";
                 float now=Time.unscaledTime;
+                if (now>=searchAt&&string.IsNullOrEmpty(Input.compositionString)) SearchDiy(search.text.Trim());
                 if (now>=nextCheck&&library.Refresh()) { openedSet=null; dirtyGrid=true; retryAt.Clear(); }
                 if (openedSet==null&&(dirtyGrid||now>=nextCheck)) UpdateLibrary();
                 if (dirtyGrid) RebuildDiy();

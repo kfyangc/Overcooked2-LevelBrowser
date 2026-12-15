@@ -35,6 +35,18 @@ try {
     Assert-BrowserCheck ($calls -contains 'SlotUnchanged') 'Recheck storage before submitting a cached native slot'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
+    # T17StandaloneInputModule.ProcessMousePress only dispatches Click when the
+    # object that handled Down is the closest click handler on release.
+    $action = $plugin.GetType('LevelBrowser.PointerAction')
+    foreach ($factory in 'CreateHeart','CreateCollectionCard') {
+        $adds = ($panel.Methods | Where-Object Name -eq $factory).Body.Instructions.Operand.FullName
+        Assert-BrowserCheck ([bool]($adds -match 'AddComponent<LevelBrowser.PointerAction>')) "$factory uses the nested action"
+        $path = @($action,[T17Button])
+        $press = $path | Where-Object { [UnityEngine.EventSystems.IPointerDownHandler].IsAssignableFrom($_) } | Select-Object -First 1
+        $click = $path | Where-Object { [UnityEngine.EventSystems.IPointerClickHandler].IsAssignableFrom($_) } | Select-Object -First 1
+        if (!$press) { $press=$click }
+        Assert-BrowserCheck ($press -eq $click -and $click -eq $action) "$factory click dispatch (press=$press, release=$click)"
+    }
     $legendCalls=($panel.Methods | Where-Object Name -eq 'BindLegend').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($legendCalls -contains 'm_t17LegendText') -and ($legendCalls -notcontains 'TextAt') -and
         ($legendCalls -notcontains 'set_overrideSorting')) 'Shortcuts share the original legend without an overlay'
@@ -677,6 +689,17 @@ Assert-BrowserCheck ($search.Invoke($entrySet,@('night'))[0] -eq $items[1]) 'Fil
 Assert-BrowserCheck ($search.Invoke($entrySet,@('absent')).Count -eq 0) 'Empty kitchen search'
 Assert-BrowserCheck ($search.Invoke($entrySet,@('CHEF')).Count -eq 2) 'Author match preserves whole collection'
 Assert-BrowserCheck ($search.Invoke($entrySet,@('')).Count -eq 2) 'Clear restores all kitchens'
+$zhPack = [string][char]0x732b
+$zhLevel = [string][char]0x706b + [char]0x9505
+$entrySet.GetType().GetField('Chinese',$flags).SetValue($entrySet,$zhPack)
+$entrySet.GetType().GetField('English',$flags).SetValue($entrySet,'Cafe')
+$items[1].GetType().GetField('OtherName',$flags).SetValue($items[1],$zhLevel)
+$found = $search.Invoke($entrySet,@("  CHEF  $zhPack $zhLevel  "))
+Assert-BrowserCheck ($found.Count -eq 1 -and $found[0] -eq $items[1]) 'Combine author, Chinese pack and alternate kitchen title'
+Assert-BrowserCheck ($search.Invoke($entrySet,@("cafe $zhLevel NIGHT")).Count -eq 1) 'Search across both kitchen languages'
+Assert-BrowserCheck (!$match.Invoke($entrySet,@('morning midnight'))) 'Terms must match the same kitchen'
+Assert-BrowserCheck (!$match.Invoke($entrySet,@('huoguo')) -and !$match.Invoke($entrySet,@('hg'))) 'Match literal names only'
+Assert-BrowserCheck ($search.Invoke($entrySet,@('')).Count -eq 2) 'Combined searches preserve the source collection'
 [void]$available.Remove($entry)
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,0)).Count -eq 2) 'Hide unloaded kitchens'
 $available.Insert(0,$entry)
