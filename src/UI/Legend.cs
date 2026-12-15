@@ -21,6 +21,8 @@ namespace LevelBrowser
             Sprite[] originalOverrides,keyOverrides;
             Sprite keyF;
             Texture2D keyTexture;
+            bool keyFailed;
+            bool TextFavorite => keyboard&&keyFailed;
             enum Hint { None, Waiting, Mode, Host, Guest }
             Hint lastHint;
             bool lastKeyboard;
@@ -72,25 +74,57 @@ namespace LevelBrowser
                 return text;
             }
 
+            void CreateFavoriteKey()
+            {
+                var lookup=GameUtils.RequireManager<ControllerIconLookup>();
+                var e=lookup.GetIcon(ControlPadInput.Button.Y,ControllerIconLookup.IconContext.Bordered,
+                    ControllerIconLookup.DeviceContext.Keyboard);
+                if (!e||!e.texture||e.texture.name!="Keyboard_E"&&e.name!="Keyboard_E")
+                    throw new InvalidOperationException("Keyboard_E is unavailable");
+
+                // The native E texture has no CPU copy. Render its keycap to a
+                // small readable surface, replacing the bottom stroke with the
+                // strip of blank keycap directly above it.
+                const int size=128;
+                var previous=RenderTexture.active;
+                var target=RenderTexture.GetTemporary(size,size,0,RenderTextureFormat.ARGB32);
+                try
+                {
+                    Graphics.Blit(e.texture,target);
+                    RenderTexture.active=target;
+                    keyTexture=new Texture2D(size,size,TextureFormat.RGBA32,false);
+                    var bounds=new Rect(0,0,size,size);
+                    keyTexture.ReadPixels(bounds,0,0,false);
+                    keyTexture.ReadPixels(new Rect(55,56,32,12),55,44,false);
+                    keyTexture.Apply(false,true);
+                    keyF=Sprite.Create(keyTexture,bounds,new Vector2(.5f,.5f),e.pixelsPerUnit,0,SpriteMeshType.FullRect);
+                    if (!keyF) throw new InvalidOperationException("Could not create F key sprite");
+                }
+                finally
+                {
+                    RenderTexture.active=previous;
+                    RenderTexture.ReleaseTemporary(target);
+                }
+                var overrides=new Sprite[extendedButtons.Length];
+                Array.Copy(originalOverrides,overrides,Math.Min(originalOverrides.Length,overrides.Length));
+                overrides[Array.IndexOf(extendedButtons,ControlPadInput.Button.X)]=keyF;
+                keyOverrides=overrides;
+            }
+
             void ApplyDeviceIcons()
             {
-                if (keyboard&&keyOverrides==null)
+                if (keyboard&&keyOverrides==null&&!keyFailed)
                 {
-                    var lookup=GameUtils.RequireManager<ControllerIconLookup>();
-                    // The PC pack maps Y to E, but X to Ctrl. Reuse the 512px E
-                    // cap and replace its lower stroke with the blank strip above.
-                    var e=lookup.GetIcon(ControlPadInput.Button.Y,ControllerIconLookup.IconContext.Bordered,
-                        ControllerIconLookup.DeviceContext.Keyboard);
-                    keyTexture=Instantiate(e.texture);
-                    Graphics.CopyTexture(e.texture,0,0,220,224,128,48,keyTexture,0,0,220,176);
-                    keyF=Sprite.Create(keyTexture,e.rect,e.pivot/e.rect.width,e.pixelsPerUnit,0,SpriteMeshType.FullRect);
-                    keyOverrides=new Sprite[extendedButtons.Length];
-                    Array.Copy(originalOverrides,keyOverrides,Math.Min(originalOverrides.Length,keyOverrides.Length));
-                    keyOverrides[Array.IndexOf(extendedButtons,ControlPadInput.Button.X)]=keyF;
+                    try { CreateFavoriteKey(); }
+                    catch (Exception error)
+                    {
+                        keyFailed=true;
+                        browser.Logger.LogWarning("[Input] Using text for the F key. "+error);
+                    }
                 }
                 foreach (var hint in hints)
                 {
-                    Overrides.SetValue(hint,keyboard?keyOverrides:originalOverrides);
+                    Overrides.SetValue(hint,keyboard&&keyOverrides!=null?keyOverrides:originalOverrides);
                     hint.RefreshImage();
                 }
             }
@@ -113,7 +147,7 @@ namespace LevelBrowser
                 else if (state==Hint.Host||state==Hint.Guest)
                 {
                     string first=state==Hint.Guest?Local("跟随房主","Following host"):
-                        favoriteIcon+" "+Local("收藏","Favorite");
+                        (TextFavorite?"[F]":favoriteIcon)+" "+Local("收藏","Favorite");
                     hint=first+"  "+saveIcon+" "+Local("切换存档","Change save");
                 }
                 renderedLegend=hint.Length==0?originalLegend:originalLegend+"  "+hint;

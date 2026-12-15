@@ -103,9 +103,11 @@ namespace LevelBrowser
                 if (emptyFavorites.gameObject.activeSelf!=empty) emptyFavorites.gameObject.SetActive(empty);
                 if (empty)
                 {
-                    bool help=browser.pins.Count==0;
+                    bool help=browser.pins.Count==0&&!TextFavorite;
                     if (favoriteHelp.gameObject.activeSelf!=help) favoriteHelp.gameObject.SetActive(help);
-                    Label(emptyFavorites,help?"":Local("没有匹配的已加载关卡","No matching levels loaded"));
+                    Label(emptyFavorites,help?"":browser.pins.Count==0?
+                        Local("点击爱心或按 [F] 收藏关卡","Click a heart or press [F] to add a level"):
+                        Local("没有匹配的已加载关卡","No matching levels loaded"));
                 }
                 if (favoriteBar.activeSelf!=active)
                 {

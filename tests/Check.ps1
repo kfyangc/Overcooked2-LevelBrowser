@@ -51,7 +51,14 @@ try {
         Assert-BrowserCheck (($calls -contains 'IconLabel') -and ($calls -contains 'Key')) "$name uses native inline device icons"
     }
     $deviceIcons=($panel.Methods | Where-Object Name -eq 'ApplyDeviceIcons').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($deviceIcons -contains 'RefreshImage') -and ($deviceIcons -contains 'GetIcon')) 'Update inline images after device changes'
+    $createKey=($panel.Methods | Where-Object Name -eq 'CreateFavoriteKey').Body.Instructions.Operand.Name
+    $imageOps=@($deviceIcons)+@($createKey)
+    Assert-BrowserCheck (($imageOps -notcontains 'Instantiate') -and ($imageOps -notcontains 'CopyTexture')) 'Non-readable keyboard textures are never cloned on input changes'
+    Assert-BrowserCheck (($deviceIcons -contains 'RefreshImage') -and ($createKey -contains 'GetIcon')) 'Update inline images after device changes'
+    Assert-BrowserCheck (($createKey -contains 'Blit') -and ($createKey -contains 'ReadPixels') -and
+        ($createKey -contains 'ReleaseTemporary') -and ($createKey -contains 'Apply')) 'Build F from GPU pixels and release the temporary target'
+    $handlers=($panel.Methods | Where-Object Name -eq 'ApplyDeviceIcons').Body.ExceptionHandlers
+    Assert-BrowserCheck (($handlers.HandlerType -contains 'Catch') -and ($deviceIcons -contains 'LogWarning')) 'An icon failure is logged without closing the browser'
     foreach ($method in 'Hidden','DestroyPanel') {
         $owner=if ($method -eq 'Hidden') { $panel } else { $browser }
         Assert-BrowserCheck (($owner.Methods | Where-Object Name -eq $method).Body.Instructions.Operand.Name -contains 'ReleaseLegend') "$method releases legend changes"
