@@ -28,13 +28,22 @@ namespace LevelBrowser
             return times[slot].TryGetValue(Browser.SceneToken(kitchen.Scene),out result)?result:null;
         }
 
-        const string Suffix=".lb-times";
+        static string SurvivalPath(string path)
+        {
+            string name=Path.GetFileName(path);
+            for(int slot=0;slot<3;slot++)
+                if (string.Equals(name,"DIYLevel_SaveFile_"+slot+".save",StringComparison.OrdinalIgnoreCase))
+                    return Path.Combine(Path.GetDirectoryName(path),"DIYLevel_SaveFile_Survival_"+slot+".save");
+            throw new ArgumentException("Unexpected DIY save filename: "+name);
+        }
 
         static Dictionary<string,LevelScore> ReadTimes(string path)
         {
             var best=new Dictionary<string,LevelScore>();
-            if (!File.Exists(path+Suffix)) return best;
-            var lines=File.ReadAllLines(path+Suffix);
+            string file=SurvivalPath(path);
+            if (!File.Exists(file)) file=path+".lb-times";
+            if (!File.Exists(file)) return best;
+            var lines=File.ReadAllLines(file);
             // Recreating a deleted slot starts a new set of records.
             if (lines.Length==0||lines[0]!=File.GetCreationTimeUtc(path).Ticks.ToString()) return best;
             for(int i=1;i<lines.Length;i++)
@@ -53,11 +62,11 @@ namespace LevelBrowser
             var best=ReadTimes(path);
             string key=Browser.SceneToken(scene);
             LevelScore previous;
-            if (best.TryGetValue(key,out previous)&&previous.Seconds>=result.Seconds) return;
-            best[key]=result;
+            string file=SurvivalPath(path);
+            if (!best.TryGetValue(key,out previous)||previous.Seconds<result.Seconds) best[key]=result;
+            else if (File.Exists(file)) return;
             var lines=new List<string>{File.GetCreationTimeUtc(path).Ticks.ToString()};
             foreach(var entry in best) lines.Add(entry.Key+"|"+entry.Value.Encode());
-            string file=path+Suffix;
             File.WriteAllLines(file+".tmp",lines.ToArray());
             if (File.Exists(file)) File.Replace(file+".tmp",file,null);
             else File.Move(file+".tmp",file);

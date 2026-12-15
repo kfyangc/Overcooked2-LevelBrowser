@@ -489,9 +489,20 @@ foreach ($invalid in 't:0','t:-1','t:6000','t:123,4') {
 $timeStore=$plugin.GetType('LevelBrowser.DiyLibrary',$true)
 $writeTime=$timeStore.GetMethod('SaveTime',$flags)
 $readTimes=$timeStore.GetMethod('ReadTimes',$flags)
-$sampleSlot=[IO.Path]::GetTempFileName()
+$sampleDir=[IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))))
+$sampleSlot=[IO.Path]::Combine($sampleDir.FullName,'DIYLevel_SaveFile_0.save')
+$timeFile=[IO.Path]::Combine($sampleDir.FullName,'DIYLevel_SaveFile_Survival_0.save')
 try {
+    foreach ($slot in 0..2) {
+        $path=[IO.Path]::Combine($sampleDir.FullName,"DIYLevel_SaveFile_$slot.save")
+        $expected=[IO.Path]::Combine($sampleDir.FullName,"DIYLevel_SaveFile_Survival_$slot.save")
+        Assert-BrowserCheck ($timeStore.GetMethod('SurvivalPath',$flags).Invoke($null,@($path)) -eq $expected) "Survival file for DIY slot $slot"
+    }
     [IO.File]::WriteAllText($sampleSlot,'unchanged')
+    $id=$sceneToken.Invoke($null,@('test|scene'))
+    [IO.File]::WriteAllLines("$sampleSlot.lb-times",@([IO.File]::GetCreationTimeUtc($sampleSlot).Ticks.ToString(),"$id|t:90"))
+    $writeTime.Invoke($null,@($sampleSlot,'test|scene',$decodeScore.Invoke($null,@('t:60'))))
+    Assert-BrowserCheck ([IO.File]::ReadAllLines($timeFile)[1] -eq "$id|t:90") 'Carry over the old best even after a slower run'
     foreach ($seconds in 61,125,30) {
         $writeTime.Invoke($null,@($sampleSlot,'test|scene',$decodeScore.Invoke($null,@("t:$seconds"))))
     }
@@ -499,10 +510,12 @@ try {
     $id=$sceneToken.Invoke($null,@('test|scene'))
     Assert-BrowserCheck ($encodeScore.Invoke($savedTimes[$id],@()) -eq 't:125') 'DIY keeps the longest run across reloads'
     Assert-BrowserCheck ([IO.File]::ReadAllText($sampleSlot) -eq 'unchanged') 'DIY survival does not modify the original slot'
-    [IO.File]::WriteAllLines("$sampleSlot.lb-times",@('0',"$id|t:60"))
+    Assert-BrowserCheck ([IO.File]::ReadAllLines("$sampleSlot.lb-times")[1] -eq "$id|t:90") 'Keep legacy file intact'
+    [IO.File]::WriteAllLines($timeFile,@('0',"$id|t:60"))
     Assert-BrowserCheck ($readTimes.Invoke($null,@($sampleSlot)).Count -eq 0) 'Ignore survival times from a replaced slot'
 } finally {
-    foreach ($suffix in '','.lb-times','.lb-times.tmp') { [IO.File]::Delete($sampleSlot+$suffix) }
+    foreach ($file in $sampleSlot,"$sampleSlot.lb-times",$timeFile,"$timeFile.tmp") { [IO.File]::Delete($file) }
+    $sampleDir.Delete()
 }
 foreach ($example in @('0,0','1500,4','65534,3')) {
     $record=$decodeScore.Invoke($null,@($example))
