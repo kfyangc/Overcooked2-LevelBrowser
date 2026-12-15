@@ -242,6 +242,17 @@ namespace LevelBrowser
                 Control = "MapCanvas/GameOptions (FrontendOptionsMenu)";
                 var menu = clone.GetComponent<FrontendOptionsMenu>();
                 if (!menu) throw new InvalidOperationException("Missing " + Control);
+
+                // The original adjuster is a sibling in StartScreen, outside
+                // the cached hierarchy. Update reads its object's active state
+                // and Hide reads enabled even when calibration was never opened.
+                Control = "MapCanvas/GameOptions/SafeAreaAdjuster";
+                var area = new GameObject("SafeAreaAdjuster",typeof(RectTransform));
+                area.SetActive(false);
+                area.transform.SetParent(clone.transform,false);
+                var adjuster = area.AddComponent<SafeAreaAdjuster>();
+                adjuster.enabled = false;
+                AccessTools.Field(typeof(FrontendOptionsMenu),"m_SafeAreaAdjuster").SetValue(menu,adjuster);
                 return menu;
             }
 
@@ -664,7 +675,11 @@ namespace LevelBrowser
 
             internal void Deactivate()
             {
-                if (Menu && Menu.gameObject.activeSelf) Menu.ResetAndClose();
+                if (Menu && Menu.gameObject.activeSelf)
+                {
+                    Control = "FrontendOptionsMenu.ResetAndClose";
+                    Menu.ResetAndClose();
+                }
                 if (canvas) canvas.gameObject.SetActive(false);
             }
 

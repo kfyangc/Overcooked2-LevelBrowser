@@ -37,6 +37,16 @@ try {
         ($build.Operand -notcontains 'Friends') -and ($mapClone.Operand.Name -notcontains 'get_parent') -and
         ($mapClone.Operand -notcontains 'Friends')) 'Map browser does not depend on frontend siblings'
     Assert-BrowserCheck (($mapClone | Where-Object { $_.Operand.Name -eq 'Instantiate' }).Operand.GenericArguments.Name -eq 'GameObject') 'Map browser clones the template object before resolving its menu component'
+    # The native menu dereferences this sibling on every Update and on Hide.
+    # It disappears with StartScreen, so the map clone needs its own binding.
+    $adjuster = $asm.GetType('FrontendOptionsMenu').GetField('m_SafeAreaAdjuster',$flags)
+    Assert-BrowserCheck ($adjuster.FieldType.Name -eq 'SafeAreaAdjuster' -and
+        ($mapClone.Operand -contains $adjuster.Name) -and ($mapClone.Operand.Name -contains 'SetValue')) 'Map menu rebinds the external safe area reference'
+    $addAdjuster = $mapClone | Where-Object { $_.Operand.Name -eq 'AddComponent' -and $_.Operand.GenericArguments.Name -eq 'SafeAreaAdjuster' }
+    $disabled = $mapClone | Where-Object { $_.Operand.Name -eq 'set_enabled' -and $_.Previous.OpCode.Name -eq 'ldc.i4.0' }
+    $inactive = $mapClone | Where-Object { $_.Operand.Name -eq 'SetActive' -and $_.Previous.OpCode.Name -eq 'ldc.i4.0' }
+    Assert-BrowserCheck ($inactive -and $addAdjuster -and $disabled -and
+        $inactive.Offset -lt $addAdjuster.Offset -and $addAdjuster.Offset -lt $disabled.Offset) 'Map safe area stays inactive on Update and disabled on Hide'
     $layout = @{}
     foreach ($field in $panel.Fields) {
         if ($field.HasConstant) { $layout[$field.Name] = $field.Constant }
