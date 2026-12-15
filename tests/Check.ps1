@@ -62,6 +62,8 @@ try {
     Assert-BrowserCheck (($hintCalls -contains 'keyboard') -and ($hintCalls -contains 'CheckMarkup') -and
         ($hintCalls -notcontains 'SetNonLocalizedText')) 'Keep native legend localization and device markup'
     $deviceCalls=($panel.Methods | Where-Object Name -eq 'SyncInput').Body.Instructions.Operand.Name
+    $releaseCalls=($panel.Methods | Where-Object Name -eq 'ReleaseLegend').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($deviceCalls -contains 'RestoreLegendSize') -and ($releaseCalls -contains 'RestoreLegendSize')) 'Native dialogs and closing the browser restore the original legend dimensions'
     foreach ($required in 'HasAnyOpenDialogs','GetPadForPlayer','IsKeyboard','SetEventSystem','LinkColumns',
             'LinkOptions','SetLocalisedTextCatchAll','Convert','ApplyDeviceIcons') {
         Assert-BrowserCheck ($deviceCalls -contains $required) "Switching 1P restores browser input and legend using $required"
@@ -315,6 +317,11 @@ $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',
 $stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
 $tabState=$plugin.GetType('LevelBrowser.Browser').GetMethod('ResolveTab',$flags)
 $wall=$plugin.GetType('LevelBrowser.Browser+NativePanel')
+$fitLegend=$wall.GetMethod('LegendFit',$flags)
+foreach ($case in @(@(720,0,1),@(845,0,1),@(1020,175,1),@(1600,755,1),@(2000,755,0.8))) {
+    $fit=$fitLegend.Invoke($null,@([single]$case[0],[single]845,[single]1600))
+    Assert-BrowserCheck ($fit.x -eq $case[1] -and [Math]::Abs($fit.y-$case[2]) -lt 0.0001) "Legend width $($case[0]) expands the bar before scaling"
+}
 $stroke=$wall.GetMethod('FavoriteStroke',$flags)
 Assert-BrowserCheck ($stroke.Invoke($null,@(50,45)) -and $stroke.Invoke($null,@(84,95)) -and
     $stroke.Invoke($null,@(76,73)) -and !$stroke.Invoke($null,@(84,73))) 'F has a tall stem and a shorter middle arm'

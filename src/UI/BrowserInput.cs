@@ -25,6 +25,8 @@ namespace LevelBrowser
                 if (!events||user==null||pad==ControlPadInput.PadNum.Count||
                     T17DialogBoxManager.HasAnyOpenDialogs()||events.IsDisabled())
                 {
+                    if (legend&&(legend.m_LocalizationTag!=legendTag||legend.text!=renderedLegend))
+                        RestoreLegendSize();
                     interrupted=true;
                     return false;
                 }

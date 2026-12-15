@@ -26,6 +26,11 @@ namespace LevelBrowser
             enum Hint { None, Waiting, Host, Guest, Pin, Unpin }
             Hint lastHint;
             bool lastKeyboard,lastCollectionBack;
+            RectTransform legendBackground;
+            float originalRight,originalPivot;
+            Vector3 originalScale;
+            int legendWidth,legendHeight;
+            bool measureAgain;
 
             void BindLegend(RectTransform board)
             {
@@ -43,6 +48,11 @@ namespace LevelBrowser
                     strip.SetActive(true);
                     legend=Require<T17Text>(strip.transform,"Text");
                 }
+                var holder=legend.transform.parent;
+                legendBackground=(holder.name=="Holder"?holder.parent:holder).Find("Background") as RectTransform;
+                if (legendBackground) originalRight=legendBackground.offsetMax.x;
+                originalScale=legend.rectTransform.localScale;
+                originalPivot=legend.rectTransform.pivot.x;
                 icons=legend.GetComponent<EmbeddedDeviceIconTextLookup>();
                 var field=AccessTools.Field(typeof(EmbeddedDeviceIconTextLookup),"m_buttons");
                 originalButtons=(ControlPadInput.Button[])field.GetValue(icons);
@@ -138,9 +148,59 @@ namespace LevelBrowser
                 }
             }
 
+            // Both widths are measured from the text's left edge, after the back arrow.
+            static Vector2 LegendFit(float width,float available,float limit)
+            {
+                float extra=Math.Max(0,Math.Min(width,limit)-available);
+                float scale=width>limit&&limit>0?limit/width:1;
+                return new Vector2(extra,scale);
+            }
+
+            void SizeLegend(float extra,float scale)
+            {
+                if (legendBackground)
+                {
+                    var edge=legendBackground.offsetMax;
+                    edge.x=originalRight+extra;
+                    legendBackground.offsetMax=edge;
+                }
+                var text=legend.rectTransform;
+                // The stock horizontal layout uses the pivot to position its children.
+                // Keep the left edge fixed when scaling the text and its icon children.
+                float pivot=scale<1?0:originalPivot;
+                if (text.pivot.x!=pivot)
+                {
+                    float shift=(pivot-text.pivot.x)*text.rect.width;
+                    text.pivot=new Vector2(pivot,text.pivot.y);
+                    text.anchoredPosition+=Vector2.right*shift;
+                }
+                text.localScale=new Vector3(originalScale.x*scale,originalScale.y*scale,originalScale.z);
+            }
+
+            void FitLegend()
+            {
+                var text=legend.rectTransform;
+                float available=text.rect.width,limit=available;
+                if (legendBackground&&legend.canvas)
+                {
+                    var bg=legendBackground;
+                    var root=(RectTransform)legend.canvas.rootCanvas.transform;
+                    float left=bg.InverseTransformPoint(text.TransformPoint(new Vector3(text.rect.xMin,0,0))).x;
+                    float right=bg.InverseTransformPoint(root.TransformPoint(new Vector3(root.rect.xMax,0,0))).x;
+                    float existing=bg.offsetMax.x-originalRight;
+                    available=bg.rect.xMax-existing-left-32;
+                    limit=right-left-32-48;
+                }
+                var fit=LegendFit(legend.preferredWidth,available,limit);
+                SizeLegend(fit.x,fit.y);
+                legendWidth=Screen.width;
+                legendHeight=Screen.height;
+            }
+
             void RefreshShortcuts()
             {
-                if (!legend||legend.m_LocalizationTag!=legendTag) return;
+                if (!legend) return;
+                if (legend.m_LocalizationTag!=legendTag) { RestoreLegendSize(); return; }
                 var state=browser.Frozen||Typing?Hint.None:
                     browser.SlotSubmitted?Hint.Waiting:
                     Selected==modeButton.gameObject?Hint.None:
@@ -150,7 +210,15 @@ namespace LevelBrowser
                     browser.watching?Hint.Guest:Hint.Host;
                 bool collectionBack=Diy&&openedSet!=null&&!browser.watching&&!browser.Frozen&&!Typing&&Selected!=modeButton.gameObject;
                 if (legend.text!=renderedLegend) originalLegend=legend.text;
-                else if (lastHint==state&&lastKeyboard==keyboard&&lastCollectionBack==collectionBack) return;
+                else if (lastHint==state&&lastKeyboard==keyboard&&lastCollectionBack==collectionBack)
+                {
+                    if (measureAgain||legendWidth!=Screen.width||legendHeight!=Screen.height)
+                    {
+                        measureAgain=false;
+                        FitLegend();
+                    }
+                    return;
+                }
                 lastCollectionBack=collectionBack;
                 lastHint=state;
                 lastKeyboard=keyboard;
@@ -170,10 +238,20 @@ namespace LevelBrowser
                 // Keep the native localization tag and A/B markup intact.
                 legend.text=renderedLegend;
                 legend.CheckMarkup();
+                FitLegend();
+                measureAgain=true; // Recheck after the native layout pass.
+            }
+
+            void RestoreLegendSize()
+            {
+                if (!legend||legendWidth==0) return;
+                SizeLegend(0,1);
+                legendWidth=0;
             }
 
             internal void ReleaseLegend()
             {
+                RestoreLegendSize();
                 if (legend&&renderedLegend!=null&&legend.text==renderedLegend)
                 {
                     legend.text=originalLegend;
