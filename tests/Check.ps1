@@ -184,6 +184,58 @@ Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return r
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
 $stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
+$nextMode=$plugin.GetType('LevelBrowser.Browser').GetMethod('NextMode',$flags)
+Assert-BrowserCheck ($nextMode.Invoke($null,@(7,[GameModes.Kind]::Campaign)) -eq [GameModes.Kind]::Practice) 'Normal to practice'
+Assert-BrowserCheck ($nextMode.Invoke($null,@(5,[GameModes.Kind]::Campaign)) -eq [GameModes.Kind]::Survival) 'Skip an unsupported official mode'
+Assert-BrowserCheck ($nextMode.Invoke($null,@(1,[GameModes.Kind]::Campaign)) -eq [GameModes.Kind]::Campaign) 'Fixed normal mode'
+$setting=$plugin.GetType('LevelBrowser.Browser').GetMethod('ReadSetting',$flags)
+foreach ($value in 0..2) {
+    Assert-BrowserCheck ($setting.Invoke($null,@("@:$value")) -eq $value -and
+        $setting.Invoke($null,@("#:$value")) -eq $value) "Guest reads host DIY mode and slot $value"
+}
+foreach ($invalid in @('@:3','@:','#:10','@:-1','a:0','')) {
+    Assert-BrowserCheck ($setting.Invoke($null,@($invalid)) -eq -1) "Ignore malformed DIY setting '$invalid'"
+}
+
+# Test the optional plugin boundary without loading BepInEx plugins into Unity.
+Add-Type -ReferencedAssemblies "$managed/Assembly-CSharp.dll" -TypeDefinition @'
+public class ModeTestPlugin {
+    internal readonly Modes Gameplay = new Modes();
+    public static bool Allowed;
+    internal class Modes {
+        internal GameModes.Kind Selection { get; private set; }
+        internal static bool CanChoose() { return Allowed; }
+        internal void Cycle() { Selection = (GameModes.Kind)(((int)Selection + 1) % 3); }
+    }
+    public string levelType = "Campaign";
+    public ModeTestPlugin config_1p, config_2p;
+    public int[] scriptedRecipes;
+}
+'@
+$provider=[ModeTestPlugin]::new()
+$bridge=$plugin.GetType('LevelBrowser.DiyModes',$true)
+$control=[Activator]::CreateInstance($bridge,$flags,$null,@($provider),$null)
+$cycle=$bridge.GetMethod('Cycle',$flags)
+$selection=$bridge.GetProperty('Selection',$flags)
+Assert-BrowserCheck ($bridge.GetProperty('Available',$flags).GetValue($control,$null)) 'Bind optional mode provider'
+$cycle.Invoke($control,@())
+Assert-BrowserCheck ([int]$selection.GetValue($control,$null) -eq 0) 'Respect provider role restrictions'
+[ModeTestPlugin]::Allowed=$true
+foreach ($kind in @(1,2,0)) {
+    $cycle.Invoke($control,@())
+    Assert-BrowserCheck ([int]$selection.GetValue($control,$null) -eq $kind) "Cycle DIY mode to $kind"
+}
+$allowed=$bridge.GetMethod('AllowsVariants',$flags)
+$provider.config_1p=[ModeTestPlugin]::new()
+$provider.config_2p=[ModeTestPlugin]::new()
+$provider.config_2p.scriptedRecipes=@(1)
+Assert-BrowserCheck ($allowed.Invoke($null,@($provider,1)) -and !$allowed.Invoke($null,@($provider,2))) 'DIY support depends on player-specific recipes'
+foreach ($type in @('Horde','Dynamic')) {
+    $provider.levelType=$type
+    Assert-BrowserCheck (!$allowed.Invoke($null,@($provider,1))) "Do not offer practice for $type"
+}
+$absent=[Activator]::CreateInstance($bridge,$flags,$null,@([object]::new()),$null)
+Assert-BrowserCheck (!$bridge.GetProperty('CanChoose',$flags).GetValue($absent,$null)) 'Unavailable provider disables the switch'
 foreach ($count in @(2,3,6)) {
     Assert-BrowserCheck ($stepTab.Invoke($null,@(0,-1,$count)) -eq $count-1) "Wrap left within $count tabs"
     $lastTab=$count-1

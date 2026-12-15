@@ -14,18 +14,6 @@ namespace LevelBrowser
             new[] { typeof(uint), typeof(uint), typeof(GameState), typeof(GameState) });
         Kind mode;
 
-        void CycleMode()
-        {
-            if (CampaignLevel == null) return;
-            for (int i = 1; i <= 3; i++)
-            {
-                var next = (Kind)(((int)mode+i)%3);
-                if (!MaskUtils.HasFlag(CampaignLevel.Scene.m_supportedGameModes, next)) continue;
-                mode = next;
-                break;
-            }
-        }
-
         [HarmonyPatch(typeof(SaveSlotElement), "ServerLoadCampaign")]
         static class Launch
         {

@@ -162,8 +162,6 @@ namespace LevelBrowser
                         ShowVersionTable(false);
                         resetMedals=true;
                         shownRevision=-1;
-                        ButtonOf(slotTitle).SetActive(true);
-                        ButtonOf(modeTitle).SetActive(true);
                     }
                     return false;
                 }
@@ -172,8 +170,6 @@ namespace LevelBrowser
                     favoriteKitchen=row;
                     warning=null;
                     checkScoresAt=0;
-                    ButtonOf(slotTitle).SetActive(false);
-                    ButtonOf(modeTitle).SetActive(false);
                 }
                 if (Time.unscaledTime>=checkScoresAt)
                 {

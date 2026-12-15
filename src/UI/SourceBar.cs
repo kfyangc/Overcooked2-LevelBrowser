@@ -41,7 +41,7 @@ namespace LevelBrowser
                 button.OnButtonPointerEnter+=_=>hover=true;
                 button.OnButtonPointerExit+=_=>hover=false;
                 paintTabs.Add(()=>{
-                    if (!button.gameObject.activeSelf) { focus=hover=false; return; }
+                    if (!button.gameObject.activeInHierarchy) { focus=hover=false; return; }
                     bool selected=active(),hot=focus||hover;
                     bool orange=primary&&selected;
                     bool blue=primary||selected;
@@ -122,12 +122,17 @@ namespace LevelBrowser
                 return button;
             }
 
+            int shortcutState=-1;
             void RefreshShortcuts()
             {
+                bool filter=Diy&&openedSet==null&&RemotePlayers()>0;
+                int state=browser.watching?16:Source+(filter?4:0)+(browser.Target!=null?8:0);
+                if (shortcutState==state) return;
+                shortcutState=state;
                 if (browser.watching) { Label(shortcut,Local("跟随房主","Following host")); return; }
                 string hint="Q / E  "+Local("分类","Category");
                 if (Source==1) hint+="      LB / RB  DLC";
-                else if (!Diy || (openedSet==null&&RemotePlayers()>0)) hint+="      LB / RB  "+Local("筛选","Filter");
+                else if (!Diy || filter) hint+="      LB / RB  "+Local("筛选","Filter");
                 if (browser.Target!=null) hint+="      F / X  "+Words.Get(1);
                 Label(shortcut,hint);
             }

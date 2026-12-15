@@ -11,6 +11,15 @@ namespace LevelBrowser
         // other machine. Resolve the host key against the local catalog.
         readonly Dictionary<string,int> diyStars=new Dictionary<string,int>();
 
+        int hostDiyMode=-1,hostDiySlot=-1;
+
+        // Scene tokens are base64. Reserved non-base64 markers keep the old
+        // three-field message readable by peers that only understand stars.
+        internal static int ReadSetting(string entry)
+        {
+            return entry.Length==3&&(entry[0]=='@'||entry[0]=='#')&&entry[1]==':'&&entry[2]>='0'&&entry[2]<='2'?entry[2]-'0':-1;
+        }
+
         internal static string SceneToken(string scene) =>
             Convert.ToBase64String(Encoding.UTF8.GetBytes(scene));
 
@@ -24,8 +33,11 @@ namespace LevelBrowser
             var set=diyCatalog.Sets.Find(s=>s.Items.Exists(k=>k.Key==parts[1]));
             if (set==null) return false;
             diyStars.Clear();
+            hostDiyMode=hostDiySlot=-1;
             foreach (var entry in parts[2].Split(','))
             {
+                if (entry.StartsWith("@:",StringComparison.Ordinal)) { hostDiyMode=ReadSetting(entry); continue; }
+                if (entry.StartsWith("#:",StringComparison.Ordinal)) { hostDiySlot=ReadSetting(entry); continue; }
                 int pos=entry.IndexOf(':');
                 if (pos<=0||pos!=entry.Length-2) continue;
                 int n=entry[pos+1]-'0';
@@ -57,6 +69,7 @@ namespace LevelBrowser
                     return set==null||set.Items.Count==0?"":"C|"+set.Items[0].Key+"|";
                 }
                 var result=new StringBuilder("D|"+level.Key+"|");
+                result.Append("@:").Append(DiyModeIndex(level)).Append(",#:").Append(browser.LocalSlot(level.StorageId)).Append(',');
                 foreach(var item in level.DiySet.Items)
                 {
                     var token=SceneToken(item.Scene);

@@ -43,6 +43,7 @@ namespace LevelBrowser
         readonly MethodInfo select, preview;
         readonly FieldInfo boundImage, boundKey;
         readonly object sharing, scores;
+        internal readonly DiyModes Modes;
         readonly Type identityType;
         readonly MethodInfo capture, read, getScores, scoreKey, resolve;
         readonly PropertyInfo players;
@@ -72,6 +73,7 @@ namespace LevelBrowser
             }
             BepInEx.PluginInfo info;
             if (!Chainloader.PluginInfos.TryGetValue("com.ch3ngyz.plugin.diylevel.sorting",out info)) return;
+            Modes=new DiyModes(info.Instance);
             sharing=Field(info.Instance,"MapSharing");
             scores=Field(info.Instance,"SaveScores");
             var mod=sharing.GetType().Assembly;

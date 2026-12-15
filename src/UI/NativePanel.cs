@@ -420,6 +420,7 @@ namespace LevelBrowser
                 slotTitle=TextAt(hostSlot.transform,10,0,404,57,25);
                 slotTitle.color=Color.white;
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode);
+                modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
             }
 
             void ShowScores(Level level)
@@ -697,6 +698,7 @@ namespace LevelBrowser
                 RefreshContent();
                 if (!open) return;
                 foreach (var paint in paintTabs) paint();
+                RefreshLevelControls();
                 RefreshShortcuts();
                 RefreshSlots();
             }
@@ -736,13 +738,11 @@ namespace LevelBrowser
                     shownPlayers=playerCount;
                     Label(heading,current==null?Words.Get(1):current.Pack.Name+"  "+current.Name);
                     Label(note,current==null?"":state.Locked?Hint(current,state):Words.Get(5));
-                    Label(slotTitle,current==null?"":DiyLibrary.Local("房主档 ","Host ")+(state.Slot+1)+"    ★ "+state.Total);
                     bool blocked=current==null || state.Locked || b.watching;
                     PaintEnter(blocked);
                     Label(enterTitle,current==null?"":state.Locked?Words.Get(2):Words.Get(7));
                 }
                 ShowScores(current);
-                Label(modeTitle,"Y   "+Words.Get(10+(int)b.mode));
             }
         }
     }

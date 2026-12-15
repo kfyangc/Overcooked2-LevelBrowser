@@ -100,8 +100,6 @@ namespace LevelBrowser
                 search.gameObject.SetActive(value);
                 ButtonOf(clearSearch).SetActive(value);
                 for(int i=1;i<packs.Count;i++) packs[i].gameObject.SetActive(!value);
-                ButtonOf(slotTitle).SetActive(!value);
-                ButtonOf(modeTitle).SetActive(!value);
                 ShowVersionTable(value);
             }
 
@@ -443,7 +441,14 @@ namespace LevelBrowser
             {
                 Label(heading,level.Name);
                 if (warning==null||Time.unscaledTime>warningUntil)
-                    Label(note,level.DiySet.Name+"  ·  "+report.Status);
+                {
+                    string hint=level.DiySet.Name+"  ·  "+report.Status;
+                    if (!browser.watching&&(library.Modes==null||!library.Modes.Available))
+                        hint+=Local("  ·  切换模式需体验优化","  ·  Modes require Experience");
+                    else if (DiyModeIndex(level)>0)
+                        hint+=Local("  ·  仅普通厨房支持","  ·  Standard kitchens only");
+                    Label(note,hint);
+                }
                 diyBlock=report.Blocked?report.Status:null;
                 ShowScores(level);
             }
