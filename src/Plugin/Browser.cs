@@ -16,7 +16,7 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.20")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.21")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -153,7 +153,7 @@ namespace LevelBrowser
                 }
                 return;
             }
-            Logger.LogInfo("Story button not found. Use F8 on the main menu.");
+            Logger.LogWarning("[Entry] Could not install the browser entry. Story menu 4Options/Load Game button not found.");
         }
 
         void Open(string restoreKey = null)
@@ -247,7 +247,6 @@ namespace LevelBrowser
                             " picker="+(selecting!=null)+" host="+Host+" dialogs="+T17DialogBoxManager.HasAnyOpenDialogs());
                     }
                 }
-                else if (!selecting && Input.GetKeyDown(KeyCode.F8) && !root.IsChildMenuOpen()) Open();
                 return;
             }
             if (Time.frameCount == opened) return;
