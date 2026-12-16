@@ -29,11 +29,11 @@ namespace LevelBrowser
                 {
                     Words.Get(Word.ModDependencies),
                     "BepInEx",
-                    Words.Get(Word.ModDiyLevel),
-                    Words.Get(Word.ModRuntime),
-                    Words.Get(Word.ModFastInit),
-                    Words.Get(Word.ModDisconnectFix),
-                    Words.Get(Word.ModLevelBrowser)
+                    "DIYLevel",
+                    "Runtime",
+                    "FastInit",
+                    "Multipart\nMessageFix",
+                    "LevelBrowser"
                 };
                 var t = versionTable.transform;
                 for (int row = 0; row < titles.Length; row++)

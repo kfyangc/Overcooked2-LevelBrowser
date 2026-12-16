@@ -149,7 +149,7 @@ namespace LevelBrowser
                 Label(status,summary.TrimEnd());
                 string unavailable=level.IsDiy?diyBlock:b.Card(level).Locked?Words.Get(Word.Locked):null;
                 if (b.preparing) Label(enterTitle,b.waitingFor==0?Words.Get(Word.Preparing):
-                    Words.Format(Word.WaitingForPlayerCancel,b.waitingFor));
+                    Words.Format(Word.WaitingForPlayer,b.waitingFor));
                 else if (b.watching) Label(enterTitle,b.SlotSubmitted?Words.Get(Word.ReadyWaiting):
                     !approved?Words.Get(Word.ConfirmYourSlot):Words.Get(Word.FollowingHost));
                 else Label(enterTitle,!approved?Words.Get(Word.ChooseSave):unavailable??Words.Get(Word.Select));

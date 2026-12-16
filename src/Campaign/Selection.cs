@@ -8,6 +8,7 @@ namespace LevelBrowser
     {
         SelectSaveDialog selecting;
         Level pending;
+        LaunchRequest pendingLaunch;
         bool guestAuto;
         bool invokingDiy, pickerShown;
         CanvasGroup masked;
@@ -59,6 +60,7 @@ namespace LevelBrowser
             SetPicker(null);
             selecting=null;
             pending=null;
+            pendingLaunch=null;
             pickerShown=false;
         }
 
@@ -73,6 +75,7 @@ namespace LevelBrowser
                 SetPicker(launch);
                 if (level.IsDiy)
                 {
+                    pendingLaunch=launch;
                     invokingDiy=true;
                     diyCatalog.Launch(level.Kitchen,root);
                 }

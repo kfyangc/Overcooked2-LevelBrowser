@@ -36,7 +36,7 @@ internal enum Word
     PeerReady,
     PeerPending,
     Preparing,
-    WaitingForPlayerCancel,
+    WaitingForPlayer,
     ReadyWaiting,
     ConfirmYourSlot,
     FollowingHost,
@@ -57,11 +57,6 @@ internal enum Word
     FavoriteHelp,
     NoMatchingLevelsLoaded,
     ModDependencies,
-    ModDiyLevel,
-    ModRuntime,
-    ModFastInit,
-    ModDisconnectFix,
-    ModLevelBrowser,
     VersionLegend,
     Missing,
     ConfirmAgain,
@@ -73,6 +68,7 @@ internal enum Word
     FilterTeamOnly,
     TeamOnlyCard,
     LevelCount,
+    OneLevel,
     LevelRatio,
     SearchLibraryHint,
     SearchCollectionHint,
@@ -85,6 +81,7 @@ internal enum Word
     HostMissing,
     BrowseLevels,
     MissingCollection,
+    MissingKitchen,
     Syncing,
     VersionMismatch,
     CheckVersion,
@@ -170,8 +167,8 @@ internal static class Words
         new[] { "…", "…", "…", "…", "…", "…", "…", "…", "待定", "待機", "대기", "待定" },
         // Preparing
         new[] { "Preparing", "Préparation", "Preparazione", "Vorbereitung", "Preparando", "Подготовка", "Preparando", "Przygotowanie", "正在准备", "準備中", "준비 중", "正在準備" },
-        // WaitingForPlayerCancel
-        new[] { "Waiting for {0}P · B Cancel", "Attente {0}P · B Annuler", "Attesa {0}P · B Annulla", "Warte auf {0}P · B Abbruch", "Esperando a {0}P · B Cancelar", "Ждём {0}P · B Отмена", "Aguardando {0}P · B Cancelar", "Czekanie na {0}P · B Anuluj", "等待 {0}P · B 取消", "{0}P 待機中 · B キャンセル", "{0}P 대기 중 · B 취소", "等待 {0}P · B 取消" },
+        // WaitingForPlayer
+        new[] { "Waiting for {0}P", "Attente {0}P", "Attesa {0}P", "Warte auf {0}P", "Esperando a {0}P", "Ждём {0}P", "Aguardando {0}P", "Czekanie na {0}P", "等待 {0}P", "{0}P 待機中", "{0}P 대기 중", "等待 {0}P" },
         // ReadyWaiting
         new[] { "Ready · Waiting", "Prêt · En attente", "Pronto · In attesa", "Bereit · Warten", "Listo · Esperando", "Готов · Ожидание", "Pronto · Aguardando", "Gotowy · Czekanie", "已准备，等待房主", "準備完了・ホスト待ち", "준비 완료 · 호스트 대기", "已準備，等待房主" },
         // ConfirmYourSlot
@@ -212,16 +209,6 @@ internal static class Words
         new[] { "No matching levels loaded", "Aucun niveau correspondant chargé", "Nessun livello corrispondente caricato", "Keine passenden Level geladen", "No hay niveles coincidentes cargados", "Подходящие уровни не загружены", "Nenhuma fase correspondente carregada", "Brak załadowanych pasujących poziomów", "没有匹配的已加载关卡", "一致する読み込み済みステージがありません", "일치하는 불러온 스테이지가 없습니다", "沒有符合的已載入關卡" },
         // ModDependencies
         new[] { "Dependencies", "Prérequis", "Requisiti", "Abhängigkeiten", "Requisitos", "Зависимости", "Requisitos", "Zależności", "依赖", "前提", "필수 모드", "依賴" },
-        // ModDiyLevel
-        new[] { "Custom Levels", "Niveaux perso.", "Livelli pers.", "Eigene Level", "Niveles propios", "Свои уровни", "Níveis custom.", "Własne poziomy", "自制关卡", "カスタムレベル", "커스텀 레벨", "自製關卡" },
-        // ModRuntime
-        new[] { "Web Add-on", "Ext. Web", "Est. Web", "Web-Zusatz", "Ext. Web", "Веб-доп.", "Ext. Web", "Dodatek Web", "Web 前置", "Web用拡張", "Web 확장 팩", "Web 前置" },
-        // ModFastInit
-        new[] { "Fast Loading", "Charg. rapide", "Caric. rapido", "Schnellladen", "Carga rápida", "Быстрая загр.", "Carga rápida", "Szybkie wczyt.", "快速载入", "高速読み込み", "빠른 로딩", "快速載入" },
-        // ModDisconnectFix
-        new[] { "Disconnect Fix", "Anti-déco", "Fix disconn.", "Abbruchfix", "Fix desconex.", "Фикс обрывов", "Fix de quedas", "Fix rozłączeń", "修复掉线", "切断対策", "연결 끊김 수정", "修復斷線" },
-        // ModLevelBrowser
-        new[] { "Level Browser", "Sélecteur", "Selettore", "Level-Auswahl", "Selector", "Выбор уровней", "Seletor", "Wybór poziomów", "厨房速选", "キッチン一覧", "주방 선택", "廚房速選" },
         // VersionLegend
         new[] { "Amber = different    Red = missing    ? = unknown", "Jaune = différent    Rouge = absent    ? = inconnu", "Giallo = diverso    Rosso = mancante    ? = ignoto", "Gelb = anders    Rot = fehlt    ? = unbekannt", "Ámbar = distinto    Rojo = falta    ? = desconocido", "Жёлт. = разная    Красн. = нет    ? = неизвестно", "Âmbar = diferente    Verm. = ausente    ? = desconhecido", "Żółty = inna    Czerw. = brak    ? = nieznana", "黄色  版本不同     红色  未安装     ?  未上报", "黄 = バージョン違い    赤 = 未導入    ? = 不明", "노랑 = 버전 다름    빨강 = 미설치    ? = 미확인", "黃色  版本不同     紅色  未安裝     ?  未回報" },
         // Missing
@@ -244,6 +231,8 @@ internal static class Words
         new[] { "Team only", "Équipe seulement", "Solo squadra", "Nur im Team", "Solo equipo", "Только у команды", "Só na equipe", "Tylko w zespole", "仅队友安装", "仲間のみ導入", "팀원만 설치됨", "僅隊友安裝" },
         // LevelCount
         new[] { "{0} levels", "{0} niveaux", "{0} livelli", "{0} Level", "{0} niveles", "{0} ур.", "{0} fases", "{0} poz.", "{0} 关", "{0} ステージ", "{0} 스테이지", "{0} 關" },
+        // OneLevel
+        new[] { "{0} level", "{0} niveau", "{0} livello", "{0} Level", "{0} nivel", "{0} уровень", "{0} fase", "{0} poziom", "{0} 关", "{0} ステージ", "{0} 스테이지", "{0} 關" },
         // LevelRatio
         new[] { "{0} / {1} levels", "{0} / {1} niveaux", "{0} / {1} livelli", "{0} / {1} Level", "{0} / {1} niveles", "{0} / {1} ур.", "{0} / {1} fases", "{0} / {1} poz.", "{0} / {1} 关", "{0} / {1} ステージ", "{0} / {1} 스테이지", "{0} / {1} 關" },
         // SearchLibraryHint
@@ -268,6 +257,8 @@ internal static class Words
         new[] { "Browse levels", "Parcourir les niveaux", "Sfoglia livelli", "Level durchsuchen", "Ver niveles", "Открыть уровни", "Ver fases", "Przeglądaj poziomy", "浏览关卡", "ステージを見る", "스테이지 보기", "瀏覽關卡" },
         // MissingCollection
         new[] { "Missing", "Pack manquant", "Raccolta mancante", "Paket fehlt", "Falta colección", "Нет набора", "Falta coleção", "Brak pakietu", "缺少关卡集", "パック未導入", "컬렉션 없음", "缺少關卡集" },
+        // MissingKitchen
+        new[] { "Missing level", "Niveau manquant", "Livello mancante", "Level fehlt", "Falta el nivel", "Нет уровня", "Falta a fase", "Brak poziomu", "缺少关卡", "ステージ未導入", "스테이지 없음", "缺少關卡" },
         // Syncing
         new[] { "Syncing", "Synchro...", "Sincronizzazione", "Synchronisiere", "Sincronizando", "Синхронизация", "Sincronizando", "Synchronizacja", "同步中", "同期中", "동기화 중", "同步中" },
         // VersionMismatch
@@ -311,6 +302,22 @@ internal static class Words
         int index = (int)key;
         if (index < 0 || index >= Rows.Length) return "";
         return Rows[index][Normalize(lang)];
+    }
+
+    internal static string Levels(int count, bool total)
+    {
+        if (language < 8)
+        {
+            if (count == 1) return Format(Word.OneLevel, count);
+            if (language == 5 || language == 7)
+            {
+                int last = count % 10;
+                bool teen = count % 100 >= 11 && count % 100 <= 14;
+                if (language == 5 && last == 1 && !teen) return Format(Word.OneLevel, count);
+                if (!teen && last >= 2 && last <= 4) return count + (language == 5 ? " уровня" : " poziomy");
+            }
+        }
+        return Format(total ? Word.TotalLevels : Word.LevelCount, count);
     }
 
     internal static string Format(Word key, params object[] args) => Format(language, key, args);

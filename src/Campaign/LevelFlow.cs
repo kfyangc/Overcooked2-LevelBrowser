@@ -11,7 +11,18 @@ namespace LevelBrowser
         internal string Message => Token+"|"+Key;
         string confirmedReport;
 
-        internal LaunchRequest(string key) { Key=key; }
+        readonly string diyScene;
+        readonly GameModes.Kind selectedMode;
+
+        internal LaunchRequest(string key, string scene, GameModes.Kind mode)
+        {
+            Key=key;
+            diyScene=scene;
+            selectedMode=mode;
+        }
+
+        internal GameModes.Kind ModeFor(string scene) =>
+            !string.IsNullOrEmpty(diyScene) && diyScene==scene ? selectedMode : GameModes.Kind.Campaign;
 
         internal static bool Matches(string message,string key) =>
             message!=null && key!=null && message.Length==33+key.Length &&

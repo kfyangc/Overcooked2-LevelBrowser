@@ -73,20 +73,13 @@ namespace LevelBrowser
 
     public sealed partial class Browser
     {
-        const string PrereqKey = "oc2.lb.prereq.1";
+        const string PrereqKey = Channel+"prereq";
         string sentPrereq;
 
         string[] RemotePrereqVersions(CSteamID id)
         {
             if (!HasLobby || !id.IsValid()) return null;
             return DiyLibrary.DecodeRemoteVersions(SteamMatchmaking.GetLobbyMemberData(lobby, id, PrereqKey));
-        }
-
-        string RemoteBrowserVersion(CSteamID id)
-        {
-            var decoded = RemotePrereqVersions(id);
-            return decoded != null && !string.IsNullOrEmpty(decoded[DiyLibrary.BrowserRow])
-                ? decoded[DiyLibrary.BrowserRow] : null;
         }
 
         internal string[][] RemoteVersionReports()

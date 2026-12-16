@@ -151,7 +151,7 @@ namespace LevelBrowser
                     var card=cards[i];
                     card.availability.gameObject.SetActive(remote>0);
                     if (remote==0) continue;
-                    var report=browser.CheckDiyCollection(level.DiySet,remote);
+                    var report=browser.CheckDiyCollection(level.DiySet,remote,level.Kitchen.Scene);
                     Label(card.badge,report.Status);
                     PaintAvailability(card.availability,card.badge,report);
                 }
@@ -192,7 +192,7 @@ namespace LevelBrowser
                 if (Time.unscaledTime>=checkScoresAt)
                 {
                     checkScoresAt=Time.unscaledTime+1;
-                    var report=browser.CheckDiyCollection(row.DiySet,RemotePlayers());
+                    var report=browser.CheckDiyCollection(row.DiySet,RemotePlayers(),row.Kitchen.Scene);
                     ShowKitchenScores(row,report);
                 }
                 return true;

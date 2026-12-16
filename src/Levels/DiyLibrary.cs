@@ -25,7 +25,7 @@ namespace LevelBrowser
         internal sealed class Collection
         {
             internal DiyMapIdentity Identity;
-            internal string Name, Author, Version, Uid, PinKey;
+            internal string Name, Author, Version, PinKey;
             internal int Completed = -1;
             internal Report Availability;
             internal readonly List<Kitchen> Items = new List<Kitchen>();
@@ -145,14 +145,11 @@ namespace LevelBrowser
             var entries = new List<DiyCatalogEntry>();
             for (int i = 0; i < count; i++)
             {
-                var set = currentRefs[i];
-                if (!(set as UnityEngine.Object)) continue;
-                var items = Field(set, "levelInfos") as Array;
-                if (items == null || items.Length == 0) continue;
-                var id = new DiyMapIdentity(Text(set, "levelSetNameZH"), Text(set, "levelSetName"), Text(set, "author"));
-                if (!id.IsValid) continue;
-                var entry = new DiyCatalogEntry(id);
-                entry.AddVersion(Text(set, "version"));
+                var group = ReadCollection(currentRefs[i]);
+                if (group == null) continue;
+                var entry = new DiyCatalogEntry(group.Identity);
+                entry.AddVersion(group.Version);
+                foreach (var kitchen in group.Items) entry.Scenes.Add(kitchen.Scene);
                 entries.Add(entry);
             }
             cachedSnapshotRefs = currentRefs;
@@ -192,45 +189,50 @@ namespace LevelBrowser
             Sets.Clear();
             foreach (var set in next)
             {
-                if (!(set as UnityEngine.Object)) continue;
-                var items = Field(set, "levelInfos") as Array;
-                if (items == null) continue;
-                var zh = Text(set, "levelSetNameZH");
-                var en = Text(set, "levelSetName");
-                var group = new Collection
-                {
-                    Name = DisplayName(zh, en),
-                    Chinese = zh,
-                    English = en,
-                    Author = Text(set, "author"),
-                    Version = Text(set, "version"),
-                    Uid = Text(set, "uid")
-                };
-                group.Identity = new DiyMapIdentity(zh, en, group.Author);
-                string identity = Text(set, "baseUID");
-                if (identity.Length == 0) identity = group.Uid;
-                if (identity.Length == 0) identity = en + "\n" + zh + "\n" + group.Author;
-                group.PinKey = Browser.CollectionKey(identity);
-                foreach (var item in items)
-                {
-                    if (!(item as UnityEngine.Object)) continue;
-                    string scene = Text(item, "sceneName");
-                    if (scene.Length == 0) continue;
-                    string chinese = Text(item, "levelNameZH"), english = Text(item, "levelName");
-                    string title = DisplayName(chinese, english);
-                    group.Items.Add(new Kitchen
-                    {
-                        Info = item,
-                        Scene = scene,
-                        Key = Browser.KitchenKey(identity, scene),
-                        Name = title.Length == 0 ? scene : title,
-                        OtherName = title == chinese ? english : chinese
-                    });
-                }
-                if (group.Items.Count > 0) Sets.Add(group);
+                var group = ReadCollection(set);
+                if (group != null) Sets.Add(group);
             }
             snapshot = next;
             return true;
+        }
+
+        // Both the UI and the lobby must reject the same empty or invalid kitchens.
+        static Collection ReadCollection(object set)
+        {
+            if (!(set as UnityEngine.Object)) return null;
+            var items = Field(set, "levelInfos") as Array;
+            if (items == null) return null;
+            var zh = Text(set, "levelSetNameZH");
+            var en = Text(set, "levelSetName");
+            var group = new Collection
+            {
+                Name = DisplayName(zh, en),
+                Chinese = zh,
+                English = en,
+                Author = Text(set, "author"),
+                Version = Text(set, "version").Trim()
+            };
+            group.Identity = new DiyMapIdentity(zh, en, group.Author, Text(set, "baseUID"), Text(set, "uid"));
+            if (!group.Identity.IsValid) return null;
+            string identity = group.Identity.Key;
+            group.PinKey = Browser.CollectionKey(identity);
+            foreach (var item in items)
+            {
+                if (!(item as UnityEngine.Object)) continue;
+                string scene = Text(item, "sceneName");
+                if (scene.Length == 0) continue;
+                string chinese = Text(item, "levelNameZH"), english = Text(item, "levelName");
+                string title = DisplayName(chinese, english);
+                group.Items.Add(new Kitchen
+                {
+                    Info = item,
+                    Scene = scene,
+                    Key = Browser.KitchenKey(identity, scene),
+                    Name = title.Length == 0 ? scene : title,
+                    OtherName = title == chinese ? english : chinese
+                });
+            }
+            return group.Items.Count == 0 ? null : group;
         }
 
         internal bool Request(Image target, Kitchen kitchen)

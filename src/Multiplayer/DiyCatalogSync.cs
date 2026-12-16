@@ -9,13 +9,12 @@ namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        const string DiyCatalogHeadKey = "oc2.lb.diymaps.h";
-        const string DiyCatalogChunkPrefix = "oc2.lb.diymaps.";
+        const string DiyCatalogHeadKey = Channel+"maps.h";
+        const string DiyCatalogChunkPrefix = Channel+"maps.";
         const int DiyCatalogChunkBytes = 2000;
         const int DiyCatalogMaxChunks = 64;
 
         string sentCatalogSignature;
-        int sentCatalogRevision;
         int sentCatalogChunks;
         float nextCatalogSyncAt;
 
@@ -59,10 +58,10 @@ namespace LevelBrowser
             return chunks.ToArray();
         }
 
-        internal static string FrameChunk(int revision, int index, string body) =>
+        internal static string FrameChunk(string revision, int index, string body) =>
             revision + ":" + index + "|" + body;
 
-        internal static bool UnframeChunk(string raw, int expectedRevision, int expectedIndex, out string body)
+        internal static bool UnframeChunk(string raw, string expectedRevision, int expectedIndex, out string body)
         {
             body = null;
             if (string.IsNullOrEmpty(raw)) return false;
@@ -72,20 +71,24 @@ namespace LevelBrowser
             return true;
         }
 
-        internal static bool ParseCatalogHeader(string raw, out bool loading, out int revision, out int chunks)
+        internal static bool ParseCatalogHeader(string raw, out bool loading, out string revision, out int chunks)
         {
             loading = false;
-            revision = 0;
+            revision = null;
             chunks = 0;
-            if (string.IsNullOrEmpty(raw) || raw.Length > 32) return false;
+            if (string.IsNullOrEmpty(raw) || raw.Length > 40) return false;
             var parts = raw.Split('|');
             if (parts.Length != 3) return false;
             if (parts[0] == "L") loading = true;
             else if (parts[0] == "C") loading = false;
             else return false;
-            return int.TryParse(parts[1], out revision) && revision >= 0 &&
-                int.TryParse(parts[2], out chunks) && chunks >= 0 && chunks <= DiyCatalogMaxChunks;
+            revision = parts[1];
+            return revision.Length == 32 && int.TryParse(parts[2], out chunks) &&
+                chunks >= 0 && chunks <= DiyCatalogMaxChunks && (!loading || chunks == 0);
         }
+
+        internal static string CatalogHeader(bool loading, string revision, int chunks) =>
+            chunks > DiyCatalogMaxChunks ? "U" : (loading ? "L|" : "C|") + revision + "|" + chunks;
 
         void ResetDiyCatalogSync()
         {
@@ -100,8 +103,18 @@ namespace LevelBrowser
         {
             if (!HasLobby) return;
             float now = UnityEngine.Time.unscaledTime;
-            if (sentCatalogSignature != null && now < nextCatalogSyncAt) return;
+            if (now < nextCatalogSyncAt) return;
             nextCatalogSyncAt = now + 1f;
+            if (remoteCatalogs.Count != 0)
+            {
+                var users = ClientUserSystem.m_Users;
+                foreach (var id in new List<ulong>(remoteCatalogs.Keys))
+                {
+                    int slot = 0;
+                    while (slot < users.Count && PeerSteamId(slot).m_SteamID != id) slot++;
+                    if (slot == users.Count) remoteCatalogs.Remove(id);
+                }
+            }
 
             var snapshot = DiyLibrary.Installed
                 ? DiyLibrary.CaptureLocalSnapshot()
@@ -110,18 +123,19 @@ namespace LevelBrowser
             if (signature == sentCatalogSignature) return;
 
             var chunks = snapshot.Loading ? new string[0] : SplitChunksUtf8(snapshot.Payload);
-            if (chunks.Length > DiyCatalogMaxChunks)
+            // A fresh id also distinguishes a rejoining client with the same chunk count.
+            string revision = Guid.NewGuid().ToString("N");
+            string header = CatalogHeader(snapshot.Loading, revision, chunks.Length);
+            if (header == "U")
             {
                 Logger.LogWarning("[DiyCatalogSync] Local DIY catalog exceeds chunk limit: " + chunks.Length);
-                return;
+                chunks = new string[0];
             }
 
-            sentCatalogRevision++;
             for (int i = 0; i < chunks.Length; i++)
-                SteamMatchmaking.SetLobbyMemberData(lobby, DiyCatalogChunkPrefix + i, FrameChunk(sentCatalogRevision, i, chunks[i]));
+                SteamMatchmaking.SetLobbyMemberData(lobby, DiyCatalogChunkPrefix + i, FrameChunk(revision, i, chunks[i]));
             for (int i = chunks.Length; i < sentCatalogChunks; i++)
                 SteamMatchmaking.SetLobbyMemberData(lobby, DiyCatalogChunkPrefix + i, "");
-            string header = (snapshot.Loading ? "L|" : "C|") + sentCatalogRevision + "|" + chunks.Length;
             SteamMatchmaking.SetLobbyMemberData(lobby, DiyCatalogHeadKey, header);
 
             sentCatalogChunks = chunks.Length;
@@ -148,14 +162,19 @@ namespace LevelBrowser
         {
             if (!HasLobby || !id.IsValid()) return null;
             string header = SteamMatchmaking.GetLobbyMemberData(lobby, id, DiyCatalogHeadKey);
-            if (string.IsNullOrEmpty(header)) return null;
+            if (string.IsNullOrEmpty(header) || header == "U")
+            {
+                remoteCatalogs.Remove(id.m_SteamID);
+                return null;
+            }
 
             RemoteCatalogCache cached;
             if (remoteCatalogs.TryGetValue(id.m_SteamID, out cached) && cached.Header == header && cached.Snapshot != null)
                 return cached.Snapshot;
 
             bool loading;
-            int rev, count;
+            string rev;
+            int count;
             if (!ParseCatalogHeader(header, out loading, out rev, out count)) return null;
             if (loading)
             {
@@ -214,7 +233,7 @@ namespace LevelBrowser
             }
         }
 
-        internal Report CheckDiyCollection(Collection group, int remoteCount, bool launching = false)
+        internal Report CheckDiyCollection(Collection group, int remoteCount, string scene = null)
         {
             if (remoteCount == 0)
                 return new Report { Status = Words.Get(Word.FilterLocal), Details = "1P   " + group.Version };
@@ -235,15 +254,23 @@ namespace LevelBrowser
                 }
                 observed++;
                 var snap = RemoteCatalogSnapshot(PeerSteamId(p));
-                var presence = DiyMapPresence.Resolve(snap, group.Identity);
+                var presence = DiyMapPresence.Resolve(snap, group.Identity, scene);
                 string value = presence.Version;
                 if (presence.State == DiyPresenceState.Missing)
                     missing = idLabel + (value = Words.Get(Word.MissingCollection));
+                else if (presence.State == DiyPresenceState.MissingKitchen)
+                    missing = idLabel + (value = Words.Get(Word.MissingKitchen));
                 else if (presence.State == DiyPresenceState.Loading)
                     waiting = idLabel + (value = Words.Get(Word.Syncing));
                 else if (presence.State == DiyPresenceState.Loaded)
                 {
                     reported++;
+                    if (scene == null)
+                    {
+                        var scenes = snap.Entries[group.Identity.Key].Scenes;
+                        if (group.Items.Exists(k => !scenes.Contains(k.Scene)))
+                            missing = idLabel + Words.Get(Word.MissingKitchen);
+                    }
                     if (presence.Version != group.Version || presence.Version.Length == 0)
                         mismatch = idLabel + Words.Get(Word.VersionMismatch);
                 }

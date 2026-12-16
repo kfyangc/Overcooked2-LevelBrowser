@@ -11,7 +11,9 @@ namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        const string ViewKey = "oc2.lb.view.2", ScoreKey = "oc2.lb.score.1";
+        // Keep incompatible builds on separate channels, including the guest picker.
+        const string Channel = "oc2.lb.v2.";
+        const string ViewKey = Channel+"view", ScoreKey = Channel+"score";
         // Partial class file order is unspecified. Keep dependent initializers together.
         static readonly Type Status = typeof(GameSession).Assembly.GetType("ConnectionStatus", true);
         static readonly FieldInfo Coordinator = AccessTools.Field(Status, "m_iOnlineMultiplayerSessionCoordinator");
@@ -19,11 +21,11 @@ namespace LevelBrowser
         readonly LevelScore[,] remote = new LevelScore[4,3];
         CSteamID lobby;
         float pollAfter;
-        string sentView, sentScore, seenView, remoteKey;
+        string sentView, sentScore, seenView, remoteKey, sentCapability;
         bool watching;
-        const string PickerKey="oc2.lb.picker.2";
+        const string PickerKey=Channel+"picker";
         bool guestPickerOpen;
-        const string PickerRequestKey="oc2.lb.picker.request.1";
+        const string PickerRequestKey=Channel+"picker.request";
         void SetPicker(LaunchRequest launch)
         {
             if (!HasLobby) return;
@@ -86,10 +88,11 @@ namespace LevelBrowser
                     submitted=null;
                     for (int p=0;p<4;p++) peerSlots[p]=-1;
                     lobby = id;
-                    sentView = sentScore = sentPrereq = null;
+                    sentView = sentScore = sentPrereq = sentCapability = null;
                     ResetDiyCatalogSync();
                 }
                 if (!HasLobby) { if (preparing) SyncPlan(); return; }
+                Publish(CapabilityKey, PlanCapability, ref sentCapability);
                 string browserVer = Info.Metadata.Version.ToString();
                 Publish(PrereqKey, DiyLibrary.EncodeLocalVersions(DiyLibrary.LocalVersions(browserVer)), ref sentPrereq);
                 SyncDiyCatalog();

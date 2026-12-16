@@ -14,7 +14,7 @@ namespace LevelBrowser
     {
         // Each round gets a new token. A stale lobby value must not make the
         // next round skip the stock map's save step.
-        const string RoundKey="oc2.lb.round.2", SavedKey="oc2.lb.saved.2";
+        const string RoundKey=Channel+"round", SavedKey=Channel+"saved";
         string round, savedRound;
         bool guestSelection;
         bool HasLobby => lobby.IsValid() && lobby.IsLobby();

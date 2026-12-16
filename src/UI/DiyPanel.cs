@@ -242,7 +242,7 @@ namespace LevelBrowser
                     return false;
                 }
                 var set=level.DiySet;
-                var report=browser.CheckDiyCollection(set,RemotePlayers(),true);
+                var report=browser.CheckDiyCollection(set,RemotePlayers(),level.Kitchen.Scene);
                 if (report.Blocked)
                 {
                     warning=null;
@@ -328,7 +328,7 @@ namespace LevelBrowser
                     setIndex=Math.Max(0,displayed.FindIndex(s=>s.PinKey==refocusPin));
                     refocusPin=null;
                 }
-                var signature=filter+"|"+string.Join("|",displayed.ConvertAll(s=>s.Uid??s.Name+" "+s.Author).ToArray());
+                var signature=filter+"|"+string.Join("|",displayed.ConvertAll(s=>CollectionKey(s.Identity.Key)).ToArray());
                 if (signature!=filterSignature)
                 {
                     if (!dirtyGrid&&SelectedSet!=null) setIndex=Math.Max(0,displayed.IndexOf(SelectedSet));
@@ -397,7 +397,7 @@ namespace LevelBrowser
                 }
                 if (!c.counter) return;
                 int total=c.set.Items.Count;
-                Label(c.counter,libraryQuery.Length==0?Words.Format(Word.LevelCount,total):
+                Label(c.counter,libraryQuery.Length==0?Words.Levels(total,false):
                     Words.Format(Word.LevelRatio,c.set.Search(libraryQuery).Count,total));
             }
 
@@ -433,7 +433,7 @@ namespace LevelBrowser
                 int count=stack?displayed.Count:items.Count;
                 if (!stack)
                 {
-                    string amount=kitchenQuery.Length==0?Words.Format(Word.TotalLevels,count):
+                    string amount=kitchenQuery.Length==0?Words.Levels(count,true):
                         Words.Format(Word.MatchedLevels,count,openedSet.Items.Count);
                     Label(summary,openedSet.Name+"   ·   "+amount);
                 }
@@ -544,7 +544,7 @@ namespace LevelBrowser
                 var set=SelectedSet;
                 if (set==null) return;
                 var active=diyCards[diyIndex];
-                var report=openedSet==null?set.Availability:browser.CheckDiyCollection(set,RemotePlayers());
+                var report=openedSet==null?set.Availability:browser.CheckDiyCollection(set,RemotePlayers(),active.item.Scene);
                 if (openedSet==null)
                 {
                     foreach(var c in diyCards)
@@ -555,7 +555,7 @@ namespace LevelBrowser
                         PaintAvailability(c.strip,c.status,r);
                     }
                     Label(heading,set.Name);
-                    string info=set.Author+(active.item==null?"":"    v"+set.Version+"    "+Words.Format(Word.LevelCount,set.Items.Count));
+                    string info=set.Author+(active.item==null?"":"    v"+set.Version+"    "+Words.Levels(set.Items.Count,false));
                     if (RemotePlayers()>0) info+="\n"+report.Details.Replace("\n","    ");
                     Label(note,info);
                     Label(enterTitle,active.item==null?Words.Get(Word.HostMissing):Words.Get(Word.BrowseLevels));

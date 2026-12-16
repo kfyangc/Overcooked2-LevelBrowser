@@ -128,9 +128,9 @@ try {
     Assert-BrowserCheck (($official -contains 'ClearDiySearch') -and
         ($clearDiySearch -contains 'libraryQuery') -and ($clearDiySearch -contains 'kitchenQuery') -and
         ($clearDiySearch -contains 'DeactivateInputField')) 'Leaving DIY clears the search field and cached filter queries'
-    Assert-BrowserCheck (($versionTableInit.Operand -notcontains 'DIYLevel') -and
-        ($versionTableInit.Operand -notcontains 'Runtime') -and ($versionTableInit.Operand -notcontains 'FastInit') -and
-        ($versionTableInit.Operand -notcontains 'LevelBrowser') -and ($versionTableInit.Operand -contains 'BepInEx')) 'Version table localizes mod names except BepInEx'
+    foreach ($name in @('BepInEx','DIYLevel','Runtime','FastInit',"Multipart`nMessageFix",'LevelBrowser')) {
+        Assert-BrowserCheck ($versionTableInit.Operand -contains $name) "Version table preserves plugin name $name"
+    }
     Assert-BrowserCheck (($libraryBar.Operand.Name -notcontains 'Back') -and
         ($libraryBar.Operand.Name -notcontains 'Official')) 'Library header has no duplicate return action'
     $rawKeys = foreach ($method in ($browser.Methods + $panel.Methods | Where-Object HasBody)) {
@@ -179,6 +179,11 @@ try {
         Where-Object { $_.OpCode.Name -eq 'ldstr' -and $_.Operand -like '*OC2DIYLevelSorting*' }
     Assert-BrowserCheck (!$eoRefs) 'No runtime dependency on OC2DIYLevelSorting remains'
     $diyModesType = $module.GetType('LevelBrowser.DiyModes')
+    $installCalls = ($diyModesType.Methods | Where-Object Name -eq 'Install').Body.Instructions |
+        Where-Object { $_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -eq 'Install' -and $_.Operand.DeclaringType.FullName -eq 'LevelBrowser.DiyModeSync' }
+    Assert-BrowserCheck ([bool]$installCalls) 'DiyModes.Install calls the built-in round sync installer'
+    $planOps = ($browser.Methods | Where-Object Name -eq 'SupportsPlan').Body.Instructions
+    Assert-BrowserCheck (($planOps.Operand -contains 'oc2.lb.v2.capability') -and ($planOps.Operand.Name -notcontains 'RemotePrereqVersions')) 'Save plans use a protocol capability independent of the mod table'
     $diyModesInstall = ($diyModesType.Methods | Where-Object Name -eq 'Install').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($diyModesInstall -contains 'add_activeSceneChanged') -and ($diyModesInstall -notcontains 'add_sceneLoaded')) 'DIY round mode tracks active scene changes so additive InGameMenu loads do not clear activeMode'
     $saves=($panel.Methods | Where-Object Name -in @('CreateSaveStrip','PersonalButton')).Body.Instructions
@@ -472,7 +477,6 @@ $incompat = $plugin.GetType('LevelBrowser.Browser',$true).GetCustomAttributesDat
     Where-Object { $_.AttributeType.Name -eq 'BepInIncompatibility' -and
         $_.ConstructorArguments.Count -gt 0 -and $_.ConstructorArguments[0].Value -eq 'com.ch3ngyz.plugin.diylevel.sorting' }
 Assert-BrowserCheck ([bool]$incompat) 'Declare BepInIncompatibility with Experience Optimization'
-Assert-BrowserCheck ($null -ne $plugin.GetType('LevelBrowser.DiyModeSync',$true).GetMethod('Install',$flags)) 'Built-in DIY round mode sync installed'
 foreach ($count in @(2,3,6)) {
     Assert-BrowserCheck ($stepTab.Invoke($null,@(0,-1,$count)) -eq $count-1) "Wrap left within $count tabs"
     $lastTab=$count-1
@@ -496,13 +500,16 @@ $acceptReport=$launchType.GetMethod('AcceptReport',$flags)
 $message=$launchType.GetProperty('Message',$flags)
 $matchesKey=$launchType.GetMethod('Matches',$flags)
 foreach ($key in @('-1:1','diy:YWJj:ZGVm')) {
-    $first=[Activator]::CreateInstance($launchType,$flags,$null,@($key),$null)
-    $next=[Activator]::CreateInstance($launchType,$flags,$null,@($key),$null)
+    $first=[Activator]::CreateInstance($launchType,$flags,$null,@($key,"scene",[GameModes.Kind]::Survival),$null)
+    $next=[Activator]::CreateInstance($launchType,$flags,$null,@($key,"scene",[GameModes.Kind]::Survival),$null)
     Assert-BrowserCheck ($message.GetValue($first,$null) -ne $message.GetValue($next,$null)) "Distinct requests for the same kitchen $key"
     $wrongKey=$key+'x'
     Assert-BrowserCheck ($matchesKey.Invoke($null,@($message.GetValue($first,$null),$key)) -and
         !$matchesKey.Invoke($null,@($message.GetValue($first,$null),$wrongKey))) "Bind picker request to kitchen $key"
 }
+$modeFor = $launchType.GetMethod('ModeFor',$flags)
+Assert-BrowserCheck ($modeFor.Invoke($first,@('scene')) -eq [GameModes.Kind]::Survival -and
+    $modeFor.Invoke($first,@('other')) -eq [GameModes.Kind]::Campaign) 'DIY mode is scoped to the requested scene'
 Assert-BrowserCheck ($acceptReport.Invoke($first,@($null,$false))) 'Matching DIY versions require no additional confirmation'
 Assert-BrowserCheck (!$acceptReport.Invoke($first,@('mismatch',$false))) 'New version warning during preparation stops launch'
 Assert-BrowserCheck ($acceptReport.Invoke($first,@('mismatch',$true)) -and $acceptReport.Invoke($first,@('mismatch',$false))) 'Confirmed warning survives the frontend transition'
@@ -689,6 +696,9 @@ for ($rowIndex = 0; $rowIndex -lt $translations.Count; $rowIndex++) {
 Assert-BrowserCheck ($distinctChinese -ge 40) "Simplified and Traditional Chinese are maintained separately ($distinctChinese distinct entries)"
 Assert-BrowserCheck ($getWord.Invoke($null,@(-1,[Enum]::Parse($wordType,'Kitchens'))) -eq 'Kitchens' -and
     $getWord.Invoke($null,@(99,[Enum]::Parse($wordType,'Kitchens'))) -eq 'Kitchens') 'Out-of-range language falls back to English'
+$levels = $wordsType.GetMethod('Levels',$flags)
+Assert-BrowserCheck ($levels.Invoke($null,@(1,$true)) -eq '1 level' -and $levels.Invoke($null,@(2,$false)) -eq '2 levels') 'English level counts use singular and plural'
+Assert-BrowserCheck (!($translations[[int][Enum]::Parse($wordType,'WaitingForPlayer')] -match ' · B ')) 'Waiting label leaves device prompts to the legend'
 $replaceCancel = $wall.GetMethod('ReplaceCancelLabel',$flags)
 foreach ($sample in @(
     @('<quad material=0 size=35 /> Select  <quad material=1 size=35 /> Cancel', 0),
@@ -726,30 +736,37 @@ $idType = $plugin.GetType('LevelBrowser.DiyMapIdentity',$true)
 $entryType = $plugin.GetType('LevelBrowser.DiyCatalogEntry',$true)
 $snapType = $plugin.GetType('LevelBrowser.DiyCatalogSnapshot',$true)
 $presType = $plugin.GetType('LevelBrowser.DiyMapPresence',$true)
-$id1 = [Activator]::CreateInstance($idType,$flags,$null,@('测试合集','Test Pack','Chef'),$null)
-$id2 = [Activator]::CreateInstance($idType,$flags,$null,@(' 测试合集 ','test pack','chef '),$null)
-Assert-BrowserCheck ($id1.Equals($id2)) 'DiyMapIdentity normalizes case and whitespace'
+$id1 = [Activator]::CreateInstance($idType,$flags,$null,@('测试合集','Test Pack','Chef','pack','v1'),$null)
+$id2 = [Activator]::CreateInstance($idType,$flags,$null,@('改名','Renamed','Another','pack','v2'),$null)
+Assert-BrowserCheck ($id1.Equals($id2)) 'Base UID survives metadata and version changes'
+$fallback = [Activator]::CreateInstance($idType,$flags,$null,@('中文','English','Chef','',''),$null)
+Assert-BrowserCheck ($idType.GetField('Key',$flags).GetValue($fallback) -ceq "English`n中文`nChef") 'Metadata fallback preserves existing favorite and pin keys'
 $e1 = [Activator]::CreateInstance($entryType,$flags,$null,@($id1),$null)
 [void]$entryType.GetMethod('AddVersion',$flags).Invoke($e1,@('1.2'))
-$eMulti = [Activator]::CreateInstance($entryType,$flags,$null,@([Activator]::CreateInstance($idType,$flags,$null,@('多版本','Multi','Chef'),$null)),$null)
+$eMulti = [Activator]::CreateInstance($entryType,$flags,$null,@([Activator]::CreateInstance($idType,$flags,$null,@('多版本','Multi','Chef','','multi'),$null)),$null)
 [void]$entryType.GetMethod('AddVersion',$flags).Invoke($eMulti,@('1.0'))
 [void]$entryType.GetMethod('AddVersion',$flags).Invoke($eMulti,@('2.0'))
-$eEmpty = [Activator]::CreateInstance($entryType,$flags,$null,@([Activator]::CreateInstance($idType,$flags,$null,@('无版本','NoVer','Chef'),$null)),$null)
+$eEmpty = [Activator]::CreateInstance($entryType,$flags,$null,@([Activator]::CreateInstance($idType,$flags,$null,@('无版本','NoVer','Chef','','empty'),$null)),$null)
 [void]$entryType.GetMethod('AddVersion',$flags).Invoke($eEmpty,@(''))
 $entryList = [Activator]::CreateInstance([System.Collections.Generic.List`1].MakeGenericType($entryType))
+foreach ($entry in @($e1,$eMulti,$eEmpty)) {
+    [void]$entryType.GetField('Scenes',$flags).GetValue($entry).Add("scene`t1,`n")
+}
 $entryList.Add($e1); $entryList.Add($eMulti); $entryList.Add($eEmpty)
 $snap = [Activator]::CreateInstance($snapType,$flags,$null,@($false,$entryList),$null)
 $payload = $snapType.GetField('Payload',$flags).GetValue($snap)
 $roundTrip = $snapType.GetMethod('Decode',$flags).Invoke($null,@($false,$payload))
 $resolve = $presType.GetMethod('Resolve',$flags)
-$pLoaded = $resolve.Invoke($null,@($roundTrip,$id2))
-$pMulti = $resolve.Invoke($null,@($roundTrip,$eMulti.GetType().GetField('Identity',$flags).GetValue($eMulti)))
-$pNoVer = $resolve.Invoke($null,@($roundTrip,$eEmpty.GetType().GetField('Identity',$flags).GetValue($eEmpty)))
-$pMissing = $resolve.Invoke($null,@($roundTrip,[Activator]::CreateInstance($idType,$flags,$null,@('缺失','Absent','Chef'),$null)))
-$pLoading = $resolve.Invoke($null,@([Activator]::CreateInstance($snapType,$flags,$null,@($true,$null),$null),$id1))
-$pUnrep = $resolve.Invoke($null,@($null,$id1))
+$pLoaded = $resolve.Invoke($null,@($roundTrip,$id2,"scene`t1,`n"))
+$pMissingKitchen = $resolve.Invoke($null,@($roundTrip,$id2,'other'))
+$pMulti = $resolve.Invoke($null,@($roundTrip,$eMulti.GetType().GetField('Identity',$flags).GetValue($eMulti),$null))
+$pNoVer = $resolve.Invoke($null,@($roundTrip,$eEmpty.GetType().GetField('Identity',$flags).GetValue($eEmpty),$null))
+$pMissing = $resolve.Invoke($null,@($roundTrip,[Activator]::CreateInstance($idType,$flags,$null,@('测试合集','Test Pack','Chef','other','v1'),$null),$null))
+$pLoading = $resolve.Invoke($null,@([Activator]::CreateInstance($snapType,$flags,$null,@($true,$null),$null),$id1,$null))
+$pUnrep = $resolve.Invoke($null,@($null,$id1,$null))
 $presState = $presType.GetField('State',$flags)
 $presVer = $presType.GetField('Version',$flags)
+Assert-BrowserCheck ($presState.GetValue($pMissingKitchen).ToString() -eq 'MissingKitchen') 'Reject a missing scene even when the package and version match'
 Assert-BrowserCheck ($presState.GetValue($pLoaded).ToString() -eq 'Loaded' -and $presVer.GetValue($pLoaded) -eq '1.2') 'Catalog snapshot round-trip resolves Loaded version'
 Assert-BrowserCheck ($presState.GetValue($pMulti).ToString() -eq 'MultipleVersions' -and $presState.GetValue($pNoVer).ToString() -eq 'VersionUnknown') 'Catalog presence distinguishes MultipleVersions and VersionUnknown'
 Assert-BrowserCheck ($presState.GetValue($pMissing).ToString() -eq 'Missing' -and $presState.GetValue($pLoading).ToString() -eq 'Loading' -and $presState.GetValue($pUnrep).ToString() -eq 'Unreported') 'Catalog presence distinguishes Missing, Loading, and Unreported'
@@ -763,10 +780,18 @@ foreach ($chunk in $chunks) {
 }
 $frameChunk = $browserRuntime.GetMethod('FrameChunk',$flags)
 $unframeChunk = $browserRuntime.GetMethod('UnframeChunk',$flags)
-$framed = $frameChunk.Invoke($null,@(3,1,'payload'))
-$outBody = [object[]]@($framed,3,1,$null)
+$rev = [Guid]::NewGuid().ToString('N')
+$otherRev = [Guid]::NewGuid().ToString('N')
+$header = $browserRuntime.GetMethod('CatalogHeader',$flags)
+$parseHeader = $browserRuntime.GetMethod('ParseCatalogHeader',$flags)
+$head = $header.Invoke($null,@($false,$rev,64))
+$parsed = [object[]]@($head,$false,$null,0)
+Assert-BrowserCheck ($parseHeader.Invoke($null,$parsed) -and $parsed[2] -eq $rev -and $parsed[3] -eq 64) 'Complete header carries unique publication ID'
+Assert-BrowserCheck ($header.Invoke($null,@($false,$rev,65)) -eq 'U') 'Oversized snapshot replaces stale head with an unavailable report'
+$framed = $frameChunk.Invoke($null,@($rev,1,'payload'))
+$outBody = [object[]]@($framed,$rev,1,$null)
 Assert-BrowserCheck ($unframeChunk.Invoke($null,$outBody) -and $outBody[3] -eq 'payload') 'UnframeChunk accepts matching revision and index'
-Assert-BrowserCheck (!$unframeChunk.Invoke($null,[object[]]@($framed,2,1,$null)) -and !$unframeChunk.Invoke($null,[object[]]@($framed,3,0,$null))) 'UnframeChunk rejects stale revision or mismatched chunk index'
+Assert-BrowserCheck (!$unframeChunk.Invoke($null,[object[]]@($framed,$otherRev,1,$null)) -and !$unframeChunk.Invoke($null,[object[]]@($framed,$rev,0,$null))) 'UnframeChunk rejects stale revision or mismatched chunk index'
 $modePalette = $wall.GetMethod('ModePalette',$flags)
 $hexColor = { param([UnityEngine.Color]$c) ('{0:x2}{1:x2}{2:x2}' -f [int][Math]::Round($c.r*255),[int][Math]::Round($c.g*255),[int][Math]::Round($c.b*255)) }
 foreach ($spec in @(

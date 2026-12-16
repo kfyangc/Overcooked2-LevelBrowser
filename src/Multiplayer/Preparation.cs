@@ -48,7 +48,8 @@ namespace LevelBrowser
 
     public sealed partial class Browser
     {
-        const string PlanKey="oc2.lb.plan.1", RequestKey="oc2.lb.request.1";
+        const string PlanKey=Channel+"plan", RequestKey=Channel+"request";
+        const string CapabilityKey=Channel+"capability", PlanCapability="plan";
         readonly SavePlan plan=new SavePlan();
         readonly int[] peerSlots={-1,-1,-1,-1};
         readonly bool[] peersReady=new bool[4];
@@ -96,7 +97,7 @@ namespace LevelBrowser
         {
             var level=Target;
             if (Frozen||!Host||level==null||!Approved(level)) return;
-            var next=new LaunchRequest(level.Key);
+            var next=new LaunchRequest(level.Key,level.Kitchen?.Scene,EffectiveMode(level));
             if (!CanLaunch(level,next,true)) return;
             request=next;
             pollAfter=0;
@@ -125,7 +126,8 @@ namespace LevelBrowser
             return fields[3]==(token??"+");
         }
 
-        bool SupportsPlan(CSteamID id) => !string.IsNullOrEmpty(RemoteBrowserVersion(id));
+        bool SupportsPlan(CSteamID id) => HasLobby && id.IsValid() &&
+            SteamMatchmaking.GetLobbyMemberData(lobby,id,CapabilityKey)==PlanCapability;
 
         void SyncPlan()
         {

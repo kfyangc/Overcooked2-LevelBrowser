@@ -1,6 +1,6 @@
 # LevelBrowser 选档与返回流程可行性
 
-本文记录目标行为和源码核验结果。核验范围包括本机游戏程序集、LevelBrowser 0.1.0.17、DIYLevel 0.11.1 和体验优化 2.0.6。未启动游戏。下列入口均为本地符号，便于对照对应版本。HTML 只模拟交互。
+本文记录目标行为和源码核验结果。旧版体验优化相关描述仅供对照。自 LevelBrowser 0.1.0.53 测试版起，联机测试使用新协议，客户端单独声明选档能力。核验范围包括本机游戏程序集、LevelBrowser 0.1.0.17、DIYLevel 0.11.1 和体验优化 2.0.6。未启动游戏。下列入口均为本地符号，便于对照对应版本。HTML 只模拟交互。
 
 ## 核心判断
 
@@ -14,7 +14,7 @@
 | 无原版客机时跳地图 | `ClientFlowControllerBase.UpdateSynchronising` 推进结算后发送 `RanLevelOutro`。服务器在 `ServerFlowControllerBase` 收齐后选下一场景并广播进度。原版在 `ClientWorldMapFlowController.Start` 保存 | 需要验证成绩何时合入每台机器的存档。当前 `RoundReturn.cs` 在原版结算迭代器完成后尝试提前写入，已有日志显示本地确认缺失。不能只改下一场景便宣称已保存 |
 | 混装餐车同步 | `ServerMapAvatarControls.FindNodeForLevel / MoveToStartingLocation / Update_Selection`，`ClientMapAvatarControls` 的 `CurrentSelectableEntityId` 处理 | 原版已支持节点查找、落地和广播焦点。跨高差、多个关卡共用入口、暂停状态下能否准确展示仍需实机核验 |
 | DIY 复用选档 | `DIYLevelEntryUI.OnLevelSelected` 写入场景名并打开选档。DIYLevel 的 `Patch` 接管 DLC 15 的建会话、存档和 `ServerLoadCampaign` | 共用一套三槽，由 `DIYLevelSaveManager.GetFileAddress(slot)` 决定。保留 DIYLevel 的场景名和读写逻辑。开局前重查关卡集及版本，不按目录序号跨机器匹配 |
-| DIY 结算与退出 | DIYLevel 在 `CoopStarRatingUIController.SetScoreData` 后保存，另有返回 StartScreen 和 `GameUtils.QuitLevel` 补丁。体验优化的 `Patches.LevelSelected` 和 `LevelListReturn.FrontendShown` 会尝试恢复列表 | 从本入口发起的局只恢复一次 LevelBrowser，避免与体验优化争夺焦点和重复保存。未装 LevelBrowser 的客户端由本机 DIYLevel 及体验优化设置决定返回页面，无法强制弹出指定列表 |
+| DIY 结算与退出 | DIYLevel 在 `CoopStarRatingUIController.SetScoreData` 后保存，另有返回 StartScreen 和 `GameUtils.QuitLevel` 补丁。LevelBrowser 与体验优化互斥 | 从本入口发起的局只恢复一次 LevelBrowser，避免与体验优化争夺焦点和重复保存。未装 LevelBrowser 的客户端由本机 DIYLevel 及体验优化设置决定返回页面，无法强制弹出指定列表 |
 
 ## 一局的顺序
 
@@ -36,4 +36,4 @@
 - 首先用本机连续两次正常结算，分别记录回合标识、结果写入、保存回调、退出场景顺序。重开游戏确认星级与分数落盘。比较自然结束和街机 Mod 结束，不把两者等同。
 - 全装房间验证客机空档加入后期关、首次确认、换槽、切回原 DLC、断线重连，确保各机各档互不覆盖。
 - 混装房间验证首次原版选档、同包 1-6 到 2-1、高低差、快速扫过、跨包确认、取消准备与中退。双方录像核对原版客机是否看到正确预览。
-- DIY 验证全装、仅缺 LevelBrowser、缺目标包、版本不一致、体验优化自动返回开关两种状态。核验只弹一层界面、只保存一次，原版入口不受影响。
+- DIY 验证全装、仅缺 LevelBrowser、缺目标包、版本不一致、客机重进房间、同包缺单关和目录超限。核验只弹一层界面、只保存一次，原版入口不受影响。

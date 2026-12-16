@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text;
 
 namespace LevelBrowser
@@ -10,6 +9,7 @@ namespace LevelBrowser
         Unreported,
         Loading,
         Missing,
+        MissingKitchen,
         MultipleVersions,
         VersionUnknown,
         Loaded
@@ -22,24 +22,16 @@ namespace LevelBrowser
         internal readonly string Author;
         internal readonly string Key;
 
-        internal bool IsValid => EnglishName.Length != 0 || ChineseName.Length != 0;
+        internal bool IsValid => !string.IsNullOrEmpty(Key);
 
-        internal DiyMapIdentity(string chineseName, string englishName, string author)
+        internal DiyMapIdentity(string chineseName, string englishName, string author, string baseUid, string uid)
         {
-            ChineseName = Trim(chineseName);
-            EnglishName = Trim(englishName);
-            Author = Trim(author);
-            Key = Field(ChineseName) + Field(EnglishName) + Field(Author);
-        }
-
-        static string Trim(string value) => value == null ? string.Empty : value.Trim();
-
-        static string Field(string value)
-        {
-            var chars = value.ToCharArray();
-            for (int i = 0; i < chars.Length; i++)
-                if (chars[i] >= 'A' && chars[i] <= 'Z') chars[i] = (char)(chars[i] + 32);
-            return chars.Length.ToString(CultureInfo.InvariantCulture) + ":" + new string(chars);
+            ChineseName = chineseName ?? "";
+            EnglishName = englishName ?? "";
+            Author = author ?? "";
+            // Preserve the exact package string already used for pins and kitchen keys.
+            Key = !string.IsNullOrEmpty(baseUid) ? baseUid : !string.IsNullOrEmpty(uid) ? uid :
+                EnglishName.Length + ChineseName.Length == 0 ? "" : EnglishName + "\n" + ChineseName + "\n" + Author;
         }
 
         public bool Equals(DiyMapIdentity other) =>
@@ -47,20 +39,13 @@ namespace LevelBrowser
 
         public override bool Equals(object obj) => Equals(obj as DiyMapIdentity);
 
-        public override int GetHashCode()
-        {
-            unchecked
-            {
-                int hash = 216613626;
-                for (int i = 0; i < Key.Length; i++) hash = (hash ^ Key[i]) * 16777619;
-                return hash;
-            }
-        }
+        public override int GetHashCode() => Key.GetHashCode();
     }
 
     internal sealed class DiyCatalogEntry
     {
         internal readonly DiyMapIdentity Identity;
+        internal readonly HashSet<string> Scenes = new HashSet<string>(StringComparer.Ordinal);
         internal readonly List<string> Versions = new List<string>();
 
         internal DiyCatalogEntry(DiyMapIdentity identity)
@@ -99,6 +84,7 @@ namespace LevelBrowser
                         Entries[entry.Identity.Key] = existing;
                         ordered.Add(existing);
                     }
+                    existing.Scenes.UnionWith(entry.Scenes);
                     foreach (var v in entry.Versions) existing.AddVersion(v);
                 }
             }
@@ -158,7 +144,8 @@ namespace LevelBrowser
             {
                 var e = entries[i];
                 if (i > 0) sb.Append('\n');
-                sb.Append(Escape(e.Identity.ChineseName)).Append('\t')
+                sb.Append(Escape(e.Identity.Key)).Append('\t')
+                  .Append(Escape(e.Identity.ChineseName)).Append('\t')
                   .Append(Escape(e.Identity.EnglishName)).Append('\t')
                   .Append(Escape(e.Identity.Author)).Append('\t');
                 for (int j = 0; j < e.Versions.Count; j++)
@@ -166,6 +153,9 @@ namespace LevelBrowser
                     if (j > 0) sb.Append(',');
                     sb.Append(Escape(e.Versions[j]));
                 }
+                var scenes = new List<string>(e.Scenes);
+                scenes.Sort(StringComparer.Ordinal);
+                foreach (var scene in scenes) sb.Append('\t').Append(Escape(scene));
             }
             return sb.ToString();
         }
@@ -180,11 +170,15 @@ namespace LevelBrowser
                 {
                     if (lines[i].Length == 0) continue;
                     var cols = lines[i].Split('\t');
-                    if (cols.Length != 4) return null;
-                    var id = new DiyMapIdentity(Unescape(cols[0]), Unescape(cols[1]), Unescape(cols[2]));
-                    if (!id.IsValid) continue;
+                    if (cols.Length < 6 || cols[0].Length == 0) return null;
+                    var id = new DiyMapIdentity(Unescape(cols[1]), Unescape(cols[2]), Unescape(cols[3]), Unescape(cols[0]), null);
                     var entry = new DiyCatalogEntry(id);
-                    var versions = cols[3].Split(',');
+                    for (int k = 5; k < cols.Length; k++)
+                    {
+                        if (cols[k].Length == 0) return null;
+                        entry.Scenes.Add(Unescape(cols[k]));
+                    }
+                    var versions = cols[4].Split(',');
                     for (int j = 0; j < versions.Length; j++) entry.AddVersion(Unescape(versions[j]));
                     list.Add(entry);
                 }
@@ -198,7 +192,7 @@ namespace LevelBrowser
         internal DiyPresenceState State;
         internal string Version;
 
-        internal static DiyMapPresence Resolve(DiyCatalogSnapshot snapshot, DiyMapIdentity identity)
+        internal static DiyMapPresence Resolve(DiyCatalogSnapshot snapshot, DiyMapIdentity identity, string scene)
         {
             if (identity == null || !identity.IsValid)
                 return new DiyMapPresence { State = DiyPresenceState.Unreported, Version = "" };
@@ -209,6 +203,8 @@ namespace LevelBrowser
             DiyCatalogEntry entry;
             if (!snapshot.TryGet(identity, out entry))
                 return new DiyMapPresence { State = DiyPresenceState.Missing, Version = "" };
+            if (scene != null && !entry.Scenes.Contains(scene))
+                return new DiyMapPresence { State = DiyPresenceState.MissingKitchen, Version = "" };
             if (entry.Versions.Count > 1)
                 return new DiyMapPresence { State = DiyPresenceState.MultipleVersions, Version = "" };
             if (entry.Versions.Count == 0 || entry.Versions[0].Length == 0)

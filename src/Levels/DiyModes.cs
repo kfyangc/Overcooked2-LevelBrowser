@@ -26,7 +26,7 @@ namespace LevelBrowser
         static readonly FieldInfo LocalServerField = MessengerType == null ? null : AccessTools.Field(MessengerType, "m_LocalServer");
 
         static DiyModes current;
-        static Func<Kind> readSelection;
+        static Func<string, Kind> readSelection;
         static Action<string> logInfo;
         static Action<string, Exception> reportError;
         static FieldInfo customArcadeHosting;
@@ -54,7 +54,7 @@ namespace LevelBrowser
             return customArcadeHosting != null && customArcadeHosting.GetValue(null) is bool hosting && hosting;
         }
 
-        internal static void Install(Harmony harmony, Func<Kind> selectionProvider, Action<string> onInfo, Action<string, Exception> onError)
+        internal static void Install(Harmony harmony, Func<string, Kind> selectionProvider, Action<string> onInfo, Action<string, Exception> onError)
         {
             readSelection = selectionProvider;
             logInfo = onInfo;
@@ -210,7 +210,7 @@ namespace LevelBrowser
                 return;
 
             EndRound(true);
-            var selected = readSelection != null ? readSelection() : Kind.Campaign;
+            var selected = readSelection != null ? readSelection(scene) : Kind.Campaign;
             if (selected == Kind.Campaign || !CanChoose() || ServerGameSetup.Mode != GameMode.Campaign ||
                 !session || session.DLC != 15 || !session.Progress ||
                 session.TypeSettings.Type != GameSession.GameType.Cooperative)
