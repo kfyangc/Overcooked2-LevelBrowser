@@ -71,6 +71,10 @@ Edit `[Browser]` in `BepInEx/config/oc2.levelbrowser.cfg`. The `InitialFocus` se
 | `DIY` | DIY tab, or Official levels if DIYLevel is unavailable |
 | `FirstCard` | First card in the story campaign |
 
+`EarlyFourStars` defaults to `false`. Set it to `true` to enable New Game+ on the selected official campaign or DLC save when starting a normal kitchen through LevelBrowser. Fourth stars count toward star requirements. Existing scores, earned stars and prerequisites stay intact. **Once saved, the unlock persists even if you disable the option or remove the plugin.** Back up your save if you want to undo it.
+
+In co-op, the host's save determines the star rating available for the round. Guests who want early four-star credit on their own saves must also enable the option and choose a save slot. DIY levels, practice and survival do not trigger this setting.
+
 ## Known Limits & Troubleshooting
 
 This is a beta. Cross-platform play is unverified. Retries, mandatory opening levels and special story sequences may follow the game's original flow. If a save changes after confirmation, the game may ask you to select it again.

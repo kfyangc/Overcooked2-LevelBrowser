@@ -187,6 +187,12 @@ namespace LevelBrowser
             }
             session.LevelSettings=new GameSession.GameLevelSettings { SceneDirectoryVarientEntry=variant };
             session.Progress.SetLastLevelEntered(targetIndex);
+            if (EnableFourStars(session, targetIndex, activeMode))
+            {
+                session.FillShownMetaDialogStatus();
+                if (!(bool)SendProgress.Invoke(null, new object[] { save, session.m_shownMetaDialogs }))
+                    Logger.LogWarning("[FourStars] Could not broadcast campaign progress before map launch.");
+            }
             GameUtils.GetMetaGameProgress().SetLastPlayedTheme(targetScene.Theme);
             BeginRound(level,targetIndex);
             StartCoroutine(SaveBeforeMapLaunch(session,targetIndex,variant.PlayerCount));

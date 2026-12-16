@@ -26,6 +26,7 @@ namespace LevelBrowser
         static Browser instance;
         internal enum EntryFocus { Official, Favorites, DIY, FirstCard }
         ConfigEntry<EntryFocus> initialFocus;
+        ConfigEntry<bool> earlyFourStars;
 
         // Only a fresh menu entry chooses a tab. Restores and guest views own their selection.
         internal static int InitialSource(EntryFocus focus,bool hasDiy,bool restoring)
@@ -71,6 +72,8 @@ namespace LevelBrowser
             instance = this;
             initialFocus=Config.Bind("Browser","InitialFocus",EntryFocus.Official,
                 "Initial focus when opening from the main menu. DIY falls back to Official without DIYLevel. FirstCard focuses the first story card.");
+            earlyFourStars=Config.Bind("Browser","EarlyFourStars",false,
+                "Permanently enable four stars on the selected official campaign save in normal mode. Fourth stars count towards unlocks. Disabling this option does not revert saved progress.");
             InitFavorites();
             hooks.PatchAll(typeof(Browser).Assembly);
             DiyModes.Install(hooks, diyDispatch, msg => Logger.LogInfo(msg), (context, error) => Logger.LogWarning("[" + context + "] " + error));

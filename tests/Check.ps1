@@ -889,6 +889,41 @@ $storyData.Levels[2].Completed = $true
 Assert-BrowserCheck ((Get-PendingStoryRoom 2) -eq -1) 'Optional story ending remains manual'
 $story.Scenes[4].LevelChainEnd = $true
 Assert-BrowserCheck ((Get-PendingStoryRoom 2) -eq 4) 'DLC finale completes the New Game Plus chain'
+
+$four = $plugin.GetType('LevelBrowser.EarlyFourStars',$true)
+$eligible = $four.GetMethod('Eligible',$flags)
+$normal = [GameModes.Kind]::Campaign
+Assert-BrowserCheck (!$eligible.Invoke($null,@($false,-1,0,$normal,$true))) 'Four-star opt-in required'
+Assert-BrowserCheck ($eligible.Invoke($null,@($true,-1,0,$normal,$true))) 'Story supports early four stars'
+Assert-BrowserCheck ($eligible.Invoke($null,@($true,7,2,$normal,$true))) 'DLC supports early four stars'
+Assert-BrowserCheck (!$eligible.Invoke($null,@($true,15,0,$normal,$true))) 'DIY excluded from early four stars'
+Assert-BrowserCheck (!$eligible.Invoke($null,@($true,-1,-1,$normal,$true))) 'No-save sessions excluded'
+Assert-BrowserCheck (!$eligible.Invoke($null,@($true,-1,0,$normal,$false))) 'Throne Room does not activate four stars'
+foreach ($mode in @([GameModes.Kind]::Practice,[GameModes.Kind]::Survival)) {
+    Assert-BrowserCheck (!$eligible.Invoke($null,@($true,-1,0,$mode,$true))) "$mode does not activate four stars"
+}
+$nativeChain = $four.GetField('UnlockChain',$flags).GetValue($null)
+Assert-BrowserCheck ($nativeChain.DeclaringType -eq [GameProgress] -and $nativeChain.Name -eq 'UnlockNewGamePlusChain') 'Native New Game Plus traversal resolves'
+$applyStars = $four.GetMethod('Apply',$flags)
+$starSave = [GameProgress+GameProgressData]::new()
+$starSave.FillOut($directory)
+$starSave.Levels[0].Completed = $true
+$starSave.Levels[0].ScoreStars = 3
+$starSave.Levels[0].HighScore = 1100
+$starSave.Levels[2].NGPEnabled = $true
+$unlockedEnds = [Collections.Generic.List[int]]::new()
+# Substitute only the Unity component's traversal. Use native progress records and totals.
+$unlock = [Action[int]]{param($end) $unlockedEnds.Add($end); $starSave.GetLevelProgress($end).NGPEnabled = $true}
+Assert-BrowserCheck (!$applyStars.Invoke($null,@($starSave,[int[]]@(),$unlock)) -and !$starSave.NewGamePlusDialogShown) 'No chain ends leaves the save untouched'
+$starArgs = @($starSave,[int[]]@(0,2),$unlock)
+Assert-BrowserCheck ($applyStars.Invoke($null,$starArgs) -and $starSave.NewGamePlusEnabled -and $starSave.NewGamePlusDialogShown) 'Four-star eligibility and dialog state saved together'
+Assert-BrowserCheck ($unlockedEnds.Count -eq 1 -and $unlockedEnds[0] -eq 0) 'Only missing chains are enabled'
+Assert-BrowserCheck ($starSave.GetStarTotal() -eq 3 -and $starSave.Levels[0].HighScore -eq 1100 -and !$starSave.Levels[2].Completed) 'No retroactive ratings or cleared prerequisites'
+Assert-BrowserCheck (!$applyStars.Invoke($null,$starArgs) -and $unlockedEnds.Count -eq 1) 'Repeated launch is idempotent'
+$starSave.Levels[0].ScoreStars = 4
+Assert-BrowserCheck ($starSave.GetStarTotal() -eq 4) 'Native total includes earned fourth star'
+$restoredStar = [GameProgress+GameProgressData+LevelProgress]::new()
+Assert-BrowserCheck ($restoredStar.SetData($starSave.Levels[0].GetSaveableData()) -and $restoredStar.NGPEnabled -and $restoredStar.ScoreStars -eq 4) 'Native level record retains four-star eligibility and rating'
 $wordType = $plugin.GetType('Word',$true)
 $wordsType = $plugin.GetType('Words',$true)
 $translations = $wordsType.GetField('Rows',$flags).GetValue($null)

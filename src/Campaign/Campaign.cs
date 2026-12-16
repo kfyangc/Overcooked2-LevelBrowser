@@ -10,6 +10,8 @@ namespace LevelBrowser
     {
         static readonly Type Messenger = typeof(GameSession).Assembly.GetType("ServerMessenger");
         static readonly MethodInfo Setup = AccessTools.Method(Messenger, "SetupCoopSession");
+        static readonly MethodInfo SendProgress = AccessTools.Method(Messenger, "GameProgressData",
+            new[] { typeof(GameProgress.GameProgressData), typeof(bool[]) });
         static readonly MethodInfo Load = AccessTools.Method(Messenger, "LoadLevel",
             new[] { typeof(uint), typeof(uint), typeof(GameState), typeof(GameState) });
         Kind mode;
@@ -66,6 +68,7 @@ namespace LevelBrowser
                 config.Copy(session.GameModeSessionConfig);
                 config.m_kind = activeMode;
                 session.FillShownMetaDialogStatus();
+                b.EnableFourStars(session, targetIndex, activeMode);
                 if (!(bool)Setup.Invoke(null, new object[] { session.DLC, save, session.m_shownMetaDialogs, config }))
                 {
                     b.Logger.LogError("[Launch] Native SetupCoopSession failed for "+level.Key);
