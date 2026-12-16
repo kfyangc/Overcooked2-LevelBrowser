@@ -8,26 +8,111 @@ using Data = GameProgress.GameProgressData;
 
 namespace LevelBrowser
 {
+    internal sealed class LevelScore
+    {
+        internal readonly string Points, Medals;
+        internal readonly int Stars;
+        internal readonly int Seconds;
+        internal readonly int HealthPercent;
+
+        LevelScore(int score,int stars)
+        {
+            Points=score.ToString();
+            Stars=stars;
+            Medals=new string('★',stars);
+            HealthPercent=-1;
+        }
+
+        internal static LevelScore Create(int score,int stars) =>
+            score<0 || stars<0 || stars>4 ? null : new LevelScore(score,stars);
+
+        LevelScore(int seconds)
+        {
+            Seconds=seconds;
+            Points=(seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
+            Medals="";
+            HealthPercent=-1;
+        }
+
+        internal static LevelScore TimeRecord(int seconds) =>
+            seconds>0&&seconds<=Data.LevelProgress.MaxTime?new LevelScore(seconds):null;
+
+        LevelScore(int percent,bool health)
+        {
+            HealthPercent=percent;
+            Points=percent+"%";
+            Medals="";
+        }
+
+        internal static int HordePercent(int unorm)
+        {
+            int bits=GameUtils.GetRequiredBitCount(Data.LevelProgress.InvalidScore);
+            return Mathf.RoundToInt(FloatUtils.FromUnorm(unorm,bits)*100f);
+        }
+
+        internal static LevelScore HealthRecord(int percent) =>
+            percent>=0&&percent<=100?new LevelScore(percent,true):null;
+
+        internal string Encode() => Seconds>0?"t:"+Seconds:HealthPercent>=0?"h:"+HealthPercent:Points+","+Stars;
+
+        internal static LevelScore Decode(string value)
+        {
+            int score,stars;
+            if (value.StartsWith("t:",StringComparison.Ordinal))
+                return int.TryParse(value.Substring(2),out score)?TimeRecord(score):null;
+            if (value.StartsWith("h:",StringComparison.Ordinal))
+                return int.TryParse(value.Substring(2),out score)?HealthRecord(score):null;
+            var pair=value.Split(',');
+            return pair.Length==2 && int.TryParse(pair[0],out score) && score<=Data.LevelProgress.MaxScore &&
+                int.TryParse(pair[1],out stars) ? Create(score,stars) : null;
+        }
+    }
+
     internal sealed class Slots
     {
         internal readonly Data[] Saves = new Data[3];
         internal readonly bool[] Missing = new bool[3];
         internal readonly int[] Totals = new int[3];
-        readonly Dictionary<int,string[]> scores = new Dictionary<int,string[]>();
+        readonly Dictionary<int,LevelScore[]> scores = new Dictionary<int,LevelScore[]>();
+        readonly Dictionary<int,LevelScore[]> times = new Dictionary<int,LevelScore[]>();
         readonly Dictionary<int,bool[]> access = new Dictionary<int,bool[]>();
 
-        internal Slots(Pack pack, Action<string> warn)
+        internal static string FileAddress(int dlc,int slot)
         {
+            // DIYLevel patches this very method to redirect DLC 15 to its JSON saves.
             var manager = GameUtils.RequireManager<SaveManager>();
             var path = AccessTools.Method(typeof(PCSaveManager), "GetFileAddress");
             var coop = Enum.Parse(path.GetParameters()[0].ParameterType, "CoopSlot");
+            return (string)path.Invoke(manager,new object[] { coop,slot,dlc });
+        }
+
+        internal static bool FileMissing(string path)
+        {
+            // File.Exists also returns false on access errors. Only a missing
+            // file or directory is valid evidence for creating a slot.
+            if (string.IsNullOrEmpty(path)) throw new ArgumentException("Invalid path", "path");
+            try { File.GetAttributes(path); return false; }
+            catch (FileNotFoundException) { return true; }
+            catch (DirectoryNotFoundException) { return true; }
+            catch (System.IO.IsolatedStorage.IsolatedStorageException)
+            {
+                // Unity 2017 Mono throws IsolatedStorageException from GetAttributes
+                // when a save file does not exist yet. Confirm absence via its directory.
+                string dir = Path.GetDirectoryName(path);
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return true;
+                return Directory.GetFiles(dir, Path.GetFileName(path)).Length == 0;
+            }
+        }
+
+        internal Slots(Pack pack, Action<string> warn)
+        {
             for (int slot = 0; slot < 3; slot++)
             {
                 try
                 {
-                    var file = (string)path.Invoke(manager, new object[] { coop, slot, pack.Id });
+                    var file = FileAddress(pack.Id,slot);
                     // Unity Mono can throw IsolatedStorageException for an unused slot.
-                    if (!File.Exists(file)) { Missing[slot] = true; continue; }
+                    if (FileMissing(file)) { Missing[slot] = true; continue; }
                     var save = new Data();
                     if (!save.ByteLoad(File.ReadAllBytes(file)))
                     {
@@ -45,29 +130,43 @@ namespace LevelBrowser
                     warn("Cannot read DLC " + pack.Id + ", slot " + (slot + 1) + ": " + error);
                 }
             }
+            Data fresh = null;
+            for (int i = 0; i < 3; i++)
+                if (Missing[i] && pack.Directory)
+                {
+                    fresh = new Data();
+                    fresh.FillOut(pack.Directory);
+                    break;
+                }
             foreach (var level in pack.Levels)
             {
                 var allowed = access[level.Index] = new bool[3];
-                var labels = scores[level.Index] = new string[3];
+                var labels = scores[level.Index] = new LevelScore[3];
+                var best = times[level.Index] = new LevelScore[3];
                 for (int i = 0; i < 3; i++)
                 {
                     var save = Saves[i];
                     labels[i] = FormatScore(level,i);
+                    best[i] = LevelScore.TimeRecord(save?.GetLevelProgress(level.Index)?.SurvivalModeTime??0);
                     allowed[i] = pack.Owned && (save == null
-                        ? Missing[i] && level.Index == pack.First
+                        ? Missing[i] && (fresh != null ? CanPlay(level, fresh) : level.MatchesSceneIndex(pack.First))
                         : CanPlay(level, save));
                 }
             }
         }
 
         // The native check consults the active session, which may belong to a different DLC.
-        internal static bool CanPlay(Level level, Data save)
+        internal static bool CanPlay(Level level, Data save) =>
+            CanPlayIndex(level.Pack, level.ResolveIndex(save), save);
+
+        internal static bool CanPlayIndex(Pack pack, int index, Data save)
         {
-            var progress = save.GetLevelProgress(level.Index);
+            var progress = save.GetLevelProgress(index);
             if (progress.Completed) return true;
-            if (level.Index == level.Pack.First) return true;
-            if (!progress.Purchased && save.GetStarTotal() < level.Scene.StarCost) return false;
-            return Chain(level.Pack.Directory, save, level.Index, new HashSet<int>());
+            if (index == pack.First) return true;
+            var scene = pack.Directory.Scenes[index];
+            if (!progress.Purchased && save.GetStarTotal() < scene.StarCost) return false;
+            return Chain(pack.Directory, save, index, new HashSet<int>());
         }
 
         static bool Chain(SceneDirectoryData directory, Data save, int index, HashSet<int> seen)
@@ -93,13 +192,16 @@ namespace LevelBrowser
             return slot == -1 ? flags[0] || flags[1] || flags[2] : slot >= 0 && slot < 3 && flags[slot];
         }
 
-        internal string Score(Level level, int slot) => scores[level.Index][slot];
+        internal LevelScore Score(Level level, int slot) => scores[level.Index][slot];
+        internal LevelScore BestTime(Level level,int slot) => times[level.Index][slot];
 
-        string FormatScore(Level level, int slot)
+        LevelScore FormatScore(Level level, int slot)
         {
+            if (level.IsThroneGroup) return null;
             var data = Saves[slot]?.GetLevelProgress(level.Index);
-            if (data == null || data.HighScore < 0 || data.HighScore == Data.LevelProgress.InvalidScore) return "—";
-            return data.HighScore + "\n" + new string('★', Mathf.Clamp(data.ScoreStars, 0, 4));
+            if (data==null || data.HighScore==Data.LevelProgress.InvalidScore || data.HighScore<0) return null;
+            if (level.IsHorde) return LevelScore.HealthRecord(LevelScore.HordePercent(data.HighScore));
+            return LevelScore.Create(data.HighScore,Mathf.Clamp(data.ScoreStars,0,4));
         }
     }
 
@@ -114,51 +216,37 @@ namespace LevelBrowser
             return value;
         }
 
-        // Previewing a slot must never change the game's last-played slot.
-        readonly Dictionary<int,int> previews = new Dictionary<int,int>();
-        readonly Dictionary<int,int> confirmedSlots = new Dictionary<int,int>();
         int revision;
 
-        int PreviewSlot(Pack pack)
+        bool Survival(Level level) => level!=null&&(watching&&level.IsDiy
+            ? panel.DiyModeIndex(level)==(int)GameModes.Kind.Survival : EffectiveMode(level)==GameModes.Kind.Survival);
+
+        LevelScore LocalScore(Level level,int slot,bool survival)
         {
-            int slot;
-            if (!previews.TryGetValue(pack.Id,out slot))
-            {
-                slot = GameUtils.GetMetaGameProgress().GetLastSaveSlot(pack.Id);
-                if (slot < 0 || slot >= 3) slot = 0;
-                previews[pack.Id] = slot;
-            }
-            return slot;
+            if (level.IsDiy) return survival?diyCatalog.BestTime(level.Kitchen,slot):diyCatalog.LocalResults(level.Kitchen)[slot];
+            var slots=GetSlots(level.Pack);
+            return survival?slots.BestTime(level,slot):slots.Score(level,slot);
         }
 
-        void NextSlot()
+        LevelScore ScoreAt(Level level,int player,int slot,bool survival)
         {
-            if (Current == null || watching) return;
-            var pack = Current.Pack;
-            previews[pack.Id] = (PreviewSlot(pack)+1)%3;
-            revision++;
+            if (LocalColumn(player)) return LocalScore(level,slot,survival);
+            var record=remoteKey==level.Key?remote[player,slot]:null;
+            return record!=null&&(record.Seconds>0)==survival&&(survival||(record.HealthPercent>=0)==level.IsHorde)?record:null;
         }
 
-        string ScoreText(Level level, int column, int row)
+        static string CurrentScore(Level level,int player,bool survival)
         {
-            if (row == 0) return column == 0 ? Words.Get(3) : column+"P";
-            if (column == 0) return row==4 ? Words.Get(13) : Words.Get(4)+" "+row;
-            if (level == null) return "—";
-            var users = ClientUserSystem.m_Users;
-            bool local = users.Count == 0 ? column == 1 :
-                column <= users.Count && users._items[column-1].IsLocal;
-            if (row==4)
-            {
-                var session=GameUtils.GetGameSession();
-                if (!session || session.DLC!=level.Pack.Id || column>users.Count) return "—";
-                GameProgress.HighScores.Score score=null;
-                if (session.HighScoreRepository.GetScore(users._items[column-1].Machine,level.Index,ref score) &&
-                    score!=null && score.iHighScore>=0 && score.iHighScore!=65535) return score.iHighScore.ToString();
-                return "—";
-            }
-            if (local) return GetSlots(level.Pack).Score(level,row-1);
-            return remoteKey == level.Key ? remote[column-1,row-1] ?? "—" : "—";
+            var users=ClientUserSystem.m_Users;
+            var session=GameUtils.GetGameSession();
+            if (!session || session.DLC!=level.StorageId || player>=users.Count) return "—";
+            if (level.IsThroneGroup) return "—";
+            GameProgress.HighScores.Score score=null;
+            if (!session.HighScoreRepository.GetScore(users._items[player].Machine,level.Index,ref score)||score==null) return "—";
+            if (survival) return LevelScore.TimeRecord(score.iSurvivalModeTime)?.Points??"—";
+            if (score.iHighScore>=0 && score.iHighScore!=Data.LevelProgress.InvalidScore)
+                return level.IsHorde ? LevelScore.HordePercent(score.iHighScore)+"%" : score.iHighScore.ToString();
+            return "—";
         }
-
     }
 }

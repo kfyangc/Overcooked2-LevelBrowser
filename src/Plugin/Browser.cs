@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BepInEx;
+using BepInEx.Configuration;
 using HarmonyLib;
 using Team17.Online;
 using UnityEngine;
@@ -8,18 +9,59 @@ using UnityEngine.UI;
 
 namespace LevelBrowser
 {
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.10")]
+    internal static class FrontendLoad
+    {
+        // Root.Show and LoadingScreenFlow.Finish can run in either order.
+        // Give components enabled by Show a Start pass before cloning them.
+        internal static bool Ready(int shown, int frame, bool loading, bool inputReady) =>
+            frame != shown && !loading && inputReady;
+    }
+
+    // BepInEx parses this attribute with System.Version.
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.9.0")]
+    [BepInIncompatibility("com.ch3ngyz.plugin.diylevel.sorting")]
     public sealed partial class Browser : BaseUnityPlugin
     {
+        internal const string DisplayVersion = "0.9.0-beta.1";
         static Browser instance;
+        internal enum EntryFocus { Official, Favorites, DIY, FirstCard }
+        ConfigEntry<EntryFocus> initialFocus;
+
+        // Only a fresh menu entry chooses a tab. Restores and guest views own their selection.
+        internal static int InitialSource(EntryFocus focus,bool hasDiy,bool restoring)
+        {
+            if (restoring||focus==EntryFocus.FirstCard) return -1;
+            if (focus==EntryFocus.Favorites) return 0;
+            if (focus==EntryFocus.DIY&&hasDiy) return 2;
+            return 1;
+        }
+
         readonly Harmony hooks = new Harmony("oc2.levelbrowser");
         FrontendRootMenu root;
-        Suppressor block;
+        StoryEntry storyEntry;
+        int rootShown;
+        float reportWaitAt;
+        bool FrontendReady => root && root.isActiveAndEnabled && T17FrontendFlow.Instance &&
+            T17FrontendFlow.Instance.m_Rootmenu == root &&
+            FrontendLoad.Ready(rootShown, Time.frameCount, LoadingScreenFlow.IsLoading,
+                root.CurrentGamepadUser != null && root.CachedEventSystem);
+
+        FrontendOptionsMenu FrontendOptions()
+        {
+            // Same registry used by T17FrontendFlow.ShowClientSaveDialog.
+            var source = root.SearchAllForMenuOfType<FrontendOptionsMenu>();
+            if (!source) throw new InvalidOperationException("FrontendRootMenu has no registered FrontendOptionsMenu");
+            CacheTemplate(source);
+            return source;
+        }
         bool visible;
         List<Pack> packs;
         List<Level> rows = new List<Level>();
         int group, index, top, opened;
-        Level Current => rows.Count == 0 ? null : rows[index];
+        Level SelectedRow => rows.Count == 0 ? null : rows[index];
+        bool InDiy => panel!=null && panel.Diy;
+        Level Target => InDiy ? panel.TargetKitchen : SelectedRow;
+        Level CampaignLevel => Target?.IsDiy==true ? null : Target;
         static int Players => Mathf.Clamp(ClientUserSystem.m_Users.Count, 1, 4);
         static bool Host => !(bool)AccessTools.Method(Status, "IsInSession").Invoke(null, null)
             || (bool)AccessTools.Method(Status, "IsHost").Invoke(null, null);
@@ -27,16 +69,37 @@ namespace LevelBrowser
         void Awake()
         {
             instance = this;
+            initialFocus=Config.Bind("Browser","InitialFocus",EntryFocus.Official,
+                "Initial focus when opening from the main menu. DIY falls back to Official without DIYLevel. FirstCard focuses the first story card.");
             InitFavorites();
             hooks.PatchAll(typeof(Browser).Assembly);
+            DiyModes.Install(hooks, diyDispatch, msg => Logger.LogInfo(msg), (context, error) => Logger.LogWarning("[" + context + "] " + error));
+            Logger.LogInfo("[DiyModes] Installed available=" + DiyModes.Available + " sync=" + DiyModeSync.Available);
         }
 
         void OnDestroy()
         {
+            DiyModes.Shutdown();
+            if (storyEntry) storyEntry.Remove();
+            storyEntry = null;
+            RevealPicker();
             Close();
             DestroyPanel();
+            DiscardTemplate();
             hooks.UnpatchSelf();
             instance = null;
+        }
+
+        [HarmonyPatch(typeof(FrontendMenuBehaviour), "Show")]
+        static class StoryMenuPatch
+        {
+            static void Prefix(FrontendMenuBehaviour __instance, GamepadUser __0)
+            {
+                var b = instance;
+                if (!b || !(__instance is FrontendCampaignTabOptions)) return;
+                try { b.RefreshEntry((FrontendCampaignTabOptions)__instance, __0); }
+                catch (Exception error) { b.Logger.LogWarning(error); }
+            }
         }
 
         [HarmonyPatch(typeof(FrontendRootMenu), "Show")]
@@ -45,83 +108,86 @@ namespace LevelBrowser
             static void Postfix(FrontendRootMenu __instance, bool __result)
             {
                 if (!__result || !instance) return;
+                instance.mapAssets.FrontendLoaded();
+                if (instance.root!=__instance)
+                {
+                    instance.diyCatalog=null;
+                    instance.returning=instance.returnKey!=null;
+                    instance.mapSaveNotice=false;
+                }
                 instance.root = __instance;
-                instance.guestPickerOpen=false;
+                instance.rootShown = Time.frameCount;
+                if (instance.returning)
+                {
+                    instance.reportWaitAt=Time.unscaledTime+5;
+                    instance.Logger.LogInfo("[Return] Frontend shown, frame="+instance.rootShown+
+                        " loading="+LoadingScreenFlow.IsLoading+" target="+instance.returnKey);
+                }
+                instance.guestPickerOpen=instance.guestAuto=false;
                 instance.guestSelection=false;
                 instance.mapReady=false;
                 instance.mapPending=false;
                 instance.mapLaunching=false;
                 instance.mapRoot=null;
-                if (!instance.returning) instance.returnKey = null;
                 try { instance.InstallEntry(); }
                 catch (Exception error) { instance.Logger.LogWarning(error); }
             }
         }
 
+        static string EntryText() => DiyLibrary.Installed ? Words.Get(Word.Kitchens) : Words.Get(Word.OfficialLevels);
+
         void InstallEntry()
         {
-            Words.Refresh();
+            if (!root) return;
             foreach (var options in root.GetComponentsInChildren<FrontendCampaignTabOptions>(true))
             {
-                var parent = options.transform.Find("4Options") as RectTransform;
-                if (!parent) continue;
-                var existing = parent.Find("LevelBrowserEntry");
-                if (existing)
-                {
-                    existing.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(Words.Get(0));
-                    return;
-                }
-                var source = parent.Find("Load Game");
-                if (!source) continue;
-                var button = source.GetComponent<T17Button>();
-                if (!button) continue;
-                var clone = Instantiate(button, parent, false);
-                clone.name = "LevelBrowserEntry";
-                clone.onClick = new Button.ButtonClickedEvent();
-                clone.onClick.AddListener(() => Open());
-                clone.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(Words.Get(0));
-                clone.transform.SetSiblingIndex(source.GetSiblingIndex() + 1);
-                // Keep the top edge fixed while the vertical group lays out the extra row.
-                float height = ((RectTransform)source).rect.height;
-                parent.offsetMin -= Vector2.up * height;
-                LayoutRebuilder.MarkLayoutForRebuild(parent);
-                var nav = button.navigation;
-                if (nav.mode == Navigation.Mode.Explicit)
-                {
-                    var next = nav.selectOnDown;
-                    nav.selectOnDown = clone;
-                    button.navigation = nav;
-                    nav.selectOnUp = button;
-                    nav.selectOnDown = next;
-                    clone.navigation = nav;
-                    if (next)
-                    {
-                        var below = next.navigation;
-                        below.selectOnUp = clone;
-                        next.navigation = below;
-                    }
-                }
-                return;
+                if (RefreshEntry(options, root.CurrentGamepadUser)) return;
             }
-            Logger.LogInfo("Story button not found. Use F8 on the main menu.");
+            Logger.LogWarning("[Entry] Could not install the browser entry. Story menu 4Options/DLC button not found.");
+        }
+
+        bool RefreshEntry(FrontendCampaignTabOptions options, GamepadUser user)
+        {
+            if (!options) return false;
+            Words.Refresh();
+            bool canOpen = Host;
+            if (!storyEntry || storyEntry.transform != options.transform)
+            {
+                storyEntry = options.GetComponent<StoryEntry>();
+                if (!storyEntry)
+                {
+                    if (!canOpen) return true;
+                    var parent = options.transform.Find("4Options") as RectTransform;
+                    var source = parent ? (parent.Find("DLC") ?? parent.Find("Load Game")) : null;
+                    var button = source ? source.GetComponent<T17Button>() : null;
+                    if (!button) return false;
+                    storyEntry = options.gameObject.AddComponent<StoryEntry>();
+                    storyEntry.Initialize(parent, button, "LevelBrowserEntry", () => Open());
+                }
+            }
+            storyEntry.Refresh(canOpen, EntryText(), user);
+            return true;
         }
 
         void Open(string restoreKey = null)
         {
-            if (!root || visible || !Host || selecting) return;
+            if (!FrontendReady || visible || !Host || selecting) return;
+            diyDispatch.Clear();
             try
             {
-                Words.Refresh();
-                packs = Pack.Read(T17FrontendFlow.Instance);
-                if (packs.Count == 0) throw new InvalidOperationException("No campaign directories found");
-                progress.Clear();
-                packs.Insert(0, new Pack { Id = -2, Name = Words.Get(1) });
+                ReadCatalog();
+                diyCatalog=null;
+                if (restoreKey==null) favoriteFilter=0;
                 int previousTop = top;
-                SelectGroup(restoreKey != null && group < packs.Count ? group : 1);
+                int selected=1;
+                if (restoreKey!=null)
+                {
+                    selected=group==0?0:packs.FindIndex(p=>p.Levels.Exists(l=>l.Key==restoreKey));
+                    if (selected<0) selected=1;
+                }
+                SelectGroup(selected);
                 if (restoreKey == null)
                 {
-                    previews.Clear();
-                    confirmedSlots.Clear();
                     mode = GameModes.Kind.Campaign;
                     index = rows.IndexOf(packs[1].Levels[0]);
                 }
@@ -131,18 +197,16 @@ namespace LevelBrowser
                     top = previousTop;
                 }
                 KeepVisible();
-                Show();
+                Show(InitialSource(initialFocus.Value,DiyLibrary.Installed,restoreKey!=null));
             }
             catch (Exception error) { PanelFailed("Catalog",error); }
         }
 
-        void Show()
+        void Show(int initialSource=-1)
         {
             opened = Time.frameCount;
             visible = true;
-            ShowPanel();
-            if (visible && watching && Owner.CachedEventSystem)
-                block = Owner.CachedEventSystem.Disable(this);
+            ShowPanel(initialSource);
         }
 
         void Close()
@@ -154,9 +218,7 @@ namespace LevelBrowser
         void PanelHidden()
         {
             visible = false;
-            if (block != null && Owner && Owner.CachedEventSystem) Owner.CachedEventSystem.ReleaseSuppressor(block);
-            else block?.Release();
-            block = null;
+            if (Frozen) CancelPreparation();
         }
 
         void SelectGroup(int n)
@@ -175,30 +237,38 @@ namespace LevelBrowser
         void Update()
         {
             Poll();
+            if (mapRoot) PreviewMap();
+            else mapFocus.Tick(null,0);
             if (!Owner || !Owner.isActiveAndEnabled)
             {
                 if (visible) Close();
-                if (!root) { pending = null; selecting = null; resume = false; }
+                if (!root && pending!=null) EndPicker();
                 return;
             }
-            if (watching || mapLaunching) return;
+            if (mapLaunching) return;
             if (!visible)
             {
+                if (storyEntry && Words.Refresh()) storyEntry.SetLabel(EntryText());
                 if (mapRoot) return;
-                if (returning) Restore();
-                else if (resume) { resume = false; Show(); }
-                else if (!selecting && Input.GetKeyDown(KeyCode.F8) && !root.IsChildMenuOpen()) Open();
+                if (returning)
+                {
+                    if (FrontendReady && !selecting && Host && !T17DialogBoxManager.HasAnyOpenDialogs()) Restore();
+                    else if (Time.unscaledTime>=reportWaitAt)
+                    {
+                        reportWaitAt=float.PositiveInfinity;
+                        Logger.LogWarning("[Return] Still waiting for frontend: loading="+LoadingScreenFlow.IsLoading+
+                            " activeRoot="+(T17FrontendFlow.Instance && T17FrontendFlow.Instance.m_Rootmenu==root)+
+                            " user="+(root.CurrentGamepadUser!=null)+" input="+(root.CachedEventSystem!=null)+
+                            " picker="+(selecting!=null)+" host="+Host+" dialogs="+T17DialogBoxManager.HasAnyOpenDialogs());
+                    }
+                }
                 return;
             }
             if (Time.frameCount == opened) return;
             try
             {
-                if (Current != null && !MaskUtils.HasFlag(Current.Scene.m_supportedGameModes, mode)) CycleMode();
-                if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.JoystickButton8)) NextSlot();
-                else if (Input.GetKeyDown(KeyCode.JoystickButton4)) SelectGroup((group+packs.Count-1)%packs.Count);
-                else if (Input.GetKeyDown(KeyCode.JoystickButton5)) SelectGroup((group+1)%packs.Count);
-                else if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton2)) Pin(Current);
-                else if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton3)) CycleMode();
+                if (panel==null || !panel.SamplePad() || Frozen) return;
+                panel.HandleShortcuts();
             }
             catch (Exception error) { PanelFailed("Shortcut",error); }
         }

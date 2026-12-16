@@ -20,27 +20,32 @@ namespace LevelBrowser
             if (panelError != null && Time.unscaledTime < errorUntil)
                 GUI.Box(new Rect(20,20,Screen.width-40,96),panelError);
             else if (selecting && Time.unscaledTime < deniedUntil)
-                GUI.Box(new Rect(Screen.width/2-150,40,300,38),Words.Get(4)+" · "+Words.Get(2));
+                GUI.Box(new Rect(Screen.width/2-150,40,300,38),Words.Get(Word.Save)+" · "+Words.Get(Word.Locked));
         }
 
 
-        void ShowPanel()
+        void ShowPanel(int initialSource)
         {
             try
             {
+                Words.Refresh();
                 DestroyPanel();
                 panel = new NativePanel(this);
                 panel.Build();
-                panel.Activate();
+                panel.Activate(initialSource);
                 panel.Refresh();
                 panelError = null;
-                Logger.LogInfo("[NativePanel] Opened " + Info.Metadata.Version);
+                Logger.LogInfo("[NativePanel] Opened " + DisplayVersion +
+                    " surface=" + (mapRoot ? "map" : "frontend") + " watching=" + watching);
             }
             catch (Exception error) { PanelFailed("Open",error); }
         }
 
         void DestroyPanel()
         {
+            panel?.HideLaunchWait();
+            panel?.ReleaseLegend();
+            panel?.CancelPreview();
             if (panel != null && panel.Menu && !panel.canvas) Destroy(panel.Menu.gameObject);
             if (panel!=null && panel.canvas) Destroy(panel.canvas.gameObject);
             panel = null;
@@ -50,10 +55,10 @@ namespace LevelBrowser
         {
             string context = "[NativePanel] " + stage + " / " + panel?.Control;
             Logger.LogError(context + " group=" + group + " index=" + index + " watching=" + watching + "\n" + error);
-            panelError = "LevelBrowser " + Info.Metadata.Version + "  " + context + "\n" +
+            panelError = "LevelBrowser " + DisplayVersion + "  " + context + "\n" +
                 error.GetType().Name + ": " + error.Message + "\nBepInEx/LogOutput.log";
             errorUntil = Time.unscaledTime + 12;
-            watching = false;
+            freeBrowse=canBrowse=watching=false;
             try { Close(); }
             catch (Exception cleanup) { Logger.LogError("[NativePanel] Close\n" + cleanup); }
             finally { DestroyPanel(); }
@@ -61,6 +66,7 @@ namespace LevelBrowser
 
         void LateUpdate()
         {
+            panel?.UpdateLaunchWait(mapLaunching || (masked && masked.gameObject.activeInHierarchy));
             if (!visible || panel == null) return;
             try { panel.Refresh(); }
             catch (Exception error) { PanelFailed("Refresh", error); }
@@ -75,7 +81,7 @@ namespace LevelBrowser
             {
                 var b = instance;
                 if (!b || b.root != __instance || !b.visible || b.panel == null) return true;
-                if (!b.watching && !b.mapLaunching) b.panel.Menu.InvokeNavigateOnUICancel();
+                if (!b.mapLaunching) b.panel.Menu.InvokeNavigateOnUICancel();
                 return false;
             }
         }
@@ -90,18 +96,19 @@ namespace LevelBrowser
             }
         }
 
-        sealed class NativePanel
+        sealed partial class NativePanel
         {
             static readonly Color Ink=Rgb(0x144565), Deep=Rgb(0x216e98), Ice=Rgb(0xeefaff);
             static readonly Color Amber=Rgb(0xff9b33), Rust=Rgb(0xcc661d);
             static Color Rgb(int hex) => new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
             const float Pitch=235, CardWidth=310, CardHeight=219, WallTop=228;
+            const int CardDepth=6;
             const float Left=84, Right=1836, Aside=1414, AsideWidth=Right-Aside;
             const float PhotoWidth=CardWidth-16, PhotoHeight=170;
             const float GridWidth=4*CardWidth+3*16, WallHeight=VisibleRows*Pitch-16;
-            readonly List<PanelGraphic> tabs=new List<PanelGraphic>();
-            readonly List<T17Text> tabTitles=new List<T17Text>();
-            PanelGraphic enterFace;
+            PanelGraphic enterFace,enterDepth,scoreFrame,scoreDepth,scoreDivider;
+            T17Button enterButton;
+            bool enterBlocked,enterFocusable;
             int highlighted=-1;
 
             static PanelGraphic Box(Transform parent,string name,float x,float y,float w,float h,float radius,
@@ -145,7 +152,8 @@ namespace LevelBrowser
                 Box(board,"Depth",48,68,1824,888,36,Rgb(0x092e45));
                 Box(board,"Rim",48,56,1824,888,36,Rgb(0xf3fdff));
                 Box(board,"Panel",55,63,1810,874,30,Rgb(0xe6f8ff),Rgb(0x90cde9));
-                float bannerWidth=Words.Get(0).Length<=6?436:560;
+                string bannerText=Words.Get(Word.Kitchens);
+                float bannerWidth=bannerText.Length<=6?436:560;
                 var banner=Box(board,"Banner",30,31,bannerWidth,100,22,Rgb(0x48d0e1),Rgb(0x2099be));
                 var lip=Box(board,"BannerDepth",30,38,bannerWidth,100,22,Deep);
                 lip.transform.SetSiblingIndex(banner.transform.GetSiblingIndex());
@@ -156,12 +164,10 @@ namespace LevelBrowser
                 Box(t,"Hat",50,16,46,47,23,Color.white);
                 Box(t,"Hat",74,29,39,39,20,Color.white);
                 Box(t,"Seam",48,65,50,4,2,Rgb(0x35acca));
-                var title=TextAt(t,136,4,bannerWidth-166,90,52,Words.Get(0));
+                var title=TextAt(t,136,4,bannerWidth-166,90,52,bannerText);
                 title.alignment=TextAnchor.MiddleLeft;
                 title.color=Color.white;
-                var shortcut=TextAt(board,1290,975,546,51,25,"LB / RB    DLC       F / X    "+Words.Get(1));
-                shortcut.alignment=TextAnchor.MiddleRight;
-                shortcut.color=Ice;
+                BindLegend(board);
                 return board;
             }
 
@@ -181,7 +187,7 @@ namespace LevelBrowser
             List<Level> bound;
             Level shown;
             int playerCount, boundGroup = -1, lastRemoteIndex = -1, lastRemoteTop = -1;
-            bool open;
+            bool open, keepPackFocus, keepFilterFocus;
             GameObject previousFocus;
 
             internal NativePanel(Browser owner)
@@ -229,19 +235,55 @@ namespace LevelBrowser
             }
 
 
+            FrontendOptionsMenu CloneMapMenu(FrontendOptionsMenu source)
+            {
+                // The map has its own canvas. The cached template's parent and
+                // the frontend Friends overlay have no role in this hierarchy.
+                Control = "MapCanvas/Clone GameOptions";
+                if (!canvas) throw new InvalidOperationException("Missing map canvas");
+                var clone = Instantiate(source.gameObject,canvas,false);
+                if (!clone) throw new InvalidOperationException("Could not clone cached GameOptions");
+                Control = "MapCanvas/GameOptions (FrontendOptionsMenu)";
+                var menu = clone.GetComponent<FrontendOptionsMenu>();
+                if (!menu) throw new InvalidOperationException("Missing " + Control);
+
+                // The original adjuster is a sibling in StartScreen, outside
+                // the cached hierarchy. Update reads its object's active state
+                // and Hide reads enabled even when calibration was never opened.
+                Control = "MapCanvas/GameOptions/SafeAreaAdjuster";
+                var area = new GameObject("SafeAreaAdjuster",typeof(RectTransform));
+                area.SetActive(false);
+                area.transform.SetParent(clone.transform,false);
+                var adjuster = area.AddComponent<SafeAreaAdjuster>();
+                adjuster.enabled = false;
+                AccessTools.Field(typeof(FrontendOptionsMenu),"m_SafeAreaAdjuster").SetValue(menu,adjuster);
+                return menu;
+            }
+
+            FrontendOptionsMenu CloneFrontendMenu(FrontendOptionsMenu source)
+            {
+                Control = "ScreenSpaceCanvas/Clone GameOptions";
+                var parent = source.transform.parent;
+                if (!parent) throw new InvalidOperationException("Missing frontend canvas");
+                var menu = Instantiate(source,parent,false);
+                if (!menu) throw new InvalidOperationException("Could not clone frontend GameOptions");
+                Control = "ScreenSpaceCanvas/Friends";
+                var friends = parent.Find("Friends");
+                if (friends) menu.transform.SetSiblingIndex(friends.GetSiblingIndex());
+                return menu;
+            }
+
             internal void Build()
             {
-                const string path = "FixedAspectRootCanvas/ScreenSpaceCanvas/GameOptions";
-                var source = browser.mapRoot ? browser.mapTemplate : Require<FrontendOptionsMenu>(Owner.transform,path);
-                if (!browser.mapRoot) browser.CacheTemplate(source);
-                else canvas=browser.MapCanvas();
+                Control = browser.mapRoot ? "MapCanvas/GameOptions" : "FrontendRootMenu/registered GameOptions";
+                var source = browser.mapRoot ? browser.mapTemplate : browser.FrontendOptions();
+                if (browser.mapRoot) canvas=browser.MapCanvas();
                 template = Require<T17Button>(source.transform,"SettingsBody/ContentPC/Viewport/Content/ScreenAdjuster");
                 caption = Require<T17Text>(template.transform,"Title");
-                Menu = Instantiate(source,canvas?canvas:source.transform.parent,false);
+                Menu = browser.mapRoot ? CloneMapMenu(source) : CloneFrontendMenu(source);
+                Control = "OfficialLevelBrowser/Initialize";
                 Menu.name = "OfficialLevelBrowser";
                 Menu.gameObject.SetActive(false);
-                var friends = source.transform.parent.Find("Friends");
-                if (friends) Menu.transform.SetSiblingIndex(friends.GetSiblingIndex());
 
                 var body = Require<RectTransform>(Menu.transform,"SettingsBody");
                 Control="CardBoard";
@@ -268,11 +310,15 @@ namespace LevelBrowser
                 Menu.OnHide += Hidden;
                 Menu.m_bShouldBlockParentCancelHandler=true;
                 Menu.NavigateOnUICancel.m_DoThisOnUICancel = new UnityEvent();
-                Menu.NavigateOnUICancel.m_DoThisOnUICancel.AddListener(() => Guard(browser.Close));
+                Menu.NavigateOnUICancel.m_DoThisOnUICancel.AddListener(() => Guard(Back));
 
                 CreateGroups(board);
                 CreateLevels(false);
                 CreateDetails(board);
+                CreateFavoriteFilters(board);
+                if (HasDiy) CreateLibraryBar(board);
+                CreateTeam(board);
+                CreatePrompts(board);
             }
 
             BaseMenuBehaviour.BaseMenuBehaviourEvent RootHandler(string method)
@@ -288,9 +334,14 @@ namespace LevelBrowser
                 view.gameObject.SetActive(true);
                 view.m_ContentIsDynamic = true;
                 view.m_bSelectTopElementOnShow = false;
+                // The native tween accumulates row deltas against the previous target.
+                // The card wall owns positioning, while T17 still handles wheel and drag.
+                view.m_bScrollToSelectedElement = false;
                 const float width=GridWidth+29;
-                Place(view.transform,Left,WallTop,width,WallHeight+6);
+                Place(view.transform,Left,WallTop,width,WallHeight+CardDepth);
+                view.m_ViewPort.anchorMin=Vector2.zero;
                 view.m_ViewPort.anchorMax=new Vector2(GridWidth/width,1);
+                view.m_ViewPort.offsetMin=view.m_ViewPort.offsetMax=Vector2.zero;
                 var bar=view.m_VerticalScrollBar;
                 ((RectTransform)bar.transform).anchorMin=new Vector2((GridWidth+12)/width,0);
                 bar.GetComponent<Image>().color=Rgb(0x98cfe5);
@@ -302,7 +353,8 @@ namespace LevelBrowser
                 var content = view.m_ContentParent;
                 DestroyImmediate(content.GetComponent<VerticalLayoutGroup>());
                 var grid = content.gameObject.AddComponent<T17GridLayoutGroup>();
-                grid.ourPadding = new RectOffset();
+                grid.padding = new RectOffset(0,0,0,CardDepth);
+                grid.ourPadding = new RectOffset(0,0,0,CardDepth);
                 grid.constraint = T17GridLayoutGroup.Constraint.FixedColumnCount;
                 grid.constraintCount = grid.m_CellCountX = Columns;
                 grid.cellSize = new Vector2(CardWidth,CardHeight);
@@ -323,86 +375,156 @@ namespace LevelBrowser
                 return text;
             }
 
-            T17Text ActionButton(Transform surface,string name,float x,float y,float width,Action click,bool primary=false)
+            T17Text ActionButton(Transform surface,string name,float x,float y,float width,Action click,Func<bool> active=null)
             {
-                var button=MakeButton(surface,name,click);
-                float h=primary?72:57;
-                Place(button.transform,x,y,width,h);
+                var button=Tab(surface,name,"",x,y,width,true,active??(()=>false),click);
                 button.navigation=new Navigation { mode=Navigation.Mode.None };
-                var face=primary
-                    ? Face(button,width,h,17,Rgb(0xffb745),Amber,Rust)
-                    : Face(button,width,h,28,Rgb(0x358cb3),Deep,Rgb(0x17557d));
-                if (primary) enterFace=face;
-                button.OnButtonPointerEnter+=_=>face.canvasRenderer.SetColor(new Color(.87f,.94f,1f));
-                button.OnButtonPointerExit+=_=>face.canvasRenderer.SetColor(Color.white);
-                var title=Require<T17Text>(button.transform,"Title");
-                Configure(title,primary?32:25);
-                title.color=Color.white;
-                Place(title.transform,12,0,width-24,h);
-                return title;
+                return Require<T17Text>(button.transform,"Title");
             }
 
             readonly T17Text[,] medalLabels=new T17Text[5,5];
+            int scoreColumns;
+
+            internal static float PlayerWidth(int players) => 300f/Math.Max(1,Math.Min(4,players));
+            internal static bool ScoreCellVisible(int col,int row,int players,bool diy) =>
+                col<=players && (!diy || row<4);
 
             void CreateDetails(Transform surface)
             {
                 Control="Scores";
-                Box(surface,"Depth",Aside,WallTop+6,AsideWidth,WallHeight,23,Rgb(0x6eaacc));
-                var frame=Box(surface,"PlayerProgress",Aside,WallTop,AsideWidth,WallHeight,23,Color.white,Ice);
-                var t=frame.transform;
+                scoreDepth=Box(surface,"Depth",Aside,WallTop+6,AsideWidth,WallHeight,23,Rgb(0x6eaacc));
+                scoreFrame=Box(surface,"PlayerProgress",Aside,WallTop,AsideWidth,WallHeight,23,Color.white,Ice);
+                var t=scoreFrame.transform;
                 heading=TextAt(t,20,16,AsideWidth-40,60,36);
                 heading.alignment=TextAnchor.MiddleLeft;
                 note=TextAt(t,20,79,AsideWidth-40,62,22);
                 note.alignment=TextAnchor.MiddleLeft;
                 note.color=Rgb(0x427892);
-                Box(t,"Divider",20,151,AsideWidth-40,2,1,Rgb(0xcde7f1));
+                scoreDivider=Box(t,"Divider",20,151,AsideWidth-40,2,1,Rgb(0xcde7f1));
                 for (int col=0;col<5;col++)
                 for (int row=0;row<5;row++)
                 {
                     float w=col==0?88:75;
-                    float h=row==0?54:row==4?60:91;
+                    float h=row==0?42:row==4?42:72;
                     bool header=col==0||row==0;
                     var tile=tiles[col,row]=Box(t,"Score",17+(col==0?0:88+(col-1)*75),
-                        172+(row==0?0:54+(row-1)*91),w-4,h-4,8,Deep);
+                        164+(row==0?0:42+(row-1)*72),w-4,h-4,8,Deep);
                     var cell=cells[col,row]=TextAt(tile.transform,2,0,w-8,h-4,header?22:24);
                     if (header) cell.color=Color.white;
                     else if (row<4)
                     {
-                        var medal=medalLabels[col,row]=TextAt(tile.transform,1,46,w-6,27,16);
+                        var medal=medalLabels[col,row]=TextAt(tile.transform,1,37,w-6,26,16);
                         medal.color=Rgb(0xe39813);
                     }
                 }
-                enterTitle=ActionButton(t,"Enter",20,WallHeight-101,AsideWidth-40,browser.ChooseSave,true);
-                slotTitle=ActionButton(surface,"PreviewSlot",1120,77,424,browser.NextSlot);
-                modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode);
+                CreateSaveStrip(t);
+                const float enterWidth=AsideWidth-40;
+                enterButton=MakeButton(t,"Enter",Confirm);
+                Place(enterButton.transform,20,WallHeight-101,enterWidth,72);
+                enterFace=Face(enterButton,enterWidth,72,17,Rgb(0x3284ad),Deep,Rgb(0x17557d));
+                enterDepth=enterButton.transform.Find("Depth").GetComponent<PanelGraphic>();
+                enterTitle=Require<T17Text>(enterButton.transform,"Title");
+                Configure(enterTitle,32);
+                Place(enterTitle.transform,12,0,enterWidth-24,72);
+                enterTitle.color=Color.white;
+                bool enterHover=false;
+                enterButton.OnButtonPointerEnter+=_=>enterHover=true;
+                enterButton.OnButtonPointerExit+=_=>enterHover=false;
+                paintTabs.Add(()=>{
+                    if (!enterButton.gameObject.activeInHierarchy) { enterHover=false; return; }
+                    PaintEnterButton(enterHover);
+                });
+                slotTitle=TextAt(surface,1120,77,424,57,25);
+                modeTitle=ActionButton(surface,"Mode",1562,77,274,()=>{if (browser.GuestView) browser.ToggleFollow(); else browser.CycleMode();},()=>modeEnabled);
+                modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
             }
 
-            void UpdateScore(Level level,CardState state,int col,int row)
+            void PaintEnterButton(bool hover)
             {
-                bool active=row==state.Slot+1 && level!=null;
-                Color fill=row==0?Deep:col==0?(active?Rust:Deep):active?Rgb(0xffedbe):
-                    row==4?Rgb(0xc9f1e6):Rgb(0xdceff9);
-                tiles[col,row].Fill(fill,fill);
-                string value=browser.ScoreText(level,col,row);
-                var text=cells[col,row];
-                var medals=medalLabels[col,row];
-                if (medals)
+                var target=Selected;
+                bool focus=!enterBlocked&&!browser.watching&&(target==enterButton.gameObject||(!target&&hover));
+                headerFocused|=focus;
+                var theme=ThemeForMode(modeKind<0?0:modeKind);
+                if (enterBlocked)
                 {
-                    int split=value.IndexOf('\n');
-                    string stars=split<0?"":value.Substring(split+1);
-                    if (split>=0) value=value.Substring(0,split);
-                    if (stars!=medals.text)
+                    enterFace.Fill(theme.MutedTop,theme.MutedBottom);
+                    enterDepth.Fill(theme.MutedDepth,theme.MutedDepth);
+                    enterTitle.color=theme.MutedText;
+                }
+                else if (focus)
+                {
+                    enterFace.Fill(Rgb(0xffb745),Rgb(0xff8628));
+                    enterDepth.Fill(Rust,Rust);
+                    enterTitle.color=Color.white;
+                }
+                else
+                {
+                    enterFace.Fill(theme.Top,theme.Bottom);
+                    enterDepth.Fill(theme.Depth,theme.Depth);
+                    enterTitle.color=theme.Text;
+                }
+            }
+
+            void ShowScores(Level level)
+            {
+                int columns=Players;
+                bool resize=columns!=scoreColumns;
+                scoreColumns=columns;
+                float width=PlayerWidth(columns);
+                bool diy=level?.IsDiy==true;
+                bool survival=browser.Survival(level);
+                int kind=level==null?0:diy?DiyModeIndex(level):(int)browser.EffectiveMode(level);
+                if (kind<0) kind=0;
+                var theme=ThemeForMode(kind);
+                for(int col=0;col<5;col++)
+                for(int row=0;row<5;row++)
+                {
+                    var tile=tiles[col,row];
+                    bool show=ScoreCellVisible(col,row,columns,diy);
+                    if (tile.gameObject.activeSelf!=show) tile.gameObject.SetActive(show);
+                    var text=cells[col,row];
+                    if (resize&&col>0&&col<=columns)
                     {
-                        Label(medals,stars);
-                        Place(text.transform,2,stars.Length==0?0:6,67,stars.Length==0?87:43);
+                        float h=row==0||row==4?38:68;
+                        Place(tile.transform,105+(col-1)*width,164+(row==0?0:42+(row-1)*72),width-4,h);
+                        Place(text.transform,2,0,width-8,h);
+                        if (medalLabels[col,row]) Place(medalLabels[col,row].transform,1,37,width-6,26);
+                    }
+                    if (!show) continue;
+                    if (row==0||col==0)
+                    {
+                        tile.Fill(theme.Top,theme.Bottom);
+                        text.color=theme.Text;
+                    }
+                    else if (row==4||level==null)
+                    {
+                        var fill=row==4?theme.Current:theme.Remote;
+                        tile.Fill(fill,fill);
+                    }
+                    if (row==0) Label(text,col>0?col+"P":survival?Words.Get(Word.Time):Words.Get(Word.Score));
+                    else if (col==0) Label(text,row==4?Words.Get(Word.Current):Words.Get(Word.Save)+" "+row);
+                    else if (row==4) Label(text,level==null?"—":CurrentScore(level,col-1,survival));
+                    else
+                    {
+                        bool empty=level!=null&&LocalColumn(col-1)&&browser.Empty(level,row-1);
+                        var score=level==null||empty?null:browser.ScoreAt(level,col-1,row-1,survival);
+                        Label(text,empty?Words.Get(Word.Empty):score?.Points??"—");
+                        var medals=medalLabels[col,row];
+                        string stars=score?.Medals??"";
+                        if (resize || stars!=medals.text || resetMedals)
+                        {
+                            Label(medals,stars);
+                            Place(text.transform,2,stars.Length==0?0:3,width-8,stars.Length==0?68:34);
+                        }
                     }
                 }
-                Label(text,value);
+                resetMedals=false;
             }
 
-            void Guard(Action action)
+            void Guard(Action action,bool promptAction=false)
             {
-                if (!open || browser.watching || browser.mapLaunching || !browser.visible) return;
+                if (!open || browser.mapLaunching || !browser.visible || InputBlocked) return;
+                if (!promptAction&&action!=Back&&(browser.watching||browser.Frozen)) return;
                 try { action(); }
                 catch (Exception e) { browser.PanelFailed("Event",e); }
             }
@@ -419,64 +541,98 @@ namespace LevelBrowser
                 button.GetComponent<Image>().enabled=false;
                 button.m_bShowTooltip = false;
                 button.onClick = new Button.ButtonClickedEvent();
-                button.onClick.AddListener(() => Guard(click));
+                button.onClick.AddListener(()=>{
+                    if (PromptOpen)
+                    {
+                        if (button.transform.IsChildOf(activePrompt.transform)) Guard(click,true);
+                        return;
+                    }
+                    if (browser.watching&&(button==CurrentCard||button==modeButton||!CurrentCard))
+                        PersonalAction(()=>{
+                            if (browser.guestRequest!=null||!browser.canBrowse) OpenSlots(false);
+                            else browser.ToggleFollow();
+                        });
+                    else Guard(click);
+                });
                 button.SetEventSystem(Owner.CachedEventSystem);
                 button.gameObject.SetActive(true);
                 return button;
             }
 
-            void CreateGroups(Transform body)
-            {
-                float width=(Right-Left+10)/browser.packs.Count;
-                for (int i=0;i<browser.packs.Count;i++)
-                {
-                    int n=i;
-                    var tab=MakeButton(body,"Pack_"+browser.packs[n].Id,()=>browser.SelectGroup(n));
-                    packs.Add(tab);
-                    Place(tab.transform,Left+width*i,155,width-10,54);
-                    var face=Face(tab,width-10,54,13,Ice,Ice,Rgb(0x84bdd6));
-                    tabs.Add(face);
-                    var title=Require<T17Text>(tab.transform,"Title");
-                    Configure(title,24);
-                    title.horizontalOverflow=HorizontalWrapMode.Wrap;
-                    Place(title.transform,6,2,width-22,50);
-                    Label(title,browser.packs[i].Name);
-                    tabTitles.Add(title);
-                    tab.OnButtonSelect+=_=>PaintTab(n,true);
-                    tab.OnButtonDeselect+=_=>PaintTab(n,false);
-                    tab.OnButtonPointerEnter+=_=>PaintTab(n,true);
-                    tab.OnButtonPointerExit+=_=>PaintTab(n,false);
-                }
-            }
-
-            void PaintTab(int i,bool hover)
-            {
-                bool active=i==boundGroup;
-                tabs[i].Fill(hover?Amber:active?Rgb(0x3188b0):Rgb(0xb9e4f4),
-                    hover?Rgb(0xf88329):active?Deep:Rgb(0xa5d8ed));
-                tabTitles[i].color=active||hover?Color.white:Ink;
-            }
-
             sealed class Tile
             {
-                internal PanelGraphic photo, shade, face, heart;
-                internal T17Text badge,title;
+                internal PanelGraphic photo, shade, face, heart, availability, hordePill;
+                internal T17Text badge,title,hordeScore;
                 internal PanelGraphic[] stars=new PanelGraphic[4];
                 internal int rating;
 
-                internal void Highlight(bool active)
+                internal void Highlight(bool active,bool focused=true)
                 {
-                    face.Fill(active?Rgb(0xffb841):Color.white,active?Rgb(0xff872a):Ice);
+                    face.Fill(active?(focused?Rgb(0xffb841):Rgb(0x3284ad)):Color.white,active?(focused?Rgb(0xff872a):Deep):Ice);
                     title.color=active?Color.white:Ink;
                     for (int i=0;i<4;i++)
                     {
+                        if (!stars[i]) continue;
                         bool lit=i<rating;
-                        stars[i].Fill(lit?Rgb(0xffed6a):active?Rgb(0xffb563):Rgb(0xc5dce8),
-                            lit?Rgb(0xffb119):active?Rgb(0xd56e22):Rgb(0x9fc2d8));
+                        stars[i].Fill(lit?Rgb(0xffed6a):new Color(.42f,.56f,.66f,.55f),
+                            lit?Rgb(0xffb119):new Color(.31f,.44f,.54f,.55f));
                     }
                 }
             }
             readonly List<Tile> cards=new List<Tile>();
+
+            Tile CreateKitchenCard(T17Button button,Level level,Action favorite)
+            {
+                var t=button.transform;
+                var card=new Tile();
+                card.face=Face(button,CardWidth,CardHeight,18,Color.white,Ice,Rgb(0x68a4c4));
+                card.title=Require<T17Text>(t,"Title");
+                Configure(card.title,28);
+                Place(card.title.transform,15,178,CardWidth-30,40);
+                card.title.alignment=TextAnchor.MiddleLeft;
+                Label(card.title,level.Name);
+                card.photo=Box(t,"Kitchen",8,8,PhotoWidth,PhotoHeight,12,Color.white);
+                bool showStars=!level.IsThroneGroup && !level.IsHorde;
+                if (showStars)
+                {
+                    var pill=Box(t,"Stars",177,137,118,34,12,new Color(.04f,.16f,.24f,.86f));
+                    for(int j=0;j<4;j++)
+                    {
+                        float x=8+26*j;
+                        Box(pill.transform,"StarDepth",x,7,24,24,0,new Color(.02f,.08f,.12f,.45f),null,PanelGraphic.Shape.Star);
+                        card.stars[j]=Box(pill.transform,"Star",x,5,24,24,0,Ice,null,PanelGraphic.Shape.Star);
+                    }
+                }
+                else if (level.IsHorde)
+                {
+                    card.hordePill=Box(t,"HordeHealth",213,137,82,34,12,new Color(.04f,.16f,.24f,.86f));
+                    card.hordeScore=TextAt(card.hordePill.transform,4,0,74,34,21);
+                    card.hordeScore.color=Color.white;
+                    card.hordePill.gameObject.SetActive(false);
+                }
+                if (!level.IsDiy)
+                {
+                    card.shade=Box(t,"Locked",8,8,PhotoWidth,PhotoHeight,12,
+                        new Color(.03f,.24f,.35f,.48f),new Color(.02f,.16f,.25f,.83f));
+                    card.badge=TextAt(t,15,52,280,80,32);
+                    card.badge.color=Color.white;
+                }
+                if (level.CanFavorite) card.heart=CreateHeart(t,favorite);
+                return card;
+            }
+
+            void PaintEnter(bool blocked)
+            {
+                enterBlocked=blocked;
+                bool canFocus=!blocked&&!browser.watching;
+                if (enterButton) enterButton.targetGraphic.raycastTarget=canFocus;
+                if (enterFocusable!=canFocus)
+                {
+                    enterFocusable=canFocus;
+                    if (open) LinkColumns();
+                }
+                if (!canFocus&&open&&enterButton&&Selected==enterButton.gameObject) FocusCard();
+            }
 
             void CreateLevels(bool live)
             {
@@ -488,38 +644,31 @@ namespace LevelBrowser
                     int n=i;
                     var level=bound[i];
                     var button=MakeButton(kitchens.m_ContentParent,"Kitchen_"+level.Key,()=>{
+                        if (bound!=browser.rows||Diy) return;
                         Select(n);
-                        browser.ChooseSave();
+                        Confirm();
                     });
                     button.OnButtonSelect += _ => Guard(()=>Select(n));
                     button.OnButtonPointerEnter += _ => Guard(()=>Select(n));
                     levels.Add(button);
-                    var card=new Tile();
+                    var card=CreateKitchenCard(button,level,()=>browser.Pin(level));
                     cards.Add(card);
-                    card.face=Face(button,CardWidth,CardHeight,18,Color.white,Ice,Rgb(0x68a4c4));
-                    var title=card.title=Require<T17Text>(button.transform,"Title");
-                    Configure(title,28);
-                    Place(title.transform,15,178,153,40);
-                    title.alignment=TextAnchor.MiddleLeft;
-                    Label(title,(boundGroup==0?level.Pack.Name+" ":"")+level.Name);
-                    card.photo=Box(button.transform,"Kitchen",8,8,PhotoWidth,PhotoHeight,12,Color.white);
-                    card.shade=Box(button.transform,"Locked",8,8,PhotoWidth,PhotoHeight,12,
-                        new Color(.03f,.24f,.35f,.48f),new Color(.02f,.16f,.25f,.83f));
-                    card.badge=TextAt(button.transform,15,52,280,80,32);
-                    card.badge.color=Color.white;
-                    for (int j=0;j<4;j++)
+                    if (boundGroup==0)
                     {
-                        float x=174+31*j;
-                        Box(button.transform,"StarDepth",x,186,28,28,0,new Color(.42f,.29f,.1f,.26f),null,PanelGraphic.Shape.Star);
-                        card.stars[j]=Box(button.transform,"Star",x,184,28,28,0,Ice,null,PanelGraphic.Shape.Star);
+                        OriginBadge(button.transform,level);
+                        int mask;
+                        if (browser.TeamPage&&browser.authors.TryGetValue(level.Key,out mask))
+                        {
+                            var name=Box(button.transform,"By",15,57,184,32,10,Deep);
+                            TextAt(name.transform,4,0,176,32,20,Words.Format(Word.SuggestedBy,SeatNames(mask))).color=Color.white;
+                        }
                     }
-                    var pin=Box(button.transform,"Favorite",256,15,39,39,14,Color.white);
-                    pin.raycastTarget=true;
-                    card.heart=Box(pin.transform,"Heart",7,7,25,25,0,Deep,null,PanelGraphic.Shape.Heart);
-                    var toggle=pin.gameObject.AddComponent<Button>();
-                    toggle.navigation=new Navigation { mode=Navigation.Mode.None };
-                    toggle.targetGraphic=pin;
-                    toggle.onClick.AddListener(()=>Guard(()=>browser.Pin(level)));
+                    if (level.IsDiy)
+                    {
+                        card.availability=Box(button.transform,"Availability",15,137,154,34,12,Ice);
+                        card.badge=TextAt(card.availability.transform,5,0,144,34,20);
+                        checkReportsAt=0;
+                    }
                     if (live) kitchens.AddNewObject(button.gameObject);
                 }
                 UpdateCards();
@@ -527,26 +676,51 @@ namespace LevelBrowser
 
             void UpdateCards()
             {
+                UpdateFavoriteCount();
                 playerCount=Players;
                 drawnRevision=browser.revision;
                 for (int i=0;i<cards.Count;i++)
                 {
                     var level=bound[i];
-                    var state=browser.Card(level);
                     var card=cards[i];
+                    if (card.heart) PaintHeart(card.heart,browser.pins.Contains(level.Key));
+                    if (level.IsDiy)
+                    {
+                        card.rating=Rating(level.Kitchen);
+                        card.Highlight(i==browser.index);
+                        continue;
+                    }
+                    var state=browser.Card(level);
                     bool hidden=level.Scene.IsHidden && state.Locked;
                     var sprite=hidden?null:level.Preview(playerCount);
                     card.photo.Photo(sprite);
                     card.photo.enabled=sprite!=null;
                     card.shade.enabled=state.Locked || sprite==null;
                     Label(card.badge,hidden?"?":state.Badge(level));
-                    var favorite=browser.ActivePins.Contains(level.Key);
-                    card.heart.Fill(favorite?Rgb(0xff6977):Rgb(0xb8ccd9),favorite?Rgb(0xe3394e):Rgb(0x86a4bb));
-                    card.rating=state.Stars;
+                    if (card.hordeScore)
+                    {
+                        string hp=browser.watching?"":browser.LocalScore(level,state.Slot,false)?.Points??"";
+                        Label(card.hordeScore,hp);
+                        if (card.hordePill) card.hordePill.gameObject.SetActive(hp.Length>0);
+                    }
+                    card.rating=level.IsThroneGroup||level.IsHorde?0:state.Stars;
                     card.Highlight(i==browser.index);
                 }
                 highlighted=browser.index;
-                for (int i=0;i<packs.Count;i++) PaintTab(i,false);
+            }
+
+            // Keep the current kitchen visible while reserving orange for
+            // the one control that will receive the next submit.
+            void PaintCurrentCard()
+            {
+                if (!CurrentCard) return;
+                if (!Diy) cards[browser.index].Highlight(true,!headerFocused);
+                else
+                {
+                    var card=diyCards[diyIndex];
+                    if (card.tile!=null) card.tile.Highlight(true,!headerFocused);
+                    else card.face.Fill(headerFocused?Rgb(0x3284ad):Rgb(0xffb841),headerFocused?Deep:Rgb(0xff872a));
+                }
             }
 
             void UpdateHighlight()
@@ -559,36 +733,40 @@ namespace LevelBrowser
 
             void Select(int n)
             {
-                if (bound!=browser.rows) return;
+                if (Diy||bound!=browser.rows) return;
                 browser.index=n;
-                LinkTabs();
+                RevealCard(n);
+                LinkSources();
             }
 
-            void LinkTabs()
+            internal static int NextRowIndex(int index,int count,int columns)
             {
-                for (int i=0;i<packs.Count;i++)
-                    packs[i].navigation=new Navigation {
-                        mode=Navigation.Mode.Explicit,
-                        selectOnLeft=i>0?packs[i-1]:null,
-                        selectOnRight=i+1<packs.Count?packs[i+1]:null,
-                        selectOnDown=levels.Count==0?null:levels[browser.index]
-                    };
+                if (index<0 || index>=count || columns<=0) return -1;
+                int next=index+columns;
+                if (next<count) return next;
+                int nextRowStart=(index/columns+1)*columns;
+                return nextRowStart<count ? count-1 : -1;
             }
 
             void LinkColumns()
             {
-                LinkTabs();
+                LinkSources();
+                var up=Diy?DiyGridUp():FavoriteNavigationTarget();
+                var right=enterFocusable?enterButton:browser.TeamPage?clearTeam:null;
                 for(int i=0;i<levels.Count;i++)
-                    levels[i].navigation=new Navigation {
+                {
+                    int down=NextRowIndex(i,levels.Count,Columns);
+                    levels[i].navigation=browser.watching?new Navigation {mode=Navigation.Mode.None}:new Navigation {
                         mode=Navigation.Mode.Explicit,
-                        selectOnUp=i>=Columns?levels[i-Columns]:packs[browser.group],
-                        selectOnDown=i+Columns<levels.Count?levels[i+Columns]:null,
+                        selectOnUp=i>=Columns?levels[i-Columns]:up,
+                        selectOnDown=down>=0?levels[down]:null,
                         selectOnLeft=i%Columns>0?levels[i-1]:null,
-                        selectOnRight=i%Columns<Columns-1 && i+1<levels.Count?levels[i+1]:null
+                        selectOnRight=i%Columns<Columns-1 && i+1<levels.Count?levels[i+1]:right
                     };
+                }
             }
 
-            internal void Activate()
+            internal void Activate(int initialSource)
             {
                 Control = "FrontendOptionsMenu.Show";
                 var user = Owner.CurrentGamepadUser;
@@ -596,37 +774,45 @@ namespace LevelBrowser
                 if (!Menu.Show(user,Owner,Owner.gameObject,false))
                     throw new InvalidOperationException("FrontendOptionsMenu.Show failed");
                 open = true;
+                if (browser.group==0) PrepareFavorites();
+                UpdateTeam();
                 LinkColumns();
-                Focus();
+                if (initialSource<0) Focus();
+                else
+                {
+                    SwitchSource(initialSource);
+                    Owner.CachedEventSystem.SetSelectedGameObject(sources[initialSource].gameObject);
+                }
             }
 
             void Focus()
             {
                 var b = browser;
-                var target = levels.Count == 0 ? packs[b.group] : levels[b.index];
+                var target = levels.Count == 0 ? FavoriteNavigationTarget() : levels[b.index];
                 var events = Owner.CachedEventSystem;
                 if (b.watching)
                 {
-                    // Spectators suppress local input, so the queued selection in
-                    // T17EventSystem.LateUpdate would otherwise never be applied.
+                    // Track the host immediately, while keeping local slot controls active.
                     events.SetSelectedGameObject(target.gameObject,new UnityEngine.EventSystems.BaseEventData(events));
                 }
                 else events.SetSelectedGameObject(target.gameObject);
-                if (levels.Count > 0)
-                {
-                    var first = Mathf.Clamp(b.top,0,b.LastTop)*Columns;
-                    kitchens.ScrollToEntry(levels[first].gameObject,false);
-                }
+                RevealCard(b.index,b.top*Pitch);
             }
 
             internal void Deactivate()
             {
-                if (Menu && Menu.gameObject.activeSelf) Menu.ResetAndClose();
+                if (Menu && Menu.gameObject.activeSelf)
+                {
+                    Control = "FrontendOptionsMenu.ResetAndClose";
+                    Menu.ResetAndClose();
+                }
                 if (canvas) canvas.gameObject.SetActive(false);
             }
 
             void Hidden(BaseMenuBehaviour sender)
             {
+                ReleaseLegend();
+                CancelPreview();
                 open = false;
                 if (previousFocus && Owner && Owner.CachedEventSystem)
                     Owner.CachedEventSystem.SetSelectedGameObject(previousFocus);
@@ -636,23 +822,54 @@ namespace LevelBrowser
             void Rebind()
             {
                 Control = "ContentPC.Rebind";
+                var keep = FocusedSource ?? (keepPackFocus && !Diy && !browser.watching && browser.group > 0 && browser.group < packs.Count
+                    ? packs[browser.group]
+                    : keepFilterFocus && !Diy && !browser.watching && browser.group == 0 &&
+                      browser.favoriteFilter >= 0
+                        ? ActiveFilter : null);
+                keepPackFocus = keepFilterFocus = false;
                 kitchens.ClearContents();
                 levels.Clear();
                 CreateLevels(true);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(kitchens.m_ContentParent);
                 kitchens.ResetPosition();
-                kitchens.ResetSelection(true);
+                if (keep == null) kitchens.ResetSelection(true);
                 LinkColumns();
-                Focus();
+                if (keep != null)
+                {
+                    if (Selected != keep.gameObject) Owner.CachedEventSystem.SetSelectedGameObject(keep.gameObject);
+                    RevealCard(browser.index, browser.top * Pitch);
+                }
+                else Focus();
             }
 
             internal void Refresh()
             {
+                if (!open||!SyncInput()) return;
+                if (scoreColumns!=Players && browser.Target!=null) nextCheck=checkScoresAt=0;
+                RefreshContent();
+                if (!open) return;
+                RefreshLevelControls();
+                RefreshSlots();
+                UpdateTeam();
+                headerFocused=PromptOpen||Typing;
+                foreach (var paint in paintTabs) paint();
+                PaintCurrentCard();
+                RefreshShortcuts();
+                PaintToast();
+                var selected=Selected;
+                if (selected&&selected.transform.IsChildOf(Menu.transform)) lastFocus=selected;
+            }
+
+            void RefreshContent()
+            {
                 var b = browser;
                 if (!open) return;
+                if (Diy) { RefreshDiy(); return; }
+                PrepareFavorites();
                 if (bound != b.rows)
                 {
-                    if (!b.watching || boundGroup != b.group || !bound.SequenceEqual(b.rows)) Rebind();
+                    if (!b.watching || bound==null || boundGroup != b.group || !bound.SequenceEqual(b.rows)) Rebind();
                     else bound = b.rows;
                 }
                 if (drawnRevision!=b.revision || playerCount!=Players) UpdateCards();
@@ -666,29 +883,27 @@ namespace LevelBrowser
                     }
                 }
                 else if (levels.Count>0)
-                    b.top=Mathf.Clamp(Mathf.RoundToInt(kitchens.m_ContentParent.anchoredPosition.y/Pitch),0,b.LastTop);
+                {
+                    FollowScroll(b.index);
+                    b.top=Mathf.Clamp(Mathf.RoundToInt(wallOffset/Pitch),0,b.LastTop);
+                }
                 UpdateHighlight();
+                if (RefreshFavoriteDetails()) return;
                 Control="Details";
-                var current=b.Current;
+                var current=b.CampaignLevel;
                 var state=current==null?default(CardState):b.Card(current);
                 if (shown!=current || shownRevision!=drawnRevision || shownPlayers!=playerCount)
                 {
                     shown=current;
                     shownRevision=drawnRevision;
                     shownPlayers=playerCount;
-                    Label(heading,current==null?Words.Get(1):current.Pack.Name+"  "+current.Name);
-                    Label(note,current==null?"":state.Locked?Hint(current,state):Words.Get(5));
-                    int remembered;
-                    bool active=current!=null && !b.watching && b.confirmedSlots.TryGetValue(current.Pack.Id,out remembered) && remembered==state.Slot;
-                    Label(slotTitle,current==null?"":"S   "+Words.Get(active?13:16)+"  "+Words.Get(4)+" "+(state.Slot+1)+"    ★ "+state.Total);
+                    Label(heading,current==null?Words.Get(Word.Favorites):current.Pack.Name+"  "+current.Name);
+                    Label(note,current==null?"":state.Locked?Hint(current,state):Words.Get(Word.SharedLocalSaves));
                     bool blocked=current==null || state.Locked || b.watching;
-                    enterFace.Fill(blocked?Rgb(0x82aec0):Rgb(0xffb949),blocked?Rgb(0x6293ae):Rgb(0xf88021));
-                    Label(enterTitle,current==null?"":state.Locked?Words.Get(2):Words.Get(7));
+                    PaintEnter(blocked);
+                    Label(enterTitle,current==null?"":state.Locked?Words.Get(Word.Locked):Words.Get(Word.Select));
                 }
-                for (int col=0;col<5;col++)
-                for (int row=0;row<5;row++)
-                    UpdateScore(current,state,col,row);
-                Label(modeTitle,"Y   "+Words.Get(10+(int)b.mode));
+                ShowScores(current);
             }
         }
     }

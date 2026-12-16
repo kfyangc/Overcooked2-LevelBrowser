@@ -11,39 +11,49 @@ namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        const string ViewKey = "oc2.lb.view.2", ScoreKey = "oc2.lb.score.1";
+        // Keep incompatible builds on separate channels, including the guest picker.
+        const string Channel = "oc2.lb.v2.";
+        const string ViewKey = Channel+"view", ScoreKey = Channel+"score";
         // Partial class file order is unspecified. Keep dependent initializers together.
         static readonly Type Status = typeof(GameSession).Assembly.GetType("ConnectionStatus", true);
         static readonly FieldInfo Coordinator = AccessTools.Field(Status, "m_iOnlineMultiplayerSessionCoordinator");
         static readonly FieldInfo Room = AccessTools.Field(typeof(SteamOnlineMultiplayerSessionCoordinator), "m_lobbyId");
-        readonly string[,] remote = new string[4,3];
+        readonly LevelScore[,] remote = new LevelScore[4,3];
         CSteamID lobby;
         float pollAfter;
-        string sentView, sentScore, seenView, remoteKey;
+        string sentView, sentScore, seenView, remoteKey, sentCapability;
         bool watching;
-        const string PickerKey="oc2.lb.picker.2";
+        const string PickerKey=Channel+"picker";
         bool guestPickerOpen;
-        void SetPicker(string value)
+        const string PickerRequestKey=Channel+"picker.request";
+        void SetPicker(LaunchRequest launch)
         {
-            if (HasLobby) SteamMatchmaking.SetLobbyMemberData(lobby,PickerKey,value);
+            if (!HasLobby) return;
+            SteamMatchmaking.SetLobbyMemberData(lobby,PickerRequestKey,launch?.Message??"");
+            SteamMatchmaking.SetLobbyMemberData(lobby,PickerKey,launch?.Key??"");
         }
 
-        bool BrowserPickerActive()
+        internal static bool HasOfficialLevel(List<Pack> catalog,int dlc,string key)
+        {
+            if (catalog==null) return false;
+            return catalog.Exists(pack=>pack.Levels.Exists(level=>level.StorageId==dlc&&level.Key==key));
+        }
+
+        bool BrowserPickerActive(int dlc,string key)
         {
             if (!HasLobby) return false;
-            var key=SteamMatchmaking.GetLobbyMemberData(lobby,SteamMatchmaking.GetLobbyOwner(lobby),PickerKey);
             if (string.IsNullOrEmpty(key) || !root) return false;
-            if (packs==null)
-            {
-                Words.Refresh();
-                packs=Pack.Read(T17FrontendFlow.Instance);
-                packs.Insert(0,new Pack { Id=-2,Name=Words.Get(1) });
-            }
-            if (!packs.Exists(pack=>pack.Levels.Exists(level=>level.Key==key))) return false;
+            if (key.StartsWith("diy:",StringComparison.Ordinal)) return dlc==15&&DiyLibrary.Installed;
+            if (packs==null) ReadCatalog();
+            if (!HasOfficialLevel(packs,dlc,key)) return false;
             if (!mapTemplate)
             {
-                var source=root.transform.Find("FixedAspectRootCanvas/ScreenSpaceCanvas/GameOptions");
-                if (source) CacheTemplate(source.GetComponent<FrontendOptionsMenu>());
+                try { FrontendOptions(); }
+                catch (Exception error)
+                {
+                    Logger.LogError("[Picker] Cannot cache the guest map menu: "+error);
+                    return false;
+                }
             }
             return true;
         }
@@ -59,8 +69,10 @@ namespace LevelBrowser
 
         void LeaveView()
         {
-            if (watching) Close();
+            if (GuestView) Close();
+            freeBrowse=canBrowse=false;
             watching = false;
+            guestRequest=null;
             seenView = remoteKey = null;
         }
 
@@ -76,70 +88,80 @@ namespace LevelBrowser
                 {
                     LeaveView();
                     guestSelection=false;
-                    guestPickerOpen=false;
-                    if (!Host) confirmedSlots.Clear();
+                    guestPickerOpen=guestAuto=false;
+                    plan.Leave();
+                    CancelPreparation();
+                    sentPlan=sentRequest=guestRequest=null;
+                    submitted=null;
+                    for (int p=0;p<4;p++) peerSlots[p]=-1;
                     lobby = id;
-                    sentView = sentScore = null;
+                    sentView = sentScore = sentPrereq = sentCapability = null;
+                    ResetDiyCatalogSync();
+                    ResetTeam();
+                    sentBrowse=null;
                 }
-                if (!id.IsValid() || !id.IsLobby()) return;
+                if (!HasLobby) { if (preparing) SyncPlan(); return; }
+                Publish(CapabilityKey, PlanCapability, ref sentCapability);
+                Publish(PrereqKey, DiyLibrary.EncodeLocalVersions(DiyLibrary.LocalVersions(DisplayVersion)), ref sentPrereq);
+                SyncDiyCatalog();
                 var owner = SteamMatchmaking.GetLobbyOwner(id);
                 if (Host)
                 {
-                    if (watching) LeaveView();
+                    if (GuestView) LeaveView();
+                    Publish(BrowseKey,visible&&Owner&&panel!=null?((int)EffectiveMode(Target)).ToString():"",ref sentBrowse);
                     string view = "";
-                    if (visible && Owner && packs!=null)
+                    if (visible&&Owner&&panel!=null&&(InDiy||Target?.IsDiy==true)) view=panel.DiyView();
+                    else if (visible && Owner && packs!=null)
                     {
-                        var selectedPins = rows.FindAll(l => pins.Contains(l.Key)).ConvertAll(l => l.Key);
-                        view = (Current?.Key ?? "") + "|" + (int)mode + "|" + packs[group].Id + "|" +
+                        var selectedPins = rows.FindAll(l => !l.IsDiy && (TeamPage||pins.Contains(l.Key))).ConvertAll(l => l.Key);
+                        view = (Target?.Key ?? "") + "|" + (int)EffectiveMode(Target) + "|" + packs[group].Id + "|" +
                             string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + EncodeCards();
                     }
                     Publish(ViewKey,view,ref sentView);
                 }
-                else
-                {
-                    string view = SteamMatchmaking.GetLobbyMemberData(id,owner,ViewKey);
-                    if (guestPickerOpen || !Owner || !Owner.isActiveAndEnabled || string.IsNullOrEmpty(view) || view.Length > 8000)
-                        LeaveView();
-                    else if (view != seenView && !Follow(view)) LeaveView();
-                }
-                if (!visible || Current == null)
+                else ReceiveView(owner);
+                SyncTeam(owner);
+                SyncPlan();
+                SyncLookups();
+                if (!visible || Target == null)
                 {
                     Publish(ScoreKey,"",ref sentScore);
                     remoteKey = null;
                     return;
                 }
-                var level = Current;
-                var slots = GetSlots(level.Pack);
-                string data = level.Key;
-                for (int i = 0; i < 3; i++)
-                {
-                    var record = slots.Saves[i]?.GetLevelProgress(level.Index);
-                    data += record == null || record.HighScore < 0 || record.HighScore == GameProgress.GameProgressData.LevelProgress.InvalidScore ? "|-" : "|" + record.HighScore + "," + record.ScoreStars;
-                }
+                var level = Target;
+                string data=level.Key;
+                bool survival=Survival(level);
+                for(int i=0;i<3;i++) data+="|"+(LocalScore(level,i,survival)?.Encode()??"-");
                 Publish(ScoreKey,data,ref sentScore);
                 var users = ClientUserSystem.m_Users;
                 Array.Clear(remote,0,remote.Length);
                 remoteKey = level.Key;
                 for (int i = 0; i < Math.Min(4, users.Count); i++)
                 {
-                    var user = users._items[i];
-                    if (user.IsLocal || user.PlatformID == null) continue;
-                    string payload = SteamMatchmaking.GetLobbyMemberData(id,user.PlatformID.m_steamId,ScoreKey);
-                    if (string.IsNullOrEmpty(payload) || payload.Length > 96) continue;
+                    var peer=PeerSteamId(i);
+                    if (!peer.IsValid()) continue;
+                    var answer=SteamMatchmaking.GetLobbyMemberData(id,peer,AnswerKey+SteamUser.GetSteamID().m_SteamID);
+                    if (!string.IsNullOrEmpty(answer)&&answer.Length<=2400&&answer.StartsWith(sentLookup+"|",StringComparison.Ordinal))
+                    {
+                        var values=answer.Split('|');
+                        if (values.Length==4)
+                        {
+                            for(int slot=0;slot<3;slot++) remote[i,slot]=LevelScore.Decode(values[slot+1]);
+                            continue;
+                        }
+                    }
+                    string payload = SteamMatchmaking.GetLobbyMemberData(id,peer,ScoreKey);
+                    if (string.IsNullOrEmpty(payload) || payload.Length > 1024) continue;
                     var fields = payload.Split('|');
                     if (fields.Length != 4 || fields[0] != remoteKey) continue;
-                    for (int slot = 0; slot < 3; slot++)
-                    {
-                        var pair = fields[slot+1].Split(',');
-                        int score, stars;
-                        if (pair.Length == 2 && int.TryParse(pair[0],out score) && score >= 0 && score <= GameProgress.GameProgressData.LevelProgress.MaxScore &&
-                            int.TryParse(pair[1],out stars) && stars >= 0 && stars <= 4)
-                            remote[i,slot] = score + "\n" + new string('★',stars);
-                    }
+                    for(int slot=0;slot<3;slot++)
+                        remote[i,slot]=LevelScore.Decode(fields[slot+1]);
                 }
             }
             catch (Exception error)
             {
+                if (preparing) { CancelPreparation(); PanelFailed("Preparation",error); }
                 LeaveView();
                 Logger.LogWarning(error);
                 pollAfter = Time.unscaledTime + 10;
@@ -151,6 +173,7 @@ namespace LevelBrowser
             var cards = new List<string>();
             foreach (var level in rows)
             {
+                if (level.IsDiy) continue;
                 var state = Card(level);
                 int flags = state.Stars + (state.Locked ? 8 : 0) + (state.Owned ? 16 : 0);
                 cards.Add(level.Key+":"+state.Slot+":"+state.Total+":"+flags);
@@ -181,20 +204,14 @@ namespace LevelBrowser
 
         bool Follow(string view)
         {
+            if (view.StartsWith("D|",StringComparison.Ordinal)||view.StartsWith("C|",StringComparison.Ordinal))
+                return FollowDiy(view);
+            if (visible&&InDiy) panel.LeaveDiy();
             var parts = view.Split('|');
             int kind, id, scroll;
             if (parts.Length != 6 || !int.TryParse(parts[1],out kind) || kind < 0 || kind > 2 ||
                 !int.TryParse(parts[2],out id) || !int.TryParse(parts[4],out scroll)) return false;
-            if (!watching)
-            {
-                Words.Refresh();
-                if (!mapRoot)
-                {
-                    packs = Pack.Read(T17FrontendFlow.Instance);
-                    packs.Insert(0,new Pack { Id = -2, Name = Words.Get(1) });
-                }
-                progress.Clear();
-            }
+            if (!watching||!visible) ReadCatalog();
             int selected = packs.FindIndex(p => p.Id == id);
             if (selected < 0) return false;
             sharedPins = new HashSet<string>(parts[3].Split(','));
@@ -204,12 +221,14 @@ namespace LevelBrowser
             foreach (var pair in incoming) hostCards.Add(pair.Key,pair.Value);
             revision++;
             watching = true;
+            favoriteFilter=0;
             SelectGroup(selected);
             index = rows.FindIndex(l => l.Key == parts[0]);
             if (index < 0 && rows.Count==0 && parts[0].Length==0) index=0;
             if (index < 0 || rows.Exists(l=>!hostCards.ContainsKey(l.Key))) return false;
             mode = (Kind)kind;
             top = Mathf.Clamp(scroll,0,LastTop);
+            if (group==0) KeepVisible();
             seenView = view;
             if (!visible) Show();
             return true;

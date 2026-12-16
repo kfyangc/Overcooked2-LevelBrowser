@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Steamworks;
 using UnityEngine;
 
 namespace LevelBrowser
@@ -7,47 +8,137 @@ namespace LevelBrowser
     {
         SelectSaveDialog selecting;
         Level pending;
-        bool resume;
+        readonly DiyDispatch diyDispatch=new DiyDispatch();
+        bool guestAuto;
+        bool invokingDiy, pickerShown;
+        CanvasGroup masked;
+
+        void RevealPicker()
+        {
+            panel?.HideLaunchWait();
+            if (!masked) return;
+            masked.alpha=1;
+            masked.interactable=masked.blocksRaycasts=true;
+            Destroy(masked);
+            masked=null;
+        }
+
+        void MaskPicker(SelectSaveDialog picker)
+        {
+            if (masked&&masked.gameObject==picker.gameObject) return;
+            RevealPicker();
+            masked=picker.gameObject.AddComponent<CanvasGroup>();
+            masked.alpha=0;
+            masked.interactable=masked.blocksRaycasts=false;
+            panel?.ShowLaunchWait(pending??Target);
+        }
+
+        [HarmonyPatch(typeof(SelectSaveDialog),"Show")]
+        static class HidePreparedPicker
+        {
+            // OnLevelSelected normally inherits the DLC carousel as parent.
+            [HarmonyPriority(Priority.Last)]
+            static void Prefix(SelectSaveDialog __instance,ref GamepadUser __0,ref BaseMenuBehaviour __1)
+            {
+                var b=instance;
+                if (!b) return;
+                if (!b.invokingDiy)
+                {
+                    b.diyDispatch.Clear();
+                    return;
+                }
+                if (__instance.DLC!=15) return;
+                __0=b.root.CurrentGamepadUser;
+                __1=b.root;
+                b.selecting=__instance;
+            }
+
+            static void Postfix(SelectSaveDialog __instance,bool __result)
+            {
+                var b=instance;
+                if (!b||!__result||!b.IsBrowserPicker(__instance)) return;
+                if (b.selecting==__instance) b.pickerShown=true;
+                b.MaskPicker(__instance);
+            }
+        }
         float deniedUntil;
 
-        void ChooseSave()
+        void EndPicker(bool diyStarted=false)
         {
-            var level = Current;
-            if (level == null || !Host || Card(level).Locked) return;
-            if (!MaskUtils.HasFlag(level.Scene.m_supportedGameModes, mode)) CycleMode();
-            if (!MaskUtils.HasFlag(level.Scene.m_supportedGameModes, mode)) return;
-            var variant = level.Scene.GetSceneVarient(Players);
-            if (variant == null || string.IsNullOrEmpty(variant.SceneName)) return;
-            if (mapRoot) { SelectFromMap(level); return; }
-            var dialog = root.SearchAllForMenuOfType<SelectSaveDialog>();
-            if (dialog && dialog.name == "ClientSavePicker")
-                dialog = System.Array.Find(root.GetComponentsInChildren<SelectSaveDialog>(true), d => d.name == "Load_Save");
-            if (!dialog) throw new System.InvalidOperationException("Load_Save dialog not found");
+            diyDispatch.PickerClosed(diyStarted);
+            SetPicker(null);
+            selecting=null;
+            pending=null;
+            pickerShown=false;
+        }
+
+        void ChooseSave(Level level,LaunchRequest launch)
+        {
+            // Pop the browser first. Removing it under another menu causes
+            // FrontendRootMenu.OnMenuHide to close that menu as well.
             Close();
-            dialog.Mode = SaveDialogMode.LoadGame;
-            dialog.DLC = level.Pack.Id;
-            SetPicker(level.Key);
-            pending = level;
-            selecting = dialog;
-            if (!dialog.Show(root.CurrentGamepadUser, root, root.gameObject, false))
+            pending=level;
+            try
             {
-                SetPicker("");
-                selecting=null;
-                pending=null;
-                Show();
+                SetPicker(launch);
+                if (level.IsDiy)
+                {
+                    diyDispatch.Begin(launch);
+                    Logger.LogInfo("[DiyModes] Requested mode="+launch.ModeFor(level.Kitchen.Scene)+" scene="+level.Kitchen.Scene);
+                    invokingDiy=true;
+                    diyCatalog.Launch(level.Kitchen,root);
+                }
+                else
+                {
+                    selecting=root.SearchAllForMenuOfType<SelectSaveDialog>();
+                    if (selecting && selecting.name=="ClientSavePicker")
+                        selecting=System.Array.Find(root.GetComponentsInChildren<SelectSaveDialog>(true),d=>d.name=="Load_Save");
+                    if (!selecting) throw new System.InvalidOperationException("Load_Save dialog not found");
+                    selecting.Mode=SaveDialogMode.LoadGame;
+                    selecting.DLC=level.StorageId;
+                    selecting.Show(root.CurrentGamepadUser,root,root.gameObject,false);
+                }
+                if (!pickerShown) throw new System.InvalidOperationException("Save picker did not open for "+level.Key);
+                Logger.LogInfo("[Picker] Opened for "+level.Key);
+            }
+            catch
+            {
+                RevealPicker();
+                EndPicker();
+                throw;
+            }
+            finally { invokingDiy=false; }
+        }
+
+        // DIYLevel intercepts ServerLoadCampaign for DLC 15. Its successful
+        // load flag is the same one the game sets for a campaign launch.
+        [HarmonyPatch(typeof(SaveSlotElement),"ServerLoadCampaign")]
+        static class DiyStarted
+        {
+            static void Postfix(SaveSlotElement __instance,bool ___m_bTriggeredLoad)
+            {
+                var b=instance;
+                if (!b||!___m_bTriggeredLoad||b.pending?.IsDiy!=true||!b.selecting||
+                    __instance.DLC!=b.pending.StorageId||!__instance.transform.IsChildOf(b.selecting.transform)) return;
+                b.BeginRound(b.pending);
+                b.EndPicker(diyStarted:true);
             }
         }
 
         [HarmonyPatch(typeof(T17FrontendFlow),"ShowClientSaveDialog")]
         static class GuestPicker
         {
-            static void Prefix()
+            static void Prefix(GameStateMessage.ClientSavePayload ___m_ClientSavePayload)
             {
                 var b=instance;
-                if (!b || Host) return;
-                b.guestSelection=b.BrowserPickerActive();
+                if (!b || Host||___m_ClientSavePayload==null) return;
+                var key=b.HasLobby?SteamMatchmaking.GetLobbyMemberData(b.lobby,SteamMatchmaking.GetLobbyOwner(b.lobby),PickerKey):null;
+                b.guestSelection=b.BrowserPickerActive(___m_ClientSavePayload.DLCID,key);
+                b.guestAuto=b.guestSelection&&LaunchRequest.Matches(b.submitted,key)&&
+                    SteamMatchmaking.GetLobbyMemberData(b.lobby,SteamMatchmaking.GetLobbyOwner(b.lobby),PickerRequestKey)==b.submitted;
+                b.submitted=null;
                 b.guestPickerOpen=true;
-                if (b.watching) b.LeaveView();
+                if (b.GuestView) b.LeaveView();
             }
         }
 
@@ -65,37 +156,87 @@ namespace LevelBrowser
         bool IsBrowserPicker(SelectSaveDialog dialog)
         {
             return dialog.Mode==SaveDialogMode.LoadGame && (Host
-                ? selecting==dialog && pending!=null
-                : guestSelection && dialog.name=="ClientSavePicker");
+                ? selecting==dialog && pending!=null && dialog.DLC==pending.StorageId
+                : guestAuto && dialog.name=="ClientSavePicker");
+        }
+
+        bool SlotUnchanged(int dlc,int slot,bool empty)
+        {
+            try { return Slots.FileMissing(Slots.FileAddress(dlc,slot))==empty; }
+            catch (System.Exception error)
+            {
+                Logger.LogError("[Picker] Cannot verify slot "+slot+" for DLC "+dlc+": "+error);
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(SaveSlotElement),"SaveNewGame")]
+        static class GuardCreation
+        {
+            // TriggerSlotRoutine can wait for a connection change. LoadSaveRoutine
+            // can also switch to creation if the previously selected file vanished.
+            static bool Prefix(SaveSlotElement __instance,SaveLoadResult? ___m_slotState,
+                ref System.Collections.IEnumerator __result)
+            {
+                var b=instance;
+                if (!b||__instance.Mode!=SaveDialogMode.LoadGame) return true;
+                var picker=__instance.GetComponentInParent<SelectSaveDialog>();
+                if (!picker||!b.IsBrowserPicker(picker)) return true;
+                int id=__instance.DLC,slot=__instance.Slot;
+                if (___m_slotState==SaveLoadResult.NotExist&&(!b.masked||b.plan.Matches(id,slot,true))&&
+                    b.SlotUnchanged(id,slot,true)) return true;
+                b.Logger.LogWarning("[Picker] Refused creation after the selected slot changed.");
+                b.RevealPicker();
+                b.panelError=Words.Get(Word.ErrorSaveChanged);
+                b.errorUntil=Time.unscaledTime+8;
+                __result=Cancelled();
+                return false;
+            }
+
+            static System.Collections.IEnumerator Cancelled() { yield break; }
         }
 
         System.Collections.IEnumerator AfterSlotsLoaded(SelectSaveDialog picker,System.Collections.IEnumerator original)
         {
+            if (IsBrowserPicker(picker)) MaskPicker(picker);
             while (original.MoveNext()) yield return original.Current;
             if (!picker || !IsBrowserPicker(picker)) yield break;
-            int remembered;
-            bool reuse=confirmedSlots.TryGetValue(picker.DLC,out remembered);
-            int slot=Host ? PreviewSlot(pending.Pack) : remembered;
-            if (!Host && !reuse) yield break;
+            int slot=LocalSlot(picker.DLC);
             foreach (var element in picker.GetComponentsInChildren<SaveSlotElement>(false))
             {
                 if (element.Slot!=slot || element.DLC!=picker.DLC) continue;
-                if (picker.CachedEventSystem) picker.CachedEventSystem.SetSelectedGameObject(element.gameObject);
-                // Only reuse an existing valid save after the native dialog has read it.
                 var state=(SaveLoadResult?)AccessTools.Field(typeof(SaveSlotElement),"m_slotState").GetValue(element);
-                if (reuse && remembered==slot && state==SaveLoadResult.Exists) element.OnSlotClicked();
-                break;
+                if ((state==SaveLoadResult.Exists||state==SaveLoadResult.NotExist)&&
+                    plan.Matches(picker.DLC,slot,state==SaveLoadResult.NotExist)&&
+                    SlotUnchanged(picker.DLC,slot,state==SaveLoadResult.NotExist))
+                {
+                    if (picker.CachedEventSystem) picker.CachedEventSystem.SetSelectedGameObject(element.gameObject);
+                    // SaveSlotElement.Update and CleanUp must own the same iterator.
+                    var routine=AccessTools.Field(typeof(SaveSlotElement),"m_slotClickedRoutine");
+                    element.OnSlotClicked();
+                    while (element && picker && IsBrowserPicker(picker) && routine.GetValue(element)!=null)
+                        yield return null;
+                    if (!picker||!element||element.SaveGameReady||!IsBrowserPicker(picker)||!masked) yield break;
+                    break;
+                }
             }
+            // If the underlying file changed, require a new explicit selection.
+            RevealPicker();
+            Logger.LogWarning("[Picker] Slot changed, unavailable or load declined. Native confirmation required.");
+            panelError=Words.Get(Word.ErrorSlotUnavailable);
+            errorUntil=Time.unscaledTime+8;
         }
 
         [HarmonyPatch(typeof(SaveSlotElement),"OnSaveGameReady")]
-        static class RememberGuestSlot
+        static class RememberLoadedSlot
         {
             static void Postfix(SaveSlotElement __instance)
             {
                 var b=instance;
-                if (b && !Host && b.guestSelection && __instance.SaveGameReady)
-                    b.confirmedSlots[__instance.DLC]=__instance.Slot;
+                if (!b||!__instance.SaveGameReady||__instance.Slot<0||__instance.Slot>=3) return;
+                var picker=__instance.GetComponentInParent<SelectSaveDialog>();
+                if (picker&&(b.IsBrowserPicker(picker)||(!Host&&b.guestSelection&&picker.name=="ClientSavePicker")))
+                    b.plan.Loaded(__instance.DLC,__instance.Slot);
             }
         }
 
@@ -105,7 +246,7 @@ namespace LevelBrowser
             static bool Prefix(SaveSlotElement __instance)
             {
                 var b = instance;
-                if (!b || !b.selecting || b.pending == null ||
+                if (!b || !b.selecting || b.pending == null || b.pending.IsDiy ||
                     !__instance.transform.IsChildOf(b.selecting.transform)) return true;
                 var level = b.pending;
                 if (__instance.DLC == level.Pack.Id && __instance.Slot >= 0 &&
@@ -122,12 +263,15 @@ namespace LevelBrowser
             {
                 var b = instance;
                 if (!b || !__result) return;
-                if (__instance.name=="ClientSavePicker") b.guestPickerOpen=false;
+                if (b.masked&&b.masked.gameObject==__instance.gameObject) b.RevealPicker();
+                if (__instance.name=="ClientSavePicker") b.guestPickerOpen=b.guestAuto=false;
                 if (b.selecting!=__instance) return;
-                b.SetPicker("");
-                b.pending = null;
-                b.selecting = null;
-                b.resume = true;
+                if (b.pending!=null)
+                {
+                    b.RememberTarget(b.pending);
+                    b.returning=true;
+                }
+                b.EndPicker();
             }
         }
     }

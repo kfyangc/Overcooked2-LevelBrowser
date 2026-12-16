@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
@@ -6,11 +7,48 @@ namespace LevelBrowser
 {
     internal sealed class Pack
     {
+        internal const int FavoritesPackId = -2;
+
         internal int Id, First;
         internal string Name;
         internal bool Owned;
         internal SceneDirectoryData Directory;
         internal readonly List<Level> Levels = new List<Level>();
+
+        internal static bool IsThroneRoom(SceneDirectoryData.SceneDirectoryEntry scene) =>
+            scene != null && !scene.UseKitchenLoadingScreen && !scene.HasScoreBoundaries;
+
+        internal static int ThroneInsertIndex(List<Level> levels) => 0;
+
+        internal static string SeasonalBranchKey(SceneDirectoryData.World world)
+        {
+            switch (world)
+            {
+                case SceneDirectoryData.World.DLC3_One: return "Text.Theme.Wonderland";
+                case SceneDirectoryData.World.DLC4_One: return "Text.Theme.Lunar";
+                case SceneDirectoryData.World.DLC9_One: return "Text.Theme.DLC09Theme01";
+                case SceneDirectoryData.World.DLC10_One: return "Text.Theme.Lunar2";
+                case SceneDirectoryData.World.DLC11_One: return "Text.Theme.Summer";
+                case SceneDirectoryData.World.DLC13_One: return "Text.Theme.MoonFestival";
+                default: return null;
+            }
+        }
+
+        internal static string FormatSeasonalLabel(SceneDirectoryData.World world, string label, Func<string, string> localize)
+        {
+            string branchKey = SeasonalBranchKey(world);
+            if (branchKey == null || localize == null) return label;
+            string branch = localize(branchKey);
+            if (string.IsNullOrEmpty(branch)) return label;
+            branch = branch.Trim();
+            return branch.Length == 0 ? label : branch + " " + label;
+        }
+
+        static string LookupNative(string key)
+        {
+            string localized;
+            return Localization.Get(key, out localized) ? localized : null;
+        }
 
         internal static List<Pack> Read(T17FrontendFlow flow)
         {
@@ -33,17 +71,38 @@ namespace LevelBrowser
                     Directory = progress.GetSceneDirectory()
                 };
                 var scenes = pack.Directory.Scenes;
+                var throneIndices = new List<int>();
+                string throneLabel = null;
                 for (int i = 0; i < scenes.Length; i++)
                 {
                     var scene = scenes[i];
                     if (scene == null || !scene.ActuallyAllowed || scene.SceneVarients == null ||
-                        !System.Array.Exists(scene.SceneVarients, v => v != null && !string.IsNullOrEmpty(v.SceneName))) continue;
+                        !Array.Exists(scene.SceneVarients, v => v != null && !string.IsNullOrEmpty(v.SceneName))) continue;
                     string label = scene.Label;
                     if (string.IsNullOrEmpty(label))
-                        label = System.Array.Find(scene.SceneVarients, v => v != null && !string.IsNullOrEmpty(v.SceneName)).SceneName;
+                        label = Array.Find(scene.SceneVarients, v => v != null && !string.IsNullOrEmpty(v.SceneName)).SceneName;
                     string localized;
                     if (label.StartsWith("Text.") && Localization.Get(label, out localized)) label = localized;
+                    if (IsThroneRoom(scene))
+                    {
+                        if (throneLabel == null) throneLabel = label;
+                        throneIndices.Add(i);
+                        continue;
+                    }
+                    label = FormatSeasonalLabel(scene.World, label, LookupNative);
                     pack.Levels.Add(new Level { Pack = pack, Index = i, Name = label, Key = pack.Id + ":" + i });
+                }
+                if (throneIndices.Count != 0)
+                {
+                    int firstThrone = throneIndices[0];
+                    var throne = new Level {
+                        Pack = pack,
+                        Index = firstThrone,
+                        Name = throneLabel,
+                        Key = pack.Id + ":" + firstThrone,
+                        ThroneIndices = throneIndices.ToArray()
+                    };
+                    pack.Levels.Insert(ThroneInsertIndex(pack.Levels), throne);
                 }
                 if (pack.Levels.Count != 0) packs.Add(pack);
             }
@@ -54,9 +113,59 @@ namespace LevelBrowser
     internal sealed class Level
     {
         internal Pack Pack;
+        internal DiyLibrary.Collection DiySet;
+        internal DiyLibrary.Kitchen Kitchen;
+        internal bool IsDiy => Kitchen!=null;
+        internal int StorageId => IsDiy ? 15 : Pack.Id;
+        internal static Level FromKitchen(DiyLibrary.Collection set, DiyLibrary.Kitchen item) =>
+            new Level { Key=item.Key, Name=item.Name, DiySet=set, Kitchen=item };
         internal int Index;
+        internal int[] ThroneIndices;
+        internal bool IsThroneGroup => ThroneIndices != null && ThroneIndices.Length > 0;
+        internal bool CanFavorite => !IsThroneGroup;
+        internal bool IsHorde
+        {
+            get
+            {
+                if (IsDiy || Pack == null || Pack.Directory == null) return false;
+                var variants = Scene?.SceneVarients;
+                if (variants == null) return false;
+                for (int i = 0; i < variants.Length; i++)
+                    if (variants[i] != null && variants[i].LevelConfig is GameModes.Horde.HordeLevelConfig) return true;
+                return false;
+            }
+        }
         internal SceneDirectoryData.SceneDirectoryEntry Scene => Pack.Directory.Scenes[Index];
         internal string Key, Name;
+
+        // Matches MultiLevelMiniPortalMapNode: pick the highest unlocked Throne Room
+        // for the active save, falling back to the first entry when none is unlocked.
+        internal static int ResolveThroneIndex(int[] indices, Func<int, bool> isUnlocked)
+        {
+            if (indices == null || indices.Length == 0) return -1;
+            int best = indices[0];
+            if (isUnlocked == null) return best;
+            for (int i = 0; i < indices.Length; i++)
+            {
+                int candidate = indices[i];
+                if (isUnlocked(candidate) && candidate > best) best = candidate;
+            }
+            return best;
+        }
+
+        internal int ResolveIndex(GameProgress.GameProgressData save)
+        {
+            if (!IsThroneGroup) return Index;
+            if (save == null) return ThroneIndices[0];
+            return ResolveThroneIndex(ThroneIndices, i => Slots.CanPlayIndex(Pack, i, save));
+        }
+
+        internal SceneDirectoryData.SceneDirectoryEntry SceneAt(GameProgress.GameProgressData save) =>
+            Pack.Directory.Scenes[ResolveIndex(save)];
+
+        internal bool MatchesSceneIndex(int sceneIndex) =>
+            IsThroneGroup ? Array.IndexOf(ThroneIndices, sceneIndex) >= 0 : Index == sceneIndex;
+
         internal Sprite Preview(int players)
         {
             var variant = Scene.GetSceneVarient(players);

@@ -1,4 +1,5 @@
 using System;
+using AssetBundles;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,19 +10,82 @@ namespace LevelBrowser
     public sealed partial class Browser
     {
         FrontendOptionsMenu mapTemplate;
+        GameObject templateHolder;
+        readonly MapAssets mapAssets = new MapAssets();
         InGameRootMenu mapRoot;
-        bool mapPending, mapReady, chooseAfterReturn, mapLaunching;
+        bool mapPending, mapReady, mapLaunching, mapSaveNotice;
         BaseMenuBehaviour Owner => mapRoot ? (BaseMenuBehaviour)mapRoot : root;
 
-        // The frontend scene is gone by the time the compatibility map opens.
-        // Keep only the inactive options prefab, not a live frontend or event system.
+        // The template survives a scene change, but its MonoScripts are owned by
+        // StartScreen.sharedAssets. The game sweeps every inactive scene bundle
+        // after EVERY scene load, including additive loads. Defer the last
+        // Unload(true) until StartScreen owns a reference again.
+        [HarmonyPatch(typeof(AssetBundleManager),nameof(AssetBundleManager.UnloadAssetBundle))]
+        sealed class MapAssets
+        {
+            const string Bundle = "startscreen";
+            bool held;
+
+            internal bool Defer(string name,int references,bool needed)
+            {
+                if (name!=Bundle || references!=1 || (!held && !needed)) return false;
+                held=true;
+                return true;
+            }
+
+            internal bool Finish(int references)
+            {
+                bool release=held && references>1;
+                held=false;
+                return release;
+            }
+
+            static int References()
+            {
+                string error;
+                var bundle=AssetBundleManager.GetLoadedAssetBundle(Bundle,out error);
+                return bundle?.m_ReferencedCount ?? 0;
+            }
+
+            static bool Prefix(string __0)
+            {
+                var b=instance;
+                if (__0!=Bundle || !b) return true;
+                int count=References();
+                bool starting=b.mapTemplate && ((b.returnKey!=null && b.round!=null) || b.guestSelection);
+                bool alreadyHeld=b.mapAssets.held;
+                if (b.mapAssets.Defer(__0,count,starting))
+                {
+                    if (!alreadyHeld) b.Logger.LogInfo("[Return] Retaining StartScreen scripts for map browser.");
+                    return false;
+                }
+                if (count<=1) b.DiscardTemplate();
+                return true;
+            }
+
+            internal void FrontendLoaded()
+            {
+                if (!held || !Finish(References())) return;
+                AssetBundleManager.UnloadAssetBundle(Bundle);
+                instance.Logger.LogInfo("[Return] Released retained StartScreen reference.");
+            }
+        }
+
+        void DiscardTemplate()
+        {
+            if (templateHolder) Destroy(templateHolder);
+            templateHolder=null;
+            mapTemplate=null;
+        }
+
         void CacheTemplate(FrontendOptionsMenu source)
         {
             if (mapTemplate) return;
-            var holder = new GameObject("LevelBrowserTemplates",typeof(RectTransform));
-            holder.SetActive(false);
-            holder.transform.SetParent(transform,false);
-            mapTemplate=Instantiate(source,holder.transform,false);
+            DiscardTemplate();
+            templateHolder = new GameObject("LevelBrowserTemplates",typeof(RectTransform));
+            templateHolder.SetActive(false);
+            templateHolder.transform.SetParent(transform,false);
+            mapTemplate=Instantiate(source,templateHolder.transform,false);
             mapTemplate.gameObject.SetActive(false);
         }
 
@@ -67,13 +131,26 @@ namespace LevelBrowser
                     return;
                 }
                 b.mapRoot=menu;
+                // Direct kitchen loads can destroy the frontend without calling
+                // ClientSavePicker.Hide. The map now owns the guest's focus.
+                b.guestPickerOpen=b.guestAuto=false;
+                b.seenView=null;
+                b.submitted=null;
                 b.progress.Clear();
                 b.revision++;
                 if (!Host) return;
                 b.mapPending=false;
+                b.returning=false;
                 b.returnKey=null;
+                if (b.group==0) b.RefreshFavorites();
                 b.KeepVisible();
                 b.Show();
+                if (b.mapSaveNotice && b.visible)
+                {
+                    b.mapSaveNotice=false;
+                    b.panelError=Words.Get(Word.ErrorSaveAckMissing);
+                    b.errorUntil=Time.unscaledTime+8;
+                }
             }
         }
 
@@ -84,7 +161,7 @@ namespace LevelBrowser
             {
                 var b=instance;
                 if (!b || !b.visible || b.mapRoot!=__instance) return true;
-                if (!b.watching && !b.mapLaunching) b.Close();
+                if (!b.mapLaunching) b.panel?.Back();
                 return false;
             }
         }
@@ -92,34 +169,30 @@ namespace LevelBrowser
         void SelectFromMap(Level level)
         {
             var session=GameUtils.GetGameSession();
-            var variant=level.Scene.GetSceneVarient(Players);
-            if (!session || variant==null || string.IsNullOrEmpty(variant.SceneName)) return;
-            if (session.DLC!=level.Pack.Id || session.SaveSlot!=PreviewSlot(level.Pack))
-            {
-                // The real save picker belongs to StartScreen.
-                Close();
-                returnKey=level.Key;
-                chooseAfterReturn=returning=true;
-                GameUtils.QuitLevel();
-                return;
-            }
+            if (!session) return;
             var save=session.Progress.SaveData;
-            if (!Slots.CanPlay(level,save) || GameUtils.RequireManager<SaveManager>().IsSaving) return;
+            int targetIndex=level.ResolveIndex(save);
+            var targetScene=level.Pack.Directory.Scenes[targetIndex];
+            var variant=targetScene.GetSceneVarient(Players);
+            if (variant==null || string.IsNullOrEmpty(variant.SceneName)) return;
+            if (!Slots.CanPlayIndex(level.Pack,targetIndex,save) || GameUtils.RequireManager<SaveManager>().IsSaving) return;
             if (mapLaunching) return;
             mapLaunching=true;
-            if (session.GameModeKind!=mode)
+            panel?.ShowLaunchWait(level);
+            var activeMode=EffectiveMode(level);
+            if (session.GameModeKind!=activeMode)
             {
-                session.GameModeKind=mode;
+                session.GameModeKind=activeMode;
                 session.CommitGameModeSessionConfig();
             }
             session.LevelSettings=new GameSession.GameLevelSettings { SceneDirectoryVarientEntry=variant };
-            session.Progress.SetLastLevelEntered(level.Index);
-            GameUtils.GetMetaGameProgress().SetLastPlayedTheme(level.Scene.Theme);
-            BeginRound(level);
-            StartCoroutine(SaveBeforeMapLaunch(session,level,variant.PlayerCount));
+            session.Progress.SetLastLevelEntered(targetIndex);
+            GameUtils.GetMetaGameProgress().SetLastPlayedTheme(targetScene.Theme);
+            BeginRound(level,targetIndex);
+            StartCoroutine(SaveBeforeMapLaunch(session,targetIndex,variant.PlayerCount));
         }
 
-        System.Collections.IEnumerator SaveBeforeMapLaunch(GameSession session,Level level,int players)
+        System.Collections.IEnumerator SaveBeforeMapLaunch(GameSession session,int levelIndex,int players)
         {
             var manager=GameUtils.RequireManager<SaveManager>();
             while (manager.IsSaving) yield return null;
@@ -138,7 +211,7 @@ namespace LevelBrowser
                 yield break;
             }
             Close();
-            Load.Invoke(null,new object[]{(uint)level.Index,(uint)(players>0?players:Players),GameState.LoadKitchen,GameState.RunKitchen});
+            Load.Invoke(null,new object[]{(uint)levelIndex,(uint)(players>0?players:Players),GameState.LoadKitchen,GameState.RunKitchen});
         }
     }
 }
