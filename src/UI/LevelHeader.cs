@@ -6,8 +6,9 @@ namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        // The official mask and the optional DIY mode provider have separate
-        // state. Both use the same mode button above the grid.
+        // Official and DIY kitchens share one unified mode preference.
+        // Kitchens that do not support Practice/Survival fall back to Normal
+        // without discarding the player's selected preference.
         internal static Kind NextMode(int mask,Kind current)
         {
             for(int i=1;i<=3;i++)
@@ -18,14 +19,22 @@ namespace LevelBrowser
             return current;
         }
 
+        internal Kind EffectiveMode(Level level)
+        {
+            if (level==null) return DiyModes.CanChoose()?mode:Kind.Campaign;
+            if (level.IsDiy)
+                return DiyModes.CanChoose()&&DiyModes.AllowsVariants(level.Kitchen.Info,Players)?mode:Kind.Campaign;
+            return MaskUtils.HasFlag(level.Scene.m_supportedGameModes,mode)?mode:Kind.Campaign;
+        }
+
         void CycleMode()
         {
             var level=Target;
             if (watching||Frozen) return;
             if (InDiy||level?.IsDiy==true)
             {
-                if (level!=null&&!DiyModes.AllowsVariants(level.Kitchen.Info,Players)) return;
-                diyCatalog.Modes?.Cycle();
+                if (!DiyModes.CanChoose()||(level!=null&&!DiyModes.AllowsVariants(level.Kitchen.Info,Players))) return;
+                mode=NextMode(7,mode);
                 panel.RefreshModeScores();
             }
             else if (level!=null) mode=NextMode(level.Scene.m_supportedGameModes,mode);
@@ -99,10 +108,10 @@ namespace LevelBrowser
                     lastModeTarget=level;
                     lastModePlayers=Players;
                     refreshModeAt=Time.unscaledTime+.25f;
-                    diySelectable=library.Modes!=null&&library.Modes.CanChoose&&
+                    diySelectable=DiyModes.CanChoose()&&
                         (level==null||DiyModes.AllowsVariants(level.Kitchen.Info,lastModePlayers));
                 }
-                return diySelectable?(int)library.Modes.Selection:0;
+                return diySelectable?(int)browser.mode:0;
             }
 
             void RefreshLevelControls()
@@ -127,8 +136,9 @@ namespace LevelBrowser
                 {
                     var state=b.Card(level);
                     Label(slotTitle,Words.Format(Word.HostSlotStars,state.Slot+1,state.Total));
-                    kind=(int)b.mode;
-                    canCycle=NextMode(level.Scene.m_supportedGameModes,b.mode)!=b.mode;
+                    var activeMode=b.EffectiveMode(level);
+                    kind=(int)activeMode;
+                    canCycle=NextMode(level.Scene.m_supportedGameModes,activeMode)!=activeMode;
                 }
                 canCycle&=!b.watching&&!b.Frozen;
                 modeKind=kind;

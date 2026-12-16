@@ -51,10 +51,10 @@ namespace LevelBrowser
         {
             if (level.IsDiy) return panel.CheckCollection(level,launch,confirming);
             if (Card(level).Locked) return false;
-            if (!MaskUtils.HasFlag(level.Scene.m_supportedGameModes,mode)) CycleMode();
+            var activeMode=EffectiveMode(level);
             var variant=level.Scene.GetSceneVarient(Players);
             return variant!=null && !string.IsNullOrEmpty(variant.SceneName) &&
-                MaskUtils.HasFlag(level.Scene.m_supportedGameModes,mode);
+                MaskUtils.HasFlag(level.Scene.m_supportedGameModes,activeMode);
         }
 
         void LaunchPrepared(LaunchRequest launch)

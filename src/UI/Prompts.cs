@@ -128,7 +128,7 @@ namespace LevelBrowser
                 for(int i=0;i<3;i++)
                 {
                     bool empty=browser.Empty(level,i);
-                    bool readable=empty||level.IsDiy||browser.GetSlots(level.Pack).Saves[i]!=null;
+                    bool readable=browser.Readable(level,i);
                     slotOptions[i].interactable=readable;
                     var score=empty||!readable?null:browser.LocalScore(level,i,survival);
                     string detail=!readable?Words.Get(Word.Unreadable):

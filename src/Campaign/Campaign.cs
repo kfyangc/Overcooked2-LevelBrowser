@@ -35,8 +35,9 @@ namespace LevelBrowser
                 b.plan.Loaded(level.Pack.Id,session.SaveSlot);
                 var save = session.Progress.SaveData;
                 var variant = level.Scene.GetSceneVarient(Players);
+                var activeMode = b.EffectiveMode(level);
                 if (variant == null || string.IsNullOrEmpty(variant.SceneName) ||
-                    !Slots.CanPlay(level, save) || !MaskUtils.HasFlag(level.Scene.m_supportedGameModes, b.mode))
+                    !Slots.CanPlay(level, save) || !MaskUtils.HasFlag(level.Scene.m_supportedGameModes, activeMode))
                 {
                     b.Logger.LogWarning("[Launch] Level or mode unavailable after loading "+level.Key);
                     return true;
@@ -51,7 +52,7 @@ namespace LevelBrowser
                 }
                 var config = new SessionConfig();
                 config.Copy(session.GameModeSessionConfig);
-                config.m_kind = b.mode;
+                config.m_kind = activeMode;
                 session.FillShownMetaDialogStatus();
                 if (!(bool)Setup.Invoke(null, new object[] { session.DLC, save, session.m_shownMetaDialogs, config }))
                 {

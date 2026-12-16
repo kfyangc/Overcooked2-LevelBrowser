@@ -174,8 +174,8 @@ namespace LevelBrowser
 
         int revision;
 
-        bool Survival(Level level) => level!=null&&(level.IsDiy
-            ? panel.DiyModeIndex(level)==(int)GameModes.Kind.Survival : mode==GameModes.Kind.Survival);
+        bool Survival(Level level) => level!=null&&(watching&&level.IsDiy
+            ? panel.DiyModeIndex(level)==(int)GameModes.Kind.Survival : EffectiveMode(level)==GameModes.Kind.Survival);
 
         LevelScore LocalScore(Level level,int slot,bool survival)
         {
@@ -184,13 +184,12 @@ namespace LevelBrowser
             return survival?slots.BestTime(level,slot):slots.Score(level,slot);
         }
 
-        LevelScore ScoreAt(Level level,int player,int slot,LevelScore[,] shared,bool survival)
+        LevelScore ScoreAt(Level level,int player,int slot,bool survival)
         {
             if (LocalColumn(player)) return LocalScore(level,slot,survival);
             if (peerSlots[player]<0) return null;
             var record=remoteKey==level.Key?remote[player,slot]:null;
-            if (record!=null&&(record.Seconds>0)==survival) return record;
-            return survival?null:shared?[player,slot];
+            return record!=null&&(record.Seconds>0)==survival?record:null;
         }
 
         static string CurrentScore(Level level,int player,bool survival)

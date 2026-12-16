@@ -184,7 +184,7 @@ namespace LevelBrowser
             List<Level> bound;
             Level shown;
             int playerCount, boundGroup = -1, lastRemoteIndex = -1, lastRemoteTop = -1;
-            bool open, keepPackFocus;
+            bool open, keepPackFocus, keepFilterFocus;
             GameObject previousFocus;
 
             internal NativePanel(Browser owner)
@@ -432,7 +432,7 @@ namespace LevelBrowser
                 var target=Selected;
                 bool focus=!enterBlocked&&!browser.watching&&(target==enterButton.gameObject||(!target&&hover));
                 headerFocused|=focus;
-                var theme=ThemeForMode(browser.Target==null||modeKind<0?0:modeKind);
+                var theme=ThemeForMode(modeKind<0?0:modeKind);
                 if (enterBlocked)
                 {
                     enterFace.Fill(theme.MutedTop,theme.MutedBottom);
@@ -457,10 +457,9 @@ namespace LevelBrowser
             {
                 bool diy=level?.IsDiy==true;
                 bool survival=browser.Survival(level);
-                int kind=level==null?0:diy?DiyModeIndex(level):(int)browser.mode;
+                int kind=level==null?0:diy?DiyModeIndex(level):(int)browser.EffectiveMode(level);
                 if (kind<0) kind=0;
                 var theme=ThemeForMode(kind);
-                var shared=diy&&!survival?library.SharedScores(level.DiySet,level.Kitchen):null;
                 for(int col=0;col<5;col++)
                 for(int row=0;row<5;row++)
                 {
@@ -485,7 +484,7 @@ namespace LevelBrowser
                     else
                     {
                         bool empty=level!=null&&LocalColumn(col-1)&&browser.Empty(level,row-1);
-                        var score=level==null||empty?null:browser.ScoreAt(level,col-1,row-1,shared,survival);
+                        var score=level==null||empty?null:browser.ScoreAt(level,col-1,row-1,survival);
                         Label(text,empty?Words.Get(Word.Empty):score?.Points??"—");
                         var medals=medalLabels[col,row];
                         string stars=score?.Medals??"";
@@ -750,8 +749,11 @@ namespace LevelBrowser
             {
                 Control = "ContentPC.Rebind";
                 var keep = keepPackFocus && !Diy && !browser.watching && browser.group > 0 && browser.group < packs.Count
-                    ? packs[browser.group] : null;
-                keepPackFocus = false;
+                    ? packs[browser.group]
+                    : keepFilterFocus && !Diy && !browser.watching && browser.group == 0 &&
+                      browser.favoriteFilter >= 0 && browser.favoriteFilter < favoriteFilters.Length
+                        ? favoriteFilters[browser.favoriteFilter] : null;
+                keepPackFocus = keepFilterFocus = false;
                 kitchens.ClearContents();
                 levels.Clear();
                 CreateLevels(true);

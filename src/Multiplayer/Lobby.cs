@@ -86,10 +86,14 @@ namespace LevelBrowser
                     submitted=null;
                     for (int p=0;p<4;p++) peerSlots[p]=-1;
                     lobby = id;
-                    sentView = sentScore = sentVersion = null;
+                    sentView = sentScore = sentVersion = sentPrereq = null;
+                    ResetDiyCatalogSync();
                 }
                 if (!HasLobby) { if (preparing) SyncPlan(); return; }
-                Publish(VersionKey,Info.Metadata.Version.ToString(),ref sentVersion);
+                string browserVer = Info.Metadata.Version.ToString();
+                Publish(VersionKey, browserVer, ref sentVersion);
+                Publish(PrereqKey, DiyLibrary.EncodeLocalVersions(DiyLibrary.LocalVersions(browserVer)), ref sentPrereq);
+                SyncDiyCatalog();
                 var owner = SteamMatchmaking.GetLobbyOwner(id);
                 if (Host)
                 {
@@ -99,7 +103,7 @@ namespace LevelBrowser
                     else if (visible && Owner && packs!=null)
                     {
                         var selectedPins = rows.FindAll(l => !l.IsDiy && pins.Contains(l.Key)).ConvertAll(l => l.Key);
-                        view = (Target?.Key ?? "") + "|" + (int)mode + "|" + packs[group].Id + "|" +
+                        view = (Target?.Key ?? "") + "|" + (int)EffectiveMode(Target) + "|" + packs[group].Id + "|" +
                             string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + EncodeCards();
                     }
                     Publish(ViewKey,view,ref sentView);

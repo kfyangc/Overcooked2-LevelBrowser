@@ -67,6 +67,7 @@ namespace LevelBrowser
         bool SlotSubmitted => watching&&guestRequest!=null&&Target!=null&&Approved(Target);
         int PreviewSlot(Pack pack) => LocalSlot(pack.Id);
         bool Empty(Level l,int slot) => l.IsDiy?diyCatalog.Empty(slot):GetSlots(l.Pack).Missing[slot];
+        bool Readable(Level l,int slot) => l.IsDiy?diyCatalog.Readable(slot):Empty(l,slot)||GetSlots(l.Pack).Saves[slot]!=null;
         bool Approved(Level l)
         {
             int id=l.StorageId, slot=LocalSlot(id);
@@ -79,7 +80,7 @@ namespace LevelBrowser
             var l=Target;
             if (l==null||!visible||preparing||mapLaunching||slot<0||slot>=3) return false;
             int dlc=l.StorageId;
-            if (!l.IsDiy&&GetSlots(l.Pack).Saves[slot]==null&&!Empty(l,slot)) return false;
+            if (!Readable(l,slot)) return false;
             plan.Approve(dlc,slot,Empty(l,slot));
             revision++;
             pollAfter=0;

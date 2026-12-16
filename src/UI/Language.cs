@@ -84,7 +84,6 @@ internal enum Word
     Collections,
     HostMissing,
     BrowseLevels,
-    ModesRequireExperience,
     MissingCollection,
     Syncing,
     VersionMismatch,
@@ -267,8 +266,6 @@ internal static class Words
         new[] { "Host missing", "Absent chez l'hôte", "Assente sull'host", "Fehlt beim Host", "Falta en el host", "Нет у хоста", "Ausente no host", "Brak u hosta", "房主未安装", "ホスト未導入", "호스트 미설치", "房主未安裝" },
         // BrowseLevels
         new[] { "Browse levels", "Parcourir les niveaux", "Sfoglia livelli", "Level durchsuchen", "Ver niveles", "Открыть уровни", "Ver fases", "Przeglądaj poziomy", "浏览关卡", "ステージを見る", "스테이지 보기", "瀏覽關卡" },
-        // ModesRequireExperience
-        new[] { "Modes require Experience", "Modes : mod Expérience requis", "Modalità: richiede Esperienza", "Modi erfordern Erlebnis-Mod", "Modos requieren Experiencia", "Режимы требуют мод Опыт", "Modos exigem Experiência", "Tryby wymagają Ulepszeń", "切换模式需体验优化", "モード切替には体験最適化が必要", "모드 전환에는 경험 최적화 필요", "切換模式需體驗優化" },
         // MissingCollection
         new[] { "Missing", "Pack manquant", "Raccolta mancante", "Paket fehlt", "Falta colección", "Нет набора", "Falta coleção", "Brak pakietu", "缺少关卡集", "パック未導入", "컬렉션 없음", "缺少關卡集" },
         // Syncing

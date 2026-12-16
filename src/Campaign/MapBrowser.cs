@@ -175,9 +175,10 @@ namespace LevelBrowser
             if (!Slots.CanPlay(level,save) || GameUtils.RequireManager<SaveManager>().IsSaving) return;
             if (mapLaunching) return;
             mapLaunching=true;
-            if (session.GameModeKind!=mode)
+            var activeMode=EffectiveMode(level);
+            if (session.GameModeKind!=activeMode)
             {
-                session.GameModeKind=mode;
+                session.GameModeKind=activeMode;
                 session.CommitGameModeSessionConfig();
             }
             session.LevelSettings=new GameSession.GameLevelSettings { SceneDirectoryVarientEntry=variant };

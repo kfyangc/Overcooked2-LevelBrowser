@@ -150,8 +150,9 @@ namespace LevelBrowser
             void ClearDiySearch()
             {
                 searchAt=float.PositiveInfinity;
-                if (libraryQuery.Length!=0) setIndex=0;
+                if (libraryQuery.Length!=0||filter!=0) setIndex=0;
                 libraryQuery=kitchenQuery="";
+                filter=0;
                 if (search)
                 {
                     if (search.isFocused) search.DeactivateInputField();
@@ -163,7 +164,7 @@ namespace LevelBrowser
 
             void Official(int group)
             {
-                keepPackFocus=false;
+                keepPackFocus=keepFilterFocus=false;
                 if (Diy)
                 {
                     CancelPreview();
@@ -241,7 +242,7 @@ namespace LevelBrowser
                     return false;
                 }
                 var set=level.DiySet;
-                var report=library.Check(set,library.Context(set),RemotePlayers(),true);
+                var report=browser.CheckDiyCollection(set,RemotePlayers(),true);
                 if (report.Blocked)
                 {
                     warning=null;
@@ -294,13 +295,12 @@ namespace LevelBrowser
                 if (ButtonOf(filterTitle).activeSelf!=canFilter) dirtyGrid=true;
                 ButtonOf(filterTitle).SetActive(canFilter);
                 Label(filterTitle,Words.Get(Word.FilterLocal+filter));
-                var context=library.Sets.Count==0?null:library.Context(library.Sets[0]);
                 displayed.Clear();
                 if (filter==5)
                 {
-                    foreach (var set in library.Remote())
+                    foreach (var set in browser.RemoteOnlyCollections(library))
                     {
-                        var r=library.Check(set,context,remote);
+                        var r=browser.CheckDiyCollection(set,remote);
                         r.Status=Words.Get(Word.FilterTeamOnly);
                         r.Blocked=true;
                         set.Availability=r;
@@ -311,7 +311,7 @@ namespace LevelBrowser
                 {
                     foreach (var set in library.Sets)
                     {
-                        var r=set.Availability=library.Check(set,context,remote);
+                        var r=set.Availability=browser.CheckDiyCollection(set,remote);
                         if (filter==0||filter==r.Filter) displayed.Add(set);
                     }
                     if (remote>0&&filter==0)
@@ -544,7 +544,7 @@ namespace LevelBrowser
                 var set=SelectedSet;
                 if (set==null) return;
                 var active=diyCards[diyIndex];
-                var report=openedSet==null?set.Availability:library.Check(set,library.Context(set),RemotePlayers());
+                var report=openedSet==null?set.Availability:browser.CheckDiyCollection(set,RemotePlayers());
                 if (openedSet==null)
                 {
                     foreach(var c in diyCards)
@@ -573,8 +573,6 @@ namespace LevelBrowser
                 if (warning==null||Time.unscaledTime>warningUntil)
                 {
                     string hint=level.DiySet.Name+"  ·  "+report.Status;
-                    if (!browser.watching&&(library.Modes==null||!library.Modes.Available))
-                        hint+="  ·  "+Words.Get(Word.ModesRequireExperience);
                     Label(note,hint);
                 }
                 diyBlock=report.Blocked?report.Status:null;

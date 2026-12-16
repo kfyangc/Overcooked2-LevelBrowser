@@ -169,9 +169,15 @@ try {
     $showScores=($panel.Methods | Where-Object Name -eq 'ShowScores').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($showScores -contains 'ThemeForMode') 'Score table headers and current row follow the active mode theme'
     $refreshSlots=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
-    Assert-BrowserCheck ($refreshSlots -contains 'ThemeForMode') 'Score panel surface and save cells follow the active mode theme'
+    Assert-BrowserCheck (($refreshSlots -contains 'ThemeForMode') -and ($refreshSlots -contains 'PaintVersionTableTheme')) 'Score panel, version table headers, and save cells follow the active mode theme'
     $paintEnter=($panel.Methods | Where-Object Name -eq 'PaintEnterButton').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($paintEnter -contains 'ThemeForMode') 'Enter button follows the active mode theme'
+    $favFilters=($panel.Methods | Where-Object Name -eq 'CreateFavoriteFilters').Body.Instructions.Operand.Name
+    $rebindFields=($panel.Methods | Where-Object Name -eq 'Rebind').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($favFilters -contains 'OnButtonSelect') -and ($rebindFields -contains 'keepFilterFocus')) 'Moving focus across favorite filters previews results while keeping filter focus'
+    $eoRefs = $module.Types | ForEach-Object { $_.Methods } | Where-Object HasBody | ForEach-Object { $_.Body.Instructions } |
+        Where-Object { $_.OpCode.Name -eq 'ldstr' -and $_.Operand -like '*OC2DIYLevelSorting*' }
+    Assert-BrowserCheck (!$eoRefs) 'No runtime dependency on OC2DIYLevelSorting remains'
     $saves=($panel.Methods | Where-Object Name -in @('CreateSaveStrip','PersonalButton')).Body.Instructions
     Assert-BrowserCheck (($saves.Operand.Name -notcontains 'SetSelectedGameObject') -and
         ($saves.Operand.Name -notcontains 'set_navigation')) 'Mouse actions in the details panel have no navigation links'
@@ -439,45 +445,31 @@ foreach ($invalid in @('@:3','@:','#:10','@:-1','a:0','')) {
     Assert-BrowserCheck ($setting.Invoke($null,@($invalid)) -eq -1) "Ignore malformed DIY setting '$invalid'"
 }
 
-# Test the optional plugin boundary without loading BepInEx plugins into Unity.
+# Test built-in DIY game mode variant checks and incompatibility metadata.
 Add-Type -ReferencedAssemblies "$managed/Assembly-CSharp.dll" -TypeDefinition @'
-public class ModeTestPlugin {
-    internal readonly Modes Gameplay = new Modes();
-    public static bool Allowed;
-    internal class Modes {
-        internal GameModes.Kind Selection { get; private set; }
-        internal static bool CanChoose() { return Allowed; }
-        internal void Cycle() { Selection = (GameModes.Kind)(((int)Selection + 1) % 3); }
-    }
+public class ModeTestKitchen {
     public string levelType = "Campaign";
-    public ModeTestPlugin config_1p, config_2p;
+    public ModeTestKitchen config_1p, config_2p;
     public int[] scriptedRecipes;
 }
 '@
-$provider=[ModeTestPlugin]::new()
+$provider=[ModeTestKitchen]::new()
 $bridge=$plugin.GetType('LevelBrowser.DiyModes',$true)
-$control=[Activator]::CreateInstance($bridge,$flags,$null,@($provider),$null)
-$cycle=$bridge.GetMethod('Cycle',$flags)
-$selection=$bridge.GetProperty('Selection',$flags)
-Assert-BrowserCheck ($bridge.GetProperty('Available',$flags).GetValue($control,$null)) 'Bind optional mode provider'
-$cycle.Invoke($control,@())
-Assert-BrowserCheck ([int]$selection.GetValue($control,$null) -eq 0) 'Respect provider role restrictions'
-[ModeTestPlugin]::Allowed=$true
-foreach ($kind in @(1,2,0)) {
-    $cycle.Invoke($control,@())
-    Assert-BrowserCheck ([int]$selection.GetValue($control,$null) -eq $kind) "Cycle DIY mode to $kind"
-}
 $allowed=$bridge.GetMethod('AllowsVariants',$flags)
-$provider.config_1p=[ModeTestPlugin]::new()
-$provider.config_2p=[ModeTestPlugin]::new()
+$provider.config_1p=[ModeTestKitchen]::new()
+$provider.config_2p=[ModeTestKitchen]::new()
 $provider.config_2p.scriptedRecipes=@(1)
 Assert-BrowserCheck ($allowed.Invoke($null,@($provider,1)) -and !$allowed.Invoke($null,@($provider,2))) 'DIY support depends on player-specific recipes'
 foreach ($type in @('Horde','Dynamic')) {
     $provider.levelType=$type
     Assert-BrowserCheck (!$allowed.Invoke($null,@($provider,1))) "Do not offer practice for $type"
 }
-$absent=[Activator]::CreateInstance($bridge,$flags,$null,@([object]::new()),$null)
-Assert-BrowserCheck (!$bridge.GetProperty('CanChoose',$flags).GetValue($absent,$null)) 'Unavailable provider disables the switch'
+Assert-BrowserCheck (!$allowed.Invoke($null,@($null,1))) 'Null kitchen info does not allow variants'
+$incompat = $plugin.GetType('LevelBrowser.Browser',$true).GetCustomAttributesData() |
+    Where-Object { $_.AttributeType.Name -eq 'BepInIncompatibility' -and
+        $_.ConstructorArguments.Count -gt 0 -and $_.ConstructorArguments[0].Value -eq 'com.ch3ngyz.plugin.diylevel.sorting' }
+Assert-BrowserCheck ([bool]$incompat) 'Declare BepInIncompatibility with Experience Optimization'
+Assert-BrowserCheck ($null -ne $plugin.GetType('LevelBrowser.DiyModeSync',$true).GetMethod('Install',$flags)) 'Built-in DIY round mode sync installed'
 foreach ($count in @(2,3,6)) {
     Assert-BrowserCheck ($stepTab.Invoke($null,@(0,-1,$count)) -eq $count-1) "Wrap left within $count tabs"
     $lastTab=$count-1
@@ -712,10 +704,55 @@ Assert-BrowserCheck ($replaceCancel.Invoke($null,@('<quad material=0 size=35 /> 
 Assert-BrowserCheck ($null -eq $plugin.GetType('LevelBrowser.DiyLibrary',$true).GetMethod('Local',$flags)) 'Legacy bilingual DiyLibrary.Local helper removed'
 
 $diy = $plugin.GetType('LevelBrowser.DiyLibrary',$true)
-$prereqs = $diy.GetField('Prerequisites',$flags).GetValue($null)
 $browserRow = $diy.GetField('BrowserRow',$flags).GetValue($null)
-Assert-BrowserCheck (($prereqs -notcontains 'ExperienceOptimization') -and ($prereqs.Count -eq 5) -and ($browserRow -eq 5)) 'Experience Optimization removed from mod version checks'
-Assert-BrowserCheck (!([Enum]::GetNames($wordType) -contains 'ModExperience')) 'ModExperience removed from language enum'
+Assert-BrowserCheck ($browserRow -eq 5) 'Mod version table has 6 rows without Experience Optimization'
+Assert-BrowserCheck (!([Enum]::GetNames($wordType) -contains 'ModExperience') -and
+    !([Enum]::GetNames($wordType) -contains 'ModesRequireExperience')) 'Experience Optimization labels removed from language enum'
+$encVer = $diy.GetMethod('EncodeLocalVersions',$flags)
+$decVer = $diy.GetMethod('DecodeRemoteVersions',$flags)
+$sampleVers = [Array]::CreateInstance([string],6)
+$sampleVers.SetValue('5.4.23.2',0); $sampleVers.SetValue('0.11.1',1); $sampleVers.SetValue('',2)
+$sampleVers.SetValue('1.10.1',3); $sampleVers.SetValue($null,4); $sampleVers.SetValue('0.1.0.48',5)
+$encoded = $encVer.Invoke($null,[object[]]@(,$sampleVers))
+Assert-BrowserCheck ($encoded -eq '5.4.23.2|0.11.1|-|1.10.1|?|0.1.0.48') 'Encode local prerequisite versions for Steam Lobby'
+$decoded = $decVer.Invoke($null,@($encoded))
+Assert-BrowserCheck ($decoded.Count -eq 6 -and $decoded[0] -eq '5.4.23.2' -and $decoded[2] -eq '' -and $null -eq $decoded[4] -and $decoded[5] -eq '0.1.0.48') 'Decode remote prerequisite versions preserving missing and unknown states'
+Assert-BrowserCheck ($null -eq $decVer.Invoke($null,@('bad'))) 'Reject malformed prerequisite version payload'
+
+$idType = $plugin.GetType('LevelBrowser.DiyMapIdentity',$true)
+$entryType = $plugin.GetType('LevelBrowser.DiyCatalogEntry',$true)
+$snapType = $plugin.GetType('LevelBrowser.DiyCatalogSnapshot',$true)
+$presType = $plugin.GetType('LevelBrowser.DiyMapPresence',$true)
+$id1 = [Activator]::CreateInstance($idType,$flags,$null,@('测试合集','Test Pack','Chef'),$null)
+$id2 = [Activator]::CreateInstance($idType,$flags,$null,@(' 测试合集 ','test pack','chef '),$null)
+Assert-BrowserCheck ($id1.Equals($id2)) 'DiyMapIdentity normalizes case and whitespace'
+$e1 = [Activator]::CreateInstance($entryType,$flags,$null,@($id1),$null)
+[void]$entryType.GetMethod('AddVersion',$flags).Invoke($e1,@('1.2'))
+$eMulti = [Activator]::CreateInstance($entryType,$flags,$null,@([Activator]::CreateInstance($idType,$flags,$null,@('多版本','Multi','Chef'),$null)),$null)
+[void]$entryType.GetMethod('AddVersion',$flags).Invoke($eMulti,@('1.0'))
+[void]$entryType.GetMethod('AddVersion',$flags).Invoke($eMulti,@('2.0'))
+$eEmpty = [Activator]::CreateInstance($entryType,$flags,$null,@([Activator]::CreateInstance($idType,$flags,$null,@('无版本','NoVer','Chef'),$null)),$null)
+[void]$entryType.GetMethod('AddVersion',$flags).Invoke($eEmpty,@(''))
+$entryList = [Activator]::CreateInstance([System.Collections.Generic.List`1].MakeGenericType($entryType))
+$entryList.Add($e1); $entryList.Add($eMulti); $entryList.Add($eEmpty)
+$snap = [Activator]::CreateInstance($snapType,$flags,$null,@($false,$entryList),$null)
+$payload = $snapType.GetField('Payload',$flags).GetValue($snap)
+$roundTrip = $snapType.GetMethod('Decode',$flags).Invoke($null,@($false,$payload))
+$resolve = $presType.GetMethod('Resolve',$flags)
+$pLoaded = $resolve.Invoke($null,@($roundTrip,$id2))
+$pMulti = $resolve.Invoke($null,@($roundTrip,$eMulti.GetType().GetField('Identity',$flags).GetValue($eMulti)))
+$pNoVer = $resolve.Invoke($null,@($roundTrip,$eEmpty.GetType().GetField('Identity',$flags).GetValue($eEmpty)))
+$pMissing = $resolve.Invoke($null,@($roundTrip,[Activator]::CreateInstance($idType,$flags,$null,@('缺失','Absent','Chef'),$null)))
+$pLoading = $resolve.Invoke($null,@([Activator]::CreateInstance($snapType,$flags,$null,@($true,$null),$null),$id1))
+$pUnrep = $resolve.Invoke($null,@($null,$id1))
+$presState = $presType.GetField('State',$flags)
+$presVer = $presType.GetField('Version',$flags)
+Assert-BrowserCheck ($presState.GetValue($pLoaded).ToString() -eq 'Loaded' -and $presVer.GetValue($pLoaded) -eq '1.2') 'Catalog snapshot round-trip resolves Loaded version'
+Assert-BrowserCheck ($presState.GetValue($pMulti).ToString() -eq 'MultipleVersions' -and $presState.GetValue($pNoVer).ToString() -eq 'VersionUnknown') 'Catalog presence distinguishes MultipleVersions and VersionUnknown'
+Assert-BrowserCheck ($presState.GetValue($pMissing).ToString() -eq 'Missing' -and $presState.GetValue($pLoading).ToString() -eq 'Loading' -and $presState.GetValue($pUnrep).ToString() -eq 'Unreported') 'Catalog presence distinguishes Missing, Loading, and Unreported'
+$splitChunks = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('SplitChunks',$flags)
+$chunks = $splitChunks.Invoke($null,@(('abcdefghij'),4))
+Assert-BrowserCheck ($chunks.Count -eq 3 -and ($chunks -join '') -eq 'abcdefghij') 'Steam Lobby catalog payload splits cleanly into chunks'
 $modePalette = $wall.GetMethod('ModePalette',$flags)
 $hexColor = { param([UnityEngine.Color]$c) ('{0:x2}{1:x2}{2:x2}' -f [int][Math]::Round($c.r*255),[int][Math]::Round($c.g*255),[int][Math]::Round($c.b*255)) }
 foreach ($spec in @(
@@ -729,7 +766,7 @@ foreach ($spec in @(
 }
 $themeForMode = $wall.GetMethod('ThemeForMode',$flags)
 $themes = @(0,1,2 | ForEach-Object { $themeForMode.Invoke($null,@([int]$_)) })
-foreach ($field in 'Picked','Local','Remote','Current','FrameBottom','FrameDepth','Divider','Strip') {
+foreach ($field in 'Picked','Local','Remote','Current','FrameBottom','FrameDepth','Divider','Strip','MutedTop','MutedBottom','MutedDepth') {
     $vals = @($themes | ForEach-Object { & $hexColor ($_.GetType().GetField($field,$flags).GetValue($_)) })
     Assert-BrowserCheck ($vals[0] -ne $vals[1] -and $vals[1] -ne $vals[2] -and $vals[0] -ne $vals[2]) "Distinct mode score palette for $field ($($vals -join ', '))"
 }

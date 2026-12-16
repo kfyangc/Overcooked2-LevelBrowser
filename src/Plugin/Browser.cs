@@ -16,7 +16,8 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.47")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.48")]
+    [BepInIncompatibility("com.ch3ngyz.plugin.diylevel.sorting")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
@@ -55,10 +56,12 @@ namespace LevelBrowser
             instance = this;
             InitFavorites();
             hooks.PatchAll(typeof(Browser).Assembly);
+            DiyModes.Install(hooks, () => mode, (context, error) => Logger.LogWarning("[" + context + "] " + error));
         }
 
         void OnDestroy()
         {
+            DiyModes.Shutdown();
             if (storyEntry) storyEntry.Remove();
             storyEntry = null;
             RevealPicker();
@@ -84,15 +87,6 @@ namespace LevelBrowser
         [HarmonyPatch(typeof(FrontendRootMenu), "Show")]
         static class MenuPatch
         {
-            static void Prefix(FrontendRootMenu __instance)
-            {
-                var b=instance;
-                if (!b||b.root==__instance||b.continuation!=null||b.returnKey==null||
-                    !b.returnKey.StartsWith("diy:",StringComparison.Ordinal)) return;
-                try { DiyLibrary.ConsumeReturn(b.returnKey); }
-                catch(Exception error) { b.Logger.LogWarning("[DIY] Return integration: "+error); }
-            }
-
             static void Postfix(FrontendRootMenu __instance, bool __result)
             {
                 if (!__result || !instance) return;
@@ -255,7 +249,6 @@ namespace LevelBrowser
             try
             {
                 if (panel==null || !panel.SamplePad() || Frozen) return;
-                if (!watching && CampaignLevel != null && !MaskUtils.HasFlag(CampaignLevel.Scene.m_supportedGameModes, mode)) CycleMode();
                 panel.HandleShortcuts();
             }
             catch (Exception error) { PanelFailed("Shortcut",error); }

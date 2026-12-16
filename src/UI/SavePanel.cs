@@ -119,10 +119,11 @@ namespace LevelBrowser
                     RefreshPrompt(level);
                     if (PromptOpen) return;
                 }
-                var theme=ThemeForMode(level==null||modeKind<0?0:modeKind);
+                var theme=ThemeForMode(modeKind<0?0:modeKind);
                 scoreFrame.Fill(Color.white,theme.FrameBottom);
                 scoreDepth.Fill(theme.FrameDepth,theme.FrameDepth);
                 scoreDivider.Fill(theme.Divider,theme.Divider);
+                if (versionTable&&versionTable.activeSelf) PaintVersionTableTheme(theme);
                 saveStrip.SetActive(level!=null);
                 if (level==null) { Label(status,""); return; }
                 saveBar.Fill(theme.Strip,theme.Strip);

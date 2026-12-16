@@ -58,16 +58,31 @@ namespace LevelBrowser
                 for(int i=0;i<favoriteFilters.Length;i++)
                 {
                     int n=i;
-                    favoriteFilters[i]=Tab(t,"Filter"+i,names[i],pitch*i,0,pitch-10,false,
+                    var tab=favoriteFilters[i]=Tab(t,"Filter"+i,names[i],pitch*i,0,pitch-10,false,
                         ()=>browser.favoriteFilter==n,()=>FilterFavorites(n));
+                    tab.OnButtonSelect+=_=>Guard(()=>FocusFavoriteFilter(n));
                 }
                 favoriteBar.SetActive(false);
                 UpdateFavoriteCount();
             }
 
+            void FocusFavoriteFilter(int filterIndex)
+            {
+                if (PromptOpen||Diy||browser.group!=0||browser.favoriteFilter==filterIndex) return;
+                keepFilterFocus=true;
+                browser.favoriteFilter=filterIndex;
+                browser.SelectGroup(0);
+            }
+
             void FilterFavorites(int filterIndex)
             {
                 if (Diy||browser.group!=0) return;
+                keepFilterFocus=false;
+                if (browser.favoriteFilter==filterIndex)
+                {
+                    if (levels.Count>0) Focus();
+                    return;
+                }
                 browser.favoriteFilter=filterIndex;
                 browser.SelectGroup(0);
             }
@@ -129,7 +144,6 @@ namespace LevelBrowser
                 int remote=RemotePlayers();
                 var first=bound.Find(level=>level.IsDiy);
                 if (first==null) return;
-                var context=remote==0?null:library.Context(first.DiySet);
                 for(int i=0;i<bound.Count;i++)
                 {
                     var level=bound[i];
@@ -137,7 +151,7 @@ namespace LevelBrowser
                     var card=cards[i];
                     card.availability.gameObject.SetActive(remote>0);
                     if (remote==0) continue;
-                    var report=library.Check(level.DiySet,context,remote);
+                    var report=browser.CheckDiyCollection(level.DiySet,remote);
                     Label(card.badge,report.Status);
                     PaintAvailability(card.availability,card.badge,report);
                 }
@@ -178,7 +192,7 @@ namespace LevelBrowser
                 if (Time.unscaledTime>=checkScoresAt)
                 {
                     checkScoresAt=Time.unscaledTime+1;
-                    var report=library.Check(row.DiySet,library.Context(row.DiySet),RemotePlayers());
+                    var report=browser.CheckDiyCollection(row.DiySet,RemotePlayers());
                     ShowKitchenScores(row,report);
                 }
                 return true;
