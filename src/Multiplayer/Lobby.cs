@@ -18,10 +18,10 @@ namespace LevelBrowser
         static readonly Type Status = typeof(GameSession).Assembly.GetType("ConnectionStatus", true);
         static readonly FieldInfo Coordinator = AccessTools.Field(Status, "m_iOnlineMultiplayerSessionCoordinator");
         static readonly FieldInfo Room = AccessTools.Field(typeof(SteamOnlineMultiplayerSessionCoordinator), "m_lobbyId");
-        readonly LevelScore[,] remote = new LevelScore[4,3];
+        readonly ScoreCache[] remote = { new ScoreCache(), new ScoreCache(), new ScoreCache(), new ScoreCache() };
         CSteamID lobby;
-        float pollAfter;
-        string sentView, sentScore, seenView, remoteKey, sentCapability;
+        float pollAfter,scorePollAfter;
+        string sentView, sentScore, seenView, sentCapability;
         bool watching;
         const string PickerKey=Channel+"picker";
         bool guestPickerOpen;
@@ -73,12 +73,16 @@ namespace LevelBrowser
             freeBrowse=canBrowse=false;
             watching = false;
             guestRequest=null;
-            seenView = remoteKey = null;
+            seenView = null;
         }
 
         void Poll()
         {
-            if (Time.unscaledTime < pollAfter) return;
+            if (Time.unscaledTime < pollAfter)
+            {
+                if (visible&&HasLobby&&Time.unscaledTime>=scorePollAfter) PollScores(false);
+                return;
+            }
             pollAfter = Time.unscaledTime + .25f;
             try
             {
@@ -96,6 +100,7 @@ namespace LevelBrowser
                     submitted=null;
                     for (int p=0;p<4;p++) peerSlots[p]=-1;
                     lobby = id;
+                    ResetScores();
                     sentView = sentScore = sentPrereq = sentCapability = null;
                     ResetDiyCatalogSync();
                     ResetTeam();
@@ -128,42 +133,7 @@ namespace LevelBrowser
                 else ReceiveView(owner);
                 SyncDocuments(owner);
                 SyncPlan();
-                SyncLookups();
-                if (!visible || Target == null)
-                {
-                    Publish(ScoreKey,"",ref sentScore);
-                    remoteKey = null;
-                    return;
-                }
-                var level = Target;
-                string data=level.Key;
-                bool survival=Survival(level);
-                for(int i=0;i<3;i++) data+="|"+(LocalScore(level,i,survival)?.Encode()??"-");
-                Publish(ScoreKey,data,ref sentScore);
-                var users = ClientUserSystem.m_Users;
-                Array.Clear(remote,0,remote.Length);
-                remoteKey = level.Key;
-                for (int i = 0; i < Math.Min(4, users.Count); i++)
-                {
-                    var peer=PeerSteamId(i);
-                    if (!peer.IsValid()) continue;
-                    var answer=SteamMatchmaking.GetLobbyMemberData(id,peer,AnswerKey+SteamUser.GetSteamID().m_SteamID);
-                    if (!string.IsNullOrEmpty(answer)&&answer.Length<=2400&&answer.StartsWith(sentLookup+"|",StringComparison.Ordinal))
-                    {
-                        var values=answer.Split('|');
-                        if (values.Length==4)
-                        {
-                            for(int slot=0;slot<3;slot++) remote[i,slot]=LevelScore.Decode(values[slot+1]);
-                            continue;
-                        }
-                    }
-                    string payload = SteamMatchmaking.GetLobbyMemberData(id,peer,ScoreKey);
-                    if (string.IsNullOrEmpty(payload) || payload.Length > 1024) continue;
-                    var fields = payload.Split('|');
-                    if (fields.Length != 4 || fields[0] != remoteKey) continue;
-                    for(int slot=0;slot<3;slot++)
-                        remote[i,slot]=LevelScore.Decode(fields[slot+1]);
-                }
+                PollScores(true);
             }
             catch (Exception error)
             {
@@ -171,6 +141,52 @@ namespace LevelBrowser
                 LeaveView();
                 Logger.LogWarning(error);
                 pollAfter = Time.unscaledTime + 10;
+            }
+        }
+
+        void ResetScores()
+        {
+            foreach (var cache in remote) cache.Assign(0);
+            sentAnswers.Clear();
+            scorePollAfter=0;
+        }
+
+        void PollScores(bool refresh)
+        {
+            // Keep score exchange independent of the slower catalog and view poll.
+            scorePollAfter=Time.unscaledTime+.05f;
+            try
+            {
+                string previous=sentLookup;
+                SyncLookups(refresh);
+                if (!visible || Target == null)
+                {
+                    Publish(ScoreKey,"",ref sentScore);
+                    return;
+                }
+                if (refresh||previous!=sentLookup)
+                {
+                    var level = Target;
+                    string data=level.Key;
+                    bool survival=Survival(level);
+                    for(int i=0;i<3;i++) data+="|"+(LocalScore(level,i,survival)?.Encode()??"-");
+                    Publish(ScoreKey,data,ref sentScore);
+                }
+                string answerKey=AnswerKey+SteamUser.GetSteamID().m_SteamID;
+                for (int i=0;i<remote.Length;i++)
+                {
+                    var peer=PeerSteamId(i);
+                    remote[i].Assign(peer.m_SteamID);
+                    if (!peer.IsValid()) continue;
+                    string answer=SteamMatchmaking.GetLobbyMemberData(lobby,peer,answerKey);
+                    if (!remote[i].Store(sentLookup,answer,true))
+                        remote[i].Store(sentLookup,SteamMatchmaking.GetLobbyMemberData(lobby,peer,ScoreKey),false);
+                }
+            }
+            catch (Exception error)
+            {
+                scorePollAfter=Time.unscaledTime+1;
+                Logger.LogWarning("[Scores] "+error);
             }
         }
 

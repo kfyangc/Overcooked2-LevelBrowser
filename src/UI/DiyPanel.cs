@@ -581,7 +581,6 @@ namespace LevelBrowser
                     Label(note,hint);
                 }
                 diyBlock=report.Blocked?report.Status:null;
-                ShowScores(level);
             }
 
             Image loader;

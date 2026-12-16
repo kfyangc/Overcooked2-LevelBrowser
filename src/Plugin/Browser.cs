@@ -204,6 +204,7 @@ namespace LevelBrowser
 
         void Show(int initialSource=-1)
         {
+            ResetScores();
             opened = Time.frameCount;
             visible = true;
             ShowPanel(initialSource);

@@ -194,6 +194,8 @@ try {
     $fileMissingHandlers = ($module.GetType('LevelBrowser.Slots').Methods | Where-Object Name -eq 'FileMissing').Body.ExceptionHandlers
     Assert-BrowserCheck ($fileMissingHandlers.CatchType.Name -contains 'IsolatedStorageException') 'FileMissing handles Unity Mono IsolatedStorageException for empty save slots'
     $showScores=($panel.Methods | Where-Object Name -eq 'ShowScores').Body.Instructions.Operand.Name
+    $refreshTable=($panel.Methods | Where-Object Name -eq 'Refresh').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($refreshTable -contains 'ShowScores') 'Score table refreshes independently of the one-second DIY report timer'
     Assert-BrowserCheck ($showScores -contains 'ThemeForMode') 'Score table headers and current row follow the active mode theme'
     $refreshSlots=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($refreshSlots -contains 'ThemeForMode') -and ($refreshSlots -contains 'PaintVersionTableTheme')) 'Score panel, version table headers, and save cells follow the active mode theme'
@@ -686,6 +688,27 @@ Assert-BrowserCheck ($null -eq $formatScore.Invoke($null,@([int]::MinValue,0))) 
 Assert-BrowserCheck ($null -eq $formatScore.Invoke($null,@(500,5))) 'Reject invalid DIY star count'
 $encodeScore=$scoreType.GetMethod('Encode',$flags)
 $decodeScore=$scoreType.GetMethod('Decode',$flags)
+$cacheType=$plugin.GetType('LevelBrowser.ScoreCache',$true)
+$cache=[Activator]::CreateInstance($cacheType,$true)
+$assign=$cacheType.GetMethod('Assign',$flags)
+$storeScore=$cacheType.GetMethod('Store',$flags)
+$getScores=$cacheType.GetMethod('Get',$flags)
+$assign.Invoke($cache,@([uint64]1))
+Assert-BrowserCheck ($storeScore.Invoke($cache,@('Sdiy:a','Sdiy:a|100,1|-|400,4',$true))) 'Remember three DIY slots'
+Assert-BrowserCheck ($storeScore.Invoke($cache,@('S1:2','1:2|200,2|-|-',$false))) 'Shared cursor supplies official scores'
+Assert-BrowserCheck (!$storeScore.Invoke($cache,@('S1:2','Sdiy:a|100,1|-|-',$true))) 'Late reply cannot overwrite a different kitchen'
+$scoresA=$getScores.Invoke($cache,@([uint64]1,'Sdiy:a'))
+Assert-BrowserCheck ($scoresA.Length -eq 3 -and $null -eq $scoresA[1] -and $encodeScore.Invoke($scoresA[2],@()) -eq '400,4') 'Return to a kitchen with cached scores immediately'
+Assert-BrowserCheck ($null -eq $getScores.Invoke($cache,@([uint64]1,'Tdiy:a')) -and
+    !$storeScore.Invoke($cache,@('Tdiy:a','diy:a|100,1|-|-',$false))) 'Survival never reuses normal scores'
+Assert-BrowserCheck ($storeScore.Invoke($cache,@('Tdiy:a','Tdiy:a|t:125|-|-',$true)) -and
+    $storeScore.Invoke($cache,@('Sdiy:a','Sdiy:a|300,3|-|-',$true))) 'Time and score updates are independent'
+$scoresA=$getScores.Invoke($cache,@([uint64]1,'Sdiy:a'))
+Assert-BrowserCheck ($encodeScore.Invoke($scoresA[0],@()) -eq '300,3' -and $null -eq $scoresA[2]) 'New reply replaces all three slots'
+Assert-BrowserCheck ($null -eq $getScores.Invoke($cache,@([uint64]2,'Sdiy:a'))) 'A replacement player cannot see the old seat scores'
+$assign.Invoke($cache,@([uint64]0))
+$assign.Invoke($cache,@([uint64]1))
+Assert-BrowserCheck ($null -eq $getScores.Invoke($cache,@([uint64]1,'Sdiy:a'))) 'Clearing the session discards previous scores'
 foreach ($example in @(@('t:1','00:01'),@('t:125','02:05'),@('t:5999','99:59'))) {
     $record=$decodeScore.Invoke($null,@($example[0]))
     Assert-BrowserCheck ($scoreType.GetField('Points',$flags).GetValue($record) -eq $example[1] -and

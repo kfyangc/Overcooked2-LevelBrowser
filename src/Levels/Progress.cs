@@ -228,10 +228,11 @@ namespace LevelBrowser
             return survival?slots.BestTime(level,slot):slots.Score(level,slot);
         }
 
-        LevelScore ScoreAt(Level level,int player,int slot,bool survival)
+        LevelScore ScoreAt(Level level,int player,int slot,bool survival,string query)
         {
             if (LocalColumn(player)) return LocalScore(level,slot,survival);
-            var record=remoteKey==level.Key?remote[player,slot]:null;
+            var peerScores=remote[player].Get(PeerSteamId(player).m_SteamID,query);
+            var record=peerScores?[slot];
             return record!=null&&(record.Seconds>0)==survival&&(survival||(record.HealthPercent>=0)==level.IsHorde)?record:null;
         }
 

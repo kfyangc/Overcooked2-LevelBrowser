@@ -102,7 +102,7 @@ namespace LevelBrowser
         }
 
         // Answer each peer's current kitchen independently of our own cursor.
-        void SyncLookups()
+        void SyncLookups(bool refresh)
         {
             var level=visible?Target:null;
             string query=level==null?"":(Survival(level)?"T":"S")+level.Key;
@@ -113,6 +113,10 @@ namespace LevelBrowser
                 var peer=PeerSteamId(i);
                 if (!peer.IsValid()||!SupportsPlan(peer)) continue;
                 string raw=SteamMatchmaking.GetLobbyMemberData(lobby,peer,LookupKey);
+                string previous;
+                sentAnswers.TryGetValue(peer.m_SteamID,out previous);
+                if (!refresh&&previous!=null&&raw!=null&&raw.Length<=2000&&
+                    previous.StartsWith(raw+"|",StringComparison.Ordinal)) continue;
                 string response="";
                 if (!string.IsNullOrEmpty(raw)&&raw.Length<=2000&&(raw[0]=='T'||raw[0]=='S'))
                 {
@@ -124,8 +128,6 @@ namespace LevelBrowser
                             response+="|"+(LocalScore(kitchen,slot,raw[0]=='T')?.Encode()??"-");
                     }
                 }
-                string previous;
-                sentAnswers.TryGetValue(peer.m_SteamID,out previous);
                 Publish(AnswerKey+peer.m_SteamID,response,ref previous);
                 sentAnswers[peer.m_SteamID]=previous;
             }

@@ -473,6 +473,7 @@ namespace LevelBrowser
                 float width=PlayerWidth(columns);
                 bool diy=level?.IsDiy==true;
                 bool survival=browser.Survival(level);
+                string query=level==null?null:(survival?"T":"S")+level.Key;
                 int kind=level==null?0:diy?DiyModeIndex(level):(int)browser.EffectiveMode(level);
                 if (kind<0) kind=0;
                 var theme=ThemeForMode(kind);
@@ -507,7 +508,7 @@ namespace LevelBrowser
                     else
                     {
                         bool empty=level!=null&&LocalColumn(col-1)&&browser.Empty(level,row-1);
-                        var score=level==null||empty?null:browser.ScoreAt(level,col-1,row-1,survival);
+                        var score=level==null||empty?null:browser.ScoreAt(level,col-1,row-1,survival,query);
                         Label(text,empty?Words.Get(Word.Empty):score?.Points??"—");
                         var medals=medalLabels[col,row];
                         string stars=score?.Medals??"";
@@ -849,6 +850,7 @@ namespace LevelBrowser
                 if (scoreColumns!=Players && browser.Target!=null) nextCheck=checkScoresAt=0;
                 RefreshContent();
                 if (!open) return;
+                if (!Diy||openedSet!=null) ShowScores(browser.Target);
                 RefreshLevelControls();
                 RefreshSlots();
                 UpdateTeam();
@@ -903,7 +905,6 @@ namespace LevelBrowser
                     PaintEnter(blocked);
                     Label(enterTitle,current==null?"":state.Locked?Words.Get(Word.Locked):Words.Get(Word.Select));
                 }
-                ShowScores(current);
             }
         }
     }
