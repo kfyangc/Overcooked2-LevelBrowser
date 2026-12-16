@@ -93,10 +93,10 @@ try {
     }
     $dialogCalls=($panel.Methods | Where-Object Name -eq 'CreatePrompt').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($dialogCalls -notcontains 'IconLabel') 'Prompts leave confirm and cancel hints to the native legend'
-    foreach ($name in 'CreateSaveStrip','CreateFavoriteFilters') {
-        $calls=($panel.Methods | Where-Object Name -eq $name).Body.Instructions.Operand.Name
-        Assert-BrowserCheck (($calls -contains 'IconLabel') -and ($calls -contains 'Key')) "$name uses native inline device icons"
-    }
+    $favoriteFilterCalls=($panel.Methods | Where-Object Name -eq 'CreateFavoriteFilters').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($favoriteFilterCalls -contains 'IconLabel') -and ($favoriteFilterCalls -contains 'Key')) 'CreateFavoriteFilters uses native inline device icons'
+    $saveStripOps=($panel.Methods | Where-Object Name -eq 'CreateSaveStrip').Body.Instructions
+    Assert-BrowserCheck ($saveStripOps.Operand -notcontains 'Change') 'CreateSaveStrip removes the inline Change save button'
     $deviceIcons=($panel.Methods | Where-Object Name -eq 'ApplyDeviceIcons').Body.Instructions.Operand.Name
     $createKey=($panel.Methods | Where-Object Name -eq 'CreateFavoriteKey').Body.Instructions.Operand.Name
     $imageOps=@($deviceIcons)+@($createKey)
@@ -161,7 +161,11 @@ try {
         $pointer.Interfaces.InterfaceType.Name -contains 'IPointerClickHandler') 'Mouse-only actions cannot become Unity Selectables'
     $details=($panel.Methods | Where-Object Name -eq 'CreateDetails').Body.Instructions
     Assert-BrowserCheck (($details.Operand -notcontains 'HostSlot') -and ($details.Operand.Name -contains 'slotTitle') -and
-        ($details.Operand -notcontains 'ModeFill')) 'Host slot is a plain label and mode button uses a single face'
+        ($details.Operand -notcontains 'ModeFill') -and ($details.Operand.Name -contains 'MakeButton')) 'Host slot is a plain label, mode uses a single face, and enter uses a focusable T17Button'
+    $linkCols=($panel.Methods | Where-Object Name -eq 'LinkColumns').Body.Instructions.Operand.Name
+    $linkEnter=($panel.Methods | Where-Object Name -eq 'LinkEnter').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($linkCols -contains 'enterButton') -and ($linkEnter -contains 'set_selectOnLeft') -and
+        ($linkEnter -contains 'set_selectOnUp')) 'Card grid navigates right to the enter button and back to the current card'
     $showScores=($panel.Methods | Where-Object Name -eq 'ShowScores').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($showScores -contains 'ThemeForMode') 'Score table headers and current row follow the active mode theme'
     $refreshSlots=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name

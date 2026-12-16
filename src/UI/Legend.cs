@@ -227,7 +227,8 @@ namespace LevelBrowser
                     CanPinCollection?(browser.collectionPins.Contains(SelectedSet.PinKey)?Hint.Unpin:Hint.Pin):
                     browser.Target==null?Hint.None:
                     browser.watching?Hint.Guest:Hint.Host;
-                bool collectionBack=Diy&&openedSet!=null&&!browser.watching&&!browser.Frozen&&!Typing&&Selected!=modeButton.gameObject;
+                bool collectionBack=Diy&&openedSet!=null&&!browser.watching&&!browser.Frozen&&!Typing&&
+                    Selected!=modeButton.gameObject&&Selected!=enterButton.gameObject;
                 bool changed=legend.text!=renderedLegend;
                 if (changed) originalLegend=legend.text;
                 bool resize=legendWidth!=Screen.width||legendHeight!=Screen.height;

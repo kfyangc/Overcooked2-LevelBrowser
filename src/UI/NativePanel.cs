@@ -104,6 +104,8 @@ namespace LevelBrowser
             const float PhotoWidth=CardWidth-16, PhotoHeight=170;
             const float GridWidth=4*CardWidth+3*16, WallHeight=VisibleRows*Pitch-16;
             PanelGraphic enterFace,enterDepth,scoreFrame,scoreDepth,scoreDivider;
+            T17Button enterButton;
+            bool enterBlocked,enterFocusable;
             int highlighted=-1;
 
             static PanelGraphic Box(Transform parent,string name,float x,float y,float w,float h,float radius,
@@ -405,12 +407,41 @@ namespace LevelBrowser
                 }
                 CreateSaveStrip(t);
                 const float enterWidth=AsideWidth-40;
-                enterDepth=Box(t,"Depth",20,WallHeight-96,enterWidth,72,17,Rust);
-                enterFace=Box(t,"Enter",20,WallHeight-101,enterWidth,72,17,Amber);
-                enterFace.raycastTarget=true;
-                enterFace.gameObject.AddComponent<PointerAction>().Click=()=>Guard(Confirm);
-                enterTitle=TextAt(enterFace.transform,12,0,enterWidth-24,72,32);
+                enterButton=MakeButton(t,"Enter",Confirm);
+                Place(enterButton.transform,20,WallHeight-101,enterWidth,72);
+                enterFace=Face(enterButton,enterWidth,72,17,Rgb(0x3284ad),Deep,Rgb(0x17557d));
+                enterDepth=enterButton.transform.Find("Depth").GetComponent<PanelGraphic>();
+                enterTitle=Require<T17Text>(enterButton.transform,"Title");
+                Configure(enterTitle,32);
+                Place(enterTitle.transform,12,0,enterWidth-24,72);
                 enterTitle.color=Color.white;
+                bool enterHover=false;
+                enterButton.OnButtonPointerEnter+=_=>enterHover=true;
+                enterButton.OnButtonPointerExit+=_=>enterHover=false;
+                paintTabs.Add(()=>{
+                    if (!enterButton.gameObject.activeInHierarchy) { enterHover=false; return; }
+                    var target=Selected;
+                    bool focus=!enterBlocked&&!browser.watching&&(target==enterButton.gameObject||(!target&&enterHover));
+                    headerFocused|=focus;
+                    if (enterBlocked)
+                    {
+                        enterFace.Fill(Rgb(0x82aec0),Rgb(0x6293ae));
+                        var depth=Rgb(0x417693);
+                        enterDepth.Fill(depth,depth);
+                    }
+                    else if (focus)
+                    {
+                        enterFace.Fill(Rgb(0xffb745),Rgb(0xff8628));
+                        enterDepth.Fill(Rust,Rust);
+                    }
+                    else
+                    {
+                        enterFace.Fill(Rgb(0x3284ad),Deep);
+                        var depth=Rgb(0x17557d);
+                        enterDepth.Fill(depth,depth);
+                    }
+                    enterTitle.color=Color.white;
+                });
                 slotTitle=TextAt(surface,1120,77,424,57,25);
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode,()=>modeEnabled);
                 modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
@@ -547,9 +578,15 @@ namespace LevelBrowser
 
             void PaintEnter(bool blocked)
             {
-                enterFace.Fill(blocked?Rgb(0x82aec0):Rgb(0xffb949),blocked?Rgb(0x6293ae):Rgb(0xf88021));
-                var depth=blocked?Rgb(0x417693):Rust;
-                enterDepth.Fill(depth,depth);
+                enterBlocked=blocked;
+                bool canFocus=!blocked&&!browser.watching;
+                if (enterButton) enterButton.targetGraphic.raycastTarget=canFocus;
+                if (enterFocusable!=canFocus)
+                {
+                    enterFocusable=canFocus;
+                    if (open) LinkColumns();
+                }
+                if (!canFocus&&open&&enterButton&&Selected==enterButton.gameObject) FocusCard();
             }
 
             void CreateLevels(bool live)
@@ -646,13 +683,14 @@ namespace LevelBrowser
             {
                 LinkSources();
                 var up=Diy?DiyGridUp():FavoriteNavigationTarget();
+                var right=enterFocusable?enterButton:null;
                 for(int i=0;i<levels.Count;i++)
                     levels[i].navigation=browser.watching?new Navigation {mode=Navigation.Mode.None}:new Navigation {
                         mode=Navigation.Mode.Explicit,
                         selectOnUp=i>=Columns?levels[i-Columns]:up,
                         selectOnDown=i+Columns<levels.Count?levels[i+Columns]:null,
                         selectOnLeft=i%Columns>0?levels[i-1]:null,
-                        selectOnRight=i%Columns<Columns-1 && i+1<levels.Count?levels[i+1]:null
+                        selectOnRight=i%Columns<Columns-1 && i+1<levels.Count?levels[i+1]:right
                     };
             }
 

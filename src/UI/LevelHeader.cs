@@ -146,6 +146,7 @@ namespace LevelBrowser
                     selectOnDown=Diy?searchButton:FavoriteNavigationTarget()
                 };
                 if (!enabled&&Selected==modeButton.gameObject) FocusCard();
+                LinkEnter();
             }
         }
     }

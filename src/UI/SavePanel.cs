@@ -69,7 +69,7 @@ namespace LevelBrowser
                     nextCheck=0;
                     FocusCard();
                 }
-                else if (Selected==modeButton.gameObject) FocusCard();
+                else if (Selected==modeButton.gameObject||Selected==enterButton.gameObject) FocusCard();
                 else if (Diy&&openedSet!=null) OpenLibrary();
                 else ShowPrompt(exitPrompt,exitCancel);
             }
@@ -106,12 +106,7 @@ namespace LevelBrowser
                 }
                 saveBar=Box(parent,"MySlot",16,476,390,56,12,Ice);
                 saveStrip=saveBar.gameObject;
-                var t=saveBar.transform;
-                mine=TextAt(t,4,0,182,56,22);
-                var change=Box(t,"Change",191,0,199,56,12,Rgb(0x108778));
-                IconLabel(change.transform,2,0,195,56,22,
-                    Key(ControlPadInput.Button.Y,30)+" "+Words.Get(Word.ChangeSave)).color=Color.white;
-                PersonalButton(change,()=>OpenSlots(false));
+                mine=TextAt(saveBar.transform,12,0,366,56,22);
                 status=TextAt(parent,14,534,394,50,20);
             }
 

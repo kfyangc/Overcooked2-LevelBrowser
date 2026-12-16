@@ -122,6 +122,22 @@ namespace LevelBrowser
                 else Official(next==0?0:lastOfficial);
             }
 
+            void LinkEnter()
+            {
+                if (!enterButton) return;
+                if (!enterFocusable)
+                {
+                    enterButton.navigation=new Navigation { mode=Navigation.Mode.None };
+                    return;
+                }
+                var up=Diy?searchButton:modeEnabled?modeButton:FavoriteNavigationTarget();
+                enterButton.navigation=new Navigation {
+                    mode=Navigation.Mode.Explicit,
+                    selectOnLeft=CurrentCard,
+                    selectOnUp=up
+                };
+            }
+
             void LinkSources()
             {
                 var down=Diy?DiyNavigationTarget():packs[browser.group];
@@ -132,6 +148,7 @@ namespace LevelBrowser
                         selectOnRight=i+1<sources.Count?sources[i+1]:null,
                         selectOnDown=down
                     };
+                LinkEnter();
                 if (Diy) return;
                 if (browser.group==0) { LinkFavoriteFilters(); return; }
                 for(int i=1;i<packs.Count;i++)
