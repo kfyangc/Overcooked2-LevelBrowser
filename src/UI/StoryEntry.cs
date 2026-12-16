@@ -15,6 +15,8 @@ namespace LevelBrowser
         bool spareRowHidden;
         T17Button template;
         T17Button button;
+        FrontendCampaignTabOptions menu;
+        Selectable originalTop;
         T17EventSystem eventSystem;
         float extension;
 
@@ -23,7 +25,15 @@ namespace LevelBrowser
             panel = background;
             template = source;
             ticket = panel.Find("TicketNumber") as RectTransform;
-            int insertIndex = ticket ? ticket.GetSiblingIndex() : source.transform.GetSiblingIndex() + 1;
+            menu = GetComponent<FrontendCampaignTabOptions>();
+            // Continue can be inactive when there is no previous save.
+            int insertIndex = source.transform.GetSiblingIndex();
+            for (int i = 0; i < insertIndex; i++)
+            {
+                if (!panel.GetChild(i).GetComponent<T17Button>()) continue;
+                insertIndex = i;
+                break;
+            }
             for (int i = source.transform.GetSiblingIndex() + 1; i < panel.childCount; i++)
             {
                 var child = panel.GetChild(i);
@@ -32,7 +42,6 @@ namespace LevelBrowser
                 if (text && string.IsNullOrEmpty(text.text) && !child.GetComponent<Selectable>())
                 {
                     spareRow = child.gameObject;
-                    insertIndex = i;
                     break;
                 }
             }
@@ -71,7 +80,7 @@ namespace LevelBrowser
             eventSystem = user == null ? null : T17EventSystemsManager.Instance.GetEventSystemForGamepadUser(user);
             button.SetEventSystem(eventSystem);
             if (!visible && eventSystem && eventSystem.currentSelectedGameObject == button.gameObject)
-                eventSystem.SetSelectedGameObject(PreviousOption().gameObject);
+                eventSystem.SetSelectedGameObject(NextOption().gameObject);
             if (!visible) UnlinkNavigation();
             button.gameObject.SetActive(visible);
             UpdateSpareRow(visible);
@@ -100,9 +109,9 @@ namespace LevelBrowser
             }
         }
 
-        T17Button PreviousOption()
+        T17Button NextOption()
         {
-            for (int i = button.transform.GetSiblingIndex() - 1; i >= 0; i--)
+            for (int i = button.transform.GetSiblingIndex() + 1; i < panel.childCount; i++)
             {
                 var child = panel.GetChild(i);
                 if (!child.gameObject.activeSelf) continue;
@@ -115,22 +124,24 @@ namespace LevelBrowser
         void LinkNavigation()
         {
             UnlinkNavigation();
-            var previous = PreviousOption();
-            var prevNav = previous.navigation;
-            var next = prevNav.selectOnDown == button ? null : prevNav.selectOnDown;
-            var nav = prevNav;
+            originalTop = menu.m_BorderSelectables.selectOnUp;
+            menu.m_BorderSelectables.selectOnUp = button;
+            var next = NextOption();
+            var nextNav = next.navigation;
+            var previous = nextNav.selectOnUp == button ? null : nextNav.selectOnUp;
+            var nav = nextNav;
             nav.selectOnUp = previous;
             nav.selectOnDown = next;
             button.navigation = nav;
-            prevNav.selectOnDown = button;
-            previous.navigation = prevNav;
-            if (next && next != previous)
+            nextNav.selectOnUp = button;
+            next.navigation = nextNav;
+            if (previous && previous != next)
             {
-                var nextNav = next.navigation;
-                if (nextNav.selectOnUp == previous)
+                var prevNav = previous.navigation;
+                if (prevNav.selectOnDown == next)
                 {
-                    nextNav.selectOnUp = button;
-                    next.navigation = nextNav;
+                    prevNav.selectOnDown = button;
+                    previous.navigation = prevNav;
                 }
             }
         }
@@ -138,6 +149,8 @@ namespace LevelBrowser
         void UnlinkNavigation()
         {
             if (!button) return;
+            if (menu && menu.m_BorderSelectables.selectOnUp == button)
+                menu.m_BorderSelectables.selectOnUp = originalTop;
             var nav = button.navigation;
             var up = nav.selectOnUp;
             var down = nav.selectOnDown;
@@ -150,7 +163,7 @@ namespace LevelBrowser
                     up.navigation = upNav;
                 }
             }
-            if (down && down != up && down != button)
+            if (down && down != button)
             {
                 var downNav = down.navigation;
                 if (downNav.selectOnUp == button)
@@ -187,7 +200,7 @@ namespace LevelBrowser
         internal void Remove()
         {
             if (button && template && eventSystem && eventSystem.currentSelectedGameObject == button.gameObject)
-                eventSystem.SetSelectedGameObject(PreviousOption().gameObject);
+                eventSystem.SetSelectedGameObject(NextOption().gameObject);
             UnlinkNavigation();
             UpdateSpareRow(false);
             if (panel) Resize(0f);

@@ -53,7 +53,9 @@ try {
     $entryUnlink=($storyEntry.Methods | Where-Object Name -eq 'UnlinkNavigation').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($entryInit.Operand -contains 'TicketNumber') -and
         ($entryInit.Operand.Name -contains 'SetSiblingIndex') -and
-        ($entryInit.Operand.Name -contains 'DestroyImmediate')) 'Story entry sits above TicketNumber and strips template triggers'
+        ($entryInit.Operand.Name -contains 'DestroyImmediate')) 'Story entry preserves the ticket layout and strips template triggers'
+    Assert-BrowserCheck (($entryLink -contains 'NextOption') -and ($entryLink -contains 'm_BorderSelectables') -and
+        ($entryUnlink -contains 'originalTop') -and ($entryUnlink -contains 'm_BorderSelectables')) 'Story entry takes the first menu focus and restores it when hidden'
     Assert-BrowserCheck (($entryRefresh -contains 'get_spacing') -and ($entryRefresh -contains 'SetEventSystem') -and
         ($entryResize -contains 'get_ignoreLayout') -and ($entryResize -contains 'set_anchoredPosition') -and
         ($entryResize -contains 'set_offsetMin')) 'Story entry expands the ticket with layout spacing and shifts TicketNumber'
