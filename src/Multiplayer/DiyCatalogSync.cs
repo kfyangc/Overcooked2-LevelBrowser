@@ -11,12 +11,13 @@ namespace LevelBrowser
     {
         const string DiyCatalogHeadKey = "oc2.lb.diymaps.h";
         const string DiyCatalogChunkPrefix = "oc2.lb.diymaps.";
-        const int DiyCatalogChunkSize = 6500;
-        const int DiyCatalogMaxChunks = 32;
+        const int DiyCatalogChunkBytes = 2000;
+        const int DiyCatalogMaxChunks = 64;
 
         string sentCatalogSignature;
         int sentCatalogRevision;
         int sentCatalogChunks;
+        float nextCatalogSyncAt;
 
         readonly Dictionary<ulong, RemoteCatalogCache> remoteCatalogs = new Dictionary<ulong, RemoteCatalogCache>();
 
@@ -26,18 +27,49 @@ namespace LevelBrowser
             internal DiyCatalogSnapshot Snapshot;
         }
 
-        internal static string[] SplitChunks(string payload, int chunkSize = DiyCatalogChunkSize)
+        // Split by UTF-8 byte budget (Steam Lobby member data limits are byte-based,
+        // and CJK collection names use 3 bytes per char) without splitting surrogate pairs.
+        internal static string[] SplitChunksUtf8(string payload, int maxBytes = DiyCatalogChunkBytes)
         {
             if (string.IsNullOrEmpty(payload)) return new string[0];
-            int count = (payload.Length + chunkSize - 1) / chunkSize;
-            var chunks = new string[count];
-            for (int i = 0; i < count; i++)
+            if (maxBytes < 4) throw new ArgumentOutOfRangeException(nameof(maxBytes));
+            var chars = payload.ToCharArray();
+            var chunks = new List<string>();
+            int start = 0;
+            while (start < chars.Length)
             {
-                int start = i * chunkSize;
-                int len = Math.Min(chunkSize, payload.Length - start);
-                chunks[i] = payload.Substring(start, len);
+                int bytes = 0;
+                int end = start;
+                while (end < chars.Length)
+                {
+                    int step = char.IsHighSurrogate(chars[end]) && end + 1 < chars.Length &&
+                        char.IsLowSurrogate(chars[end + 1]) ? 2 : 1;
+                    int charBytes = Encoding.UTF8.GetByteCount(chars, end, step);
+                    if (bytes + charBytes > maxBytes)
+                    {
+                        if (end == start) end += step;
+                        break;
+                    }
+                    bytes += charBytes;
+                    end += step;
+                }
+                chunks.Add(new string(chars, start, end - start));
+                start = end;
             }
-            return chunks;
+            return chunks.ToArray();
+        }
+
+        internal static string FrameChunk(int revision, int index, string body) =>
+            revision + ":" + index + "|" + body;
+
+        internal static bool UnframeChunk(string raw, int expectedRevision, int expectedIndex, out string body)
+        {
+            body = null;
+            if (string.IsNullOrEmpty(raw)) return false;
+            string prefix = expectedRevision + ":" + expectedIndex + "|";
+            if (!raw.StartsWith(prefix, StringComparison.Ordinal)) return false;
+            body = raw.Substring(prefix.Length);
+            return true;
         }
 
         internal static bool ParseCatalogHeader(string raw, out bool loading, out int revision, out int chunks)
@@ -59,22 +91,34 @@ namespace LevelBrowser
         {
             sentCatalogSignature = null;
             sentCatalogChunks = 0;
+            nextCatalogSyncAt = 0;
             remoteCatalogs.Clear();
+            DiyLibrary.ResetSnapshotCache();
         }
 
         void SyncDiyCatalog()
         {
-            if (!HasLobby || !DiyLibrary.Installed) return;
-            var snapshot = DiyLibrary.CaptureLocalSnapshot();
+            if (!HasLobby) return;
+            float now = UnityEngine.Time.unscaledTime;
+            if (sentCatalogSignature != null && now < nextCatalogSyncAt) return;
+            nextCatalogSyncAt = now + 1f;
+
+            var snapshot = DiyLibrary.Installed
+                ? DiyLibrary.CaptureLocalSnapshot()
+                : new DiyCatalogSnapshot(false, null);
             string signature = (snapshot.Loading ? "L|" : "C|") + snapshot.Payload;
             if (signature == sentCatalogSignature) return;
 
-            var chunks = snapshot.Loading ? new string[0] : SplitChunks(snapshot.Payload);
-            if (chunks.Length > DiyCatalogMaxChunks) return;
+            var chunks = snapshot.Loading ? new string[0] : SplitChunksUtf8(snapshot.Payload);
+            if (chunks.Length > DiyCatalogMaxChunks)
+            {
+                Logger.LogWarning("[DiyCatalogSync] Local DIY catalog exceeds chunk limit: " + chunks.Length);
+                return;
+            }
 
             sentCatalogRevision++;
             for (int i = 0; i < chunks.Length; i++)
-                SteamMatchmaking.SetLobbyMemberData(lobby, DiyCatalogChunkPrefix + i, chunks[i]);
+                SteamMatchmaking.SetLobbyMemberData(lobby, DiyCatalogChunkPrefix + i, FrameChunk(sentCatalogRevision, i, chunks[i]));
             for (int i = chunks.Length; i < sentCatalogChunks; i++)
                 SteamMatchmaking.SetLobbyMemberData(lobby, DiyCatalogChunkPrefix + i, "");
             string header = (snapshot.Loading ? "L|" : "C|") + sentCatalogRevision + "|" + chunks.Length;
@@ -124,9 +168,10 @@ namespace LevelBrowser
             for (int i = 0; i < count; i++)
             {
                 string part = SteamMatchmaking.GetLobbyMemberData(lobby, id, DiyCatalogChunkPrefix + i);
-                if (string.IsNullOrEmpty(part))
+                string body;
+                if (!UnframeChunk(part, rev, i, out body))
                     return new DiyCatalogSnapshot(true, null);
-                sb.Append(part);
+                sb.Append(body);
             }
 
             var decoded = DiyCatalogSnapshot.Decode(false, sb.ToString());

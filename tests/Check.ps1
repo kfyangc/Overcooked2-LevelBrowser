@@ -753,9 +753,20 @@ $presVer = $presType.GetField('Version',$flags)
 Assert-BrowserCheck ($presState.GetValue($pLoaded).ToString() -eq 'Loaded' -and $presVer.GetValue($pLoaded) -eq '1.2') 'Catalog snapshot round-trip resolves Loaded version'
 Assert-BrowserCheck ($presState.GetValue($pMulti).ToString() -eq 'MultipleVersions' -and $presState.GetValue($pNoVer).ToString() -eq 'VersionUnknown') 'Catalog presence distinguishes MultipleVersions and VersionUnknown'
 Assert-BrowserCheck ($presState.GetValue($pMissing).ToString() -eq 'Missing' -and $presState.GetValue($pLoading).ToString() -eq 'Loading' -and $presState.GetValue($pUnrep).ToString() -eq 'Unreported') 'Catalog presence distinguishes Missing, Loading, and Unreported'
-$splitChunks = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('SplitChunks',$flags)
-$chunks = $splitChunks.Invoke($null,@(('abcdefghij'),4))
-Assert-BrowserCheck ($chunks.Count -eq 3 -and ($chunks -join '') -eq 'abcdefghij') 'Steam Lobby catalog payload splits cleanly into chunks'
+$browserRuntime = $plugin.GetType('LevelBrowser.Browser',$true)
+$splitChunks = $browserRuntime.GetMethod('SplitChunksUtf8',$flags)
+$cjkSample = ('中文地图集测试' * 4) + 'abc'
+$chunks = $splitChunks.Invoke($null,@($cjkSample,10))
+Assert-BrowserCheck (($chunks -join '') -eq $cjkSample) 'UTF-8 chunking round-trips CJK payloads losslessly'
+foreach ($chunk in $chunks) {
+    Assert-BrowserCheck ([Text.Encoding]::UTF8.GetByteCount($chunk) -le 10) "UTF-8 chunk stays within byte limit ($([Text.Encoding]::UTF8.GetByteCount($chunk)) <= 10)"
+}
+$frameChunk = $browserRuntime.GetMethod('FrameChunk',$flags)
+$unframeChunk = $browserRuntime.GetMethod('UnframeChunk',$flags)
+$framed = $frameChunk.Invoke($null,@(3,1,'payload'))
+$outBody = [object[]]@($framed,3,1,$null)
+Assert-BrowserCheck ($unframeChunk.Invoke($null,$outBody) -and $outBody[3] -eq 'payload') 'UnframeChunk accepts matching revision and index'
+Assert-BrowserCheck (!$unframeChunk.Invoke($null,[object[]]@($framed,2,1,$null)) -and !$unframeChunk.Invoke($null,[object[]]@($framed,3,0,$null))) 'UnframeChunk rejects stale revision or mismatched chunk index'
 $modePalette = $wall.GetMethod('ModePalette',$flags)
 $hexColor = { param([UnityEngine.Color]$c) ('{0:x2}{1:x2}{2:x2}' -f [int][Math]::Round($c.r*255),[int][Math]::Round($c.g*255),[int][Math]::Round($c.b*255)) }
 foreach ($spec in @(

@@ -62,8 +62,10 @@ namespace LevelBrowser
 
         static FieldInfo cachedCatalogField;
         static PropertyInfo cachedInitializedProp;
-        static FieldInfo cachedFastInitLoadingField, cachedFastInitPreparingField, cachedCatalogReadyField;
+        static FieldInfo cachedFastInitLoadingField, cachedFastInitPreparingField;
         static bool staticBindingsLookedUp;
+        static object[] cachedSnapshotRefs = new object[0];
+        static DiyCatalogSnapshot cachedLocalSnapshot;
 
         internal static bool Installed => Chainloader.PluginInfos.ContainsKey("dev.gua.overcooked.diylevel");
         internal static string DisplayName(string zh, string en) =>
@@ -91,9 +93,12 @@ namespace LevelBrowser
                 cachedFastInitLoadingField = AccessTools.Field(fastInit, "Loading");
                 cachedFastInitPreparingField = AccessTools.Field(fastInit, "InfoFilesPreparing");
             }
-            var onDemand = AccessTools.TypeByName("DIYLevelFastInit.OnDemandResources");
-            if (onDemand != null)
-                cachedCatalogReadyField = AccessTools.Field(onDemand, "CatalogReady");
+        }
+
+        internal static void ResetSnapshotCache()
+        {
+            cachedSnapshotRefs = new object[0];
+            cachedLocalSnapshot = null;
         }
 
         internal static bool IsCatalogLoading()
@@ -106,8 +111,6 @@ namespace LevelBrowser
                 return true;
             if (cachedFastInitPreparingField != null && cachedFastInitPreparingField.GetValue(null) is bool preparing && preparing)
                 return true;
-            if (cachedCatalogReadyField != null && cachedCatalogReadyField.GetValue(null) is bool ready && !ready)
-                return true;
             return false;
         }
 
@@ -115,27 +118,45 @@ namespace LevelBrowser
         {
             if (!Installed) return new DiyCatalogSnapshot(false, null);
             EnsureStaticBindings();
-            bool loading = IsCatalogLoading();
-            if (loading || cachedCatalogField == null) return new DiyCatalogSnapshot(true, null);
+            if (IsCatalogLoading() || cachedCatalogField == null)
+            {
+                cachedSnapshotRefs = new object[0];
+                cachedLocalSnapshot = null;
+                return new DiyCatalogSnapshot(true, null);
+            }
 
             var raw = cachedCatalogField.GetValue(null) as IList;
-            var entries = new List<DiyCatalogEntry>();
-            if (raw != null)
+            int count = raw == null ? 0 : raw.Count;
+            bool same = cachedLocalSnapshot != null && count == cachedSnapshotRefs.Length;
+            var currentRefs = same ? cachedSnapshotRefs : new object[count];
+            for (int i = 0; i < count; i++)
             {
-                for (int i = 0; i < raw.Count; i++)
+                var set = Property(raw[i], "Value");
+                if (same && !ReferenceEquals(set, cachedSnapshotRefs[i]))
                 {
-                    var set = Property(raw[i], "Value");
-                    if (!(set as UnityEngine.Object)) continue;
-                    var items = Field(set, "levelInfos") as Array;
-                    if (items == null || items.Length == 0) continue;
-                    var id = new DiyMapIdentity(Text(set, "levelSetNameZH"), Text(set, "levelSetName"), Text(set, "author"));
-                    if (!id.IsValid) continue;
-                    var entry = new DiyCatalogEntry(id);
-                    entry.AddVersion(Text(set, "version"));
-                    entries.Add(entry);
+                    same = false;
+                    currentRefs = new object[count];
+                    Array.Copy(cachedSnapshotRefs, currentRefs, i);
                 }
+                if (!same) currentRefs[i] = set;
             }
-            return new DiyCatalogSnapshot(false, entries);
+            if (same) return cachedLocalSnapshot;
+
+            var entries = new List<DiyCatalogEntry>();
+            for (int i = 0; i < count; i++)
+            {
+                var set = currentRefs[i];
+                if (!(set as UnityEngine.Object)) continue;
+                var items = Field(set, "levelInfos") as Array;
+                if (items == null || items.Length == 0) continue;
+                var id = new DiyMapIdentity(Text(set, "levelSetNameZH"), Text(set, "levelSetName"), Text(set, "author"));
+                if (!id.IsValid) continue;
+                var entry = new DiyCatalogEntry(id);
+                entry.AddVersion(Text(set, "version"));
+                entries.Add(entry);
+            }
+            cachedSnapshotRefs = currentRefs;
+            return cachedLocalSnapshot = new DiyCatalogSnapshot(false, entries);
         }
 
         internal DiyLibrary()
