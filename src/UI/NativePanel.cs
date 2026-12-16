@@ -102,6 +102,7 @@ namespace LevelBrowser
             static readonly Color Amber=Rgb(0xff9b33), Rust=Rgb(0xcc661d);
             static Color Rgb(int hex) => new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
             const float Pitch=235, CardWidth=310, CardHeight=219, WallTop=228;
+            const int CardDepth=6;
             const float Left=84, Right=1836, Aside=1414, AsideWidth=Right-Aside;
             const float PhotoWidth=CardWidth-16, PhotoHeight=170;
             const float GridWidth=4*CardWidth+3*16, WallHeight=VisibleRows*Pitch-16;
@@ -336,8 +337,10 @@ namespace LevelBrowser
                 // The card wall owns positioning, while T17 still handles wheel and drag.
                 view.m_bScrollToSelectedElement = false;
                 const float width=GridWidth+29;
-                Place(view.transform,Left,WallTop,width,WallHeight+6);
+                Place(view.transform,Left,WallTop,width,WallHeight+CardDepth);
+                view.m_ViewPort.anchorMin=Vector2.zero;
                 view.m_ViewPort.anchorMax=new Vector2(GridWidth/width,1);
+                view.m_ViewPort.offsetMin=view.m_ViewPort.offsetMax=Vector2.zero;
                 var bar=view.m_VerticalScrollBar;
                 ((RectTransform)bar.transform).anchorMin=new Vector2((GridWidth+12)/width,0);
                 bar.GetComponent<Image>().color=Rgb(0x98cfe5);
@@ -349,7 +352,8 @@ namespace LevelBrowser
                 var content = view.m_ContentParent;
                 DestroyImmediate(content.GetComponent<VerticalLayoutGroup>());
                 var grid = content.gameObject.AddComponent<T17GridLayoutGroup>();
-                grid.ourPadding = new RectOffset();
+                grid.padding = new RectOffset(0,0,0,CardDepth);
+                grid.ourPadding = new RectOffset(0,0,0,CardDepth);
                 grid.constraint = T17GridLayoutGroup.Constraint.FixedColumnCount;
                 grid.constraintCount = grid.m_CellCountX = Columns;
                 grid.cellSize = new Vector2(CardWidth,CardHeight);

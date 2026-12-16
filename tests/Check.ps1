@@ -303,6 +303,8 @@ try {
     $setup=($panel.Methods | Where-Object Name -eq 'SetupView').Body.Instructions
     Assert-BrowserCheck ([bool]($setup | Where-Object { $_.Operand.Name -eq 'm_bScrollToSelectedElement' -and
         $_.Previous.OpCode.Name -eq 'ldc.i4.0' })) 'Native selection tween cannot override the card wall'
+    Assert-BrowserCheck (($setup.Operand.Name -contains 'set_padding') -and ($setup.Operand.Name -contains 'set_ourPadding') -and
+        ($setup.Operand.Name -contains 'set_offsetMin') -and ($setup.Operand.Name -contains 'set_offsetMax')) 'Card grid reserves bottom shadow padding and clears viewport offsets'
     $reveal=($panel.Methods | Where-Object Name -eq 'RevealCard').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($reveal -contains 'ScrollToEntry') -and ($reveal -contains 'CardOffset') -and
         ($reveal -contains 'set_verticalNormalizedPosition')) 'Cancel delayed restore and apply visible offset immediately'
@@ -438,14 +440,14 @@ foreach ($button in $buttons) {
 }
 $offset=$wall.GetMethod('CardOffset',$flags)
 $follow=$wall.GetMethod('VisibleCard',$flags)
-foreach ($count in 1,12,13,45,403) {
-    $height=[single]($layout.WallHeight+6)
-    $limit=[single][Math]::Max(0.0,([Math]::Ceiling($count/4)*$layout.Pitch-16-$height))
+foreach ($count in 1,12,13,16,45,403) {
+    $height=[single]($layout.WallHeight+$layout.CardDepth)
+    $limit=[single][Math]::Max(0.0,([Math]::Ceiling($count/4)*$layout.Pitch-16+$layout.CardDepth-$height))
     $y=[single]0
     foreach ($n in @(0,($count-1),0)+@(0..($count-1))+@(($count-1)..0)) {
         $y=$offset.Invoke($null,@([int]$n,$y,$height,$limit))
         $start=[Math]::Floor($n/4)*$layout.Pitch
-        if ($y -lt 0 -or $y -gt $limit -or $start -lt $y -or $start+$layout.CardHeight -gt $y+$height) {
+        if ($y -lt 0 -or $y -gt $limit -or $start -lt $y -or $start+$layout.CardHeight+$layout.CardDepth -gt $y+$height) {
             throw "Card $n outside viewport at $y for $count cards"
         }
     }
@@ -454,12 +456,12 @@ foreach ($count in 1,12,13,45,403) {
         foreach ($from in 0,($count-1)) {
             $n=$follow.Invoke($null,@([int]$from,[int]$count,$y,$height))
             $start=[Math]::Floor($n/4)*$layout.Pitch
-            if ($n -lt 0 -or $n -ge $count -or $start -lt $y -or $start+$layout.CardHeight -gt $y+$height) {
+            if ($n -lt 0 -or $n -ge $count -or $start -lt $y -or $start+$layout.CardHeight+$layout.CardDepth -gt $y+$height) {
                 throw "Wheel left card $n outside viewport at $y for $count cards"
             }
         }
     }
-    Assert-BrowserCheck $true "Restore, rapid navigation and scrollbar jumps keep focus visible for $count cards"
+    Assert-BrowserCheck $true "Restore, rapid navigation and scrollbar jumps keep focus and shadow visible for $count cards"
 }
 foreach ($selected in @($true,$false)) {
     Assert-BrowserCheck ($tabState.Invoke($null,@($selected,$true)).ToString() -eq 'Focused') "Focus wins over tab selection $selected"

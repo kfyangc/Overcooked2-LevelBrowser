@@ -12,8 +12,8 @@ namespace LevelBrowser
             {
                 float start=index/Columns*Pitch;
                 if (start<offset) offset=start;
-                else if (start+CardHeight>offset+height)
-                    offset=Math.Max(start+CardHeight-height,start-(VisibleRows-1)*Pitch);
+                else if (start+CardHeight+CardDepth>offset+height)
+                    offset=Math.Max(start+CardHeight+CardDepth-height,start-(VisibleRows-1)*Pitch);
                 return Math.Max(0,Math.Min(limit,offset));
             }
 
@@ -22,7 +22,7 @@ namespace LevelBrowser
             static int VisibleCard(int index,int count,float offset,float height)
             {
                 int first=(int)Math.Ceiling((offset-0.01f)/Pitch);
-                int last=(int)Math.Floor((offset+height-CardHeight+0.01f)/Pitch);
+                int last=(int)Math.Floor((offset+height-CardHeight-CardDepth+0.01f)/Pitch);
                 int row=Math.Max(first,Math.Min(last,index/Columns));
                 return Math.Min(count-1,row*Columns+index%Columns);
             }
