@@ -35,10 +35,26 @@ try {
     Assert-BrowserCheck ($calls -contains 'SlotUnchanged') 'Recheck storage before submitting a cached native slot'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
-    $entryCode=($browser.Methods | Where-Object Name -eq 'InstallEntry').Body.Instructions
-    Assert-BrowserCheck (($entryCode.Operand -contains 'TicketNumber') -and
-        ($entryCode.Operand.Name -contains 'SetSiblingIndex') -and ($entryCode.Operand.Name -contains 'set_selectOnUp') -and
-        ($entryCode.Operand.Name -contains 'set_selectOnDown')) 'Last story action sits above the ticket footer with bidirectional navigation'
+    $storyEntry = $module.GetType('LevelBrowser.StoryEntry')
+    Assert-BrowserCheck ($null -ne $storyEntry) 'Story menu entry has a dedicated tab controller'
+    $refreshEntry=($browser.Methods | Where-Object Name -eq 'RefreshEntry').Body.Instructions
+    Assert-BrowserCheck (($refreshEntry.Operand -contains 'DLC') -and ($refreshEntry.Operand.Name -contains 'get_Host') -and
+        ($refreshEntry.Operand.Name -contains 'Initialize') -and ($refreshEntry.Operand.Name -contains 'Refresh')) 'Story entry clones the bottom DLC row and follows host state'
+    $entryInit=($storyEntry.Methods | Where-Object Name -eq 'Initialize').Body.Instructions
+    $entryRefresh=($storyEntry.Methods | Where-Object Name -eq 'Refresh').Body.Instructions.Operand.Name
+    $entryResize=($storyEntry.Methods | Where-Object Name -eq 'Resize').Body.Instructions.Operand.Name
+    $entryLink=($storyEntry.Methods | Where-Object Name -eq 'LinkNavigation').Body.Instructions.Operand.Name
+    $entryUnlink=($storyEntry.Methods | Where-Object Name -eq 'UnlinkNavigation').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($entryInit.Operand -contains 'TicketNumber') -and
+        ($entryInit.Operand.Name -contains 'SetSiblingIndex') -and
+        ($entryInit.Operand.Name -contains 'DestroyImmediate')) 'Story entry sits above TicketNumber and strips template triggers'
+    Assert-BrowserCheck (($entryRefresh -contains 'get_spacing') -and ($entryRefresh -contains 'SetEventSystem') -and
+        ($entryResize -contains 'get_ignoreLayout') -and ($entryResize -contains 'set_anchoredPosition') -and
+        ($entryResize -contains 'set_offsetMin')) 'Story entry expands the ticket with layout spacing and shifts TicketNumber'
+    Assert-BrowserCheck (($entryLink -contains 'set_selectOnUp') -and ($entryLink -contains 'set_selectOnDown') -and
+        ($entryUnlink -contains 'set_selectOnUp') -and ($entryUnlink -contains 'set_selectOnDown')) 'Story entry links and unlinks bidirectional navigation'
+    $destroyCalls=($browser.Methods | Where-Object Name -eq 'OnDestroy').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($destroyCalls -contains 'Remove') 'Unloading browser cleans up the story entry tab'
     $header=($panel.Methods | Where-Object Name -eq 'RefreshLevelControls').Body.Instructions.Operand.Name
     $view=($panel.Methods | Where-Object Name -eq 'DiyView').Body.Instructions
     Assert-BrowserCheck (($header -contains 'get_Diy') -and ($header -contains 'DiyModeIndex') -and
@@ -262,7 +278,7 @@ Assert-BrowserCheck (!$ready.Invoke($null,@(10,11,$false,$false))) 'Wait for a g
 Assert-BrowserCheck ($ready.Invoke($null,@(10,12,$false,$true))) 'Restore at the first ready frame'
 Assert-BrowserCheck (!$ready.Invoke($null,@(10,10,$false,$true))) 'Finish before Show still allows canvas Start to run'
 foreach ($spec in @('FrontendOptionsMenu.Show','FrontendOptionsMenu.Hide','FrontendOptionsMenu.ResetOptions',
-        'FrontendRootMenu.SearchAllForMenuOfType','LoadingScreenFlow.get_IsLoading',
+        'FrontendMenuBehaviour.Show','FrontendRootMenu.SearchAllForMenuOfType','LoadingScreenFlow.get_IsLoading',
         'FrontendRootMenu.OnMenuShow','FrontendRootMenu.OnMenuHide','FrontendRootMenu.DoNavigateOnUICancel',
         'T17ScrollView.Show','T17ScrollView.ScrollToEntry','T17ScrollView.ResetSelection',
         'T17NavigableGrid.ClearContents','T17NavigableGrid.AddNewObject','T17Button.SetEventSystem','T17Button.OnSelect','T17Button.OnDeselect',

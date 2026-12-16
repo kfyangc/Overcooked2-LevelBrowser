@@ -16,13 +16,13 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.40")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.41")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
         readonly Harmony hooks = new Harmony("oc2.levelbrowser");
         FrontendRootMenu root;
-        T17Text entryLabel;
+        StoryEntry storyEntry;
         int rootShown;
         float reportWaitAt;
         bool FrontendReady => root && root.isActiveAndEnabled && T17FrontendFlow.Instance &&
@@ -59,12 +59,26 @@ namespace LevelBrowser
 
         void OnDestroy()
         {
+            if (storyEntry) storyEntry.Remove();
+            storyEntry = null;
             RevealPicker();
             Close();
             DestroyPanel();
             DiscardTemplate();
             hooks.UnpatchSelf();
             instance = null;
+        }
+
+        [HarmonyPatch(typeof(FrontendMenuBehaviour), "Show")]
+        static class StoryMenuPatch
+        {
+            static void Prefix(FrontendMenuBehaviour __instance, GamepadUser __0)
+            {
+                var b = instance;
+                if (!b || !(__instance is FrontendCampaignTabOptions)) return;
+                try { b.RefreshEntry((FrontendCampaignTabOptions)__instance, __0); }
+                catch (Exception error) { b.Logger.LogWarning(error); }
+            }
         }
 
         [HarmonyPatch(typeof(FrontendRootMenu), "Show")]
@@ -112,61 +126,35 @@ namespace LevelBrowser
 
         void InstallEntry()
         {
-            Words.Refresh();
-            string label=EntryText();
+            if (!root) return;
             foreach (var options in root.GetComponentsInChildren<FrontendCampaignTabOptions>(true))
             {
-                var parent = options.transform.Find("4Options") as RectTransform;
-                if (!parent) continue;
-                var existing = parent.Find("LevelBrowserEntry");
-                if (existing)
-                {
-                    entryLabel = existing.GetComponentInChildren<T17Text>(true);
-                    entryLabel.SetNonLocalizedText(label);
-                    return;
-                }
-                var source = parent.Find("Load Game");
-                if (!source) continue;
-                var button = source.GetComponent<T17Button>();
-                if (!button) continue;
-                var clone = Instantiate(button, parent, false);
-                clone.name = "LevelBrowserEntry";
-                clone.onClick = new Button.ButtonClickedEvent();
-                clone.onClick.AddListener(() => Open());
-                entryLabel = clone.GetComponentInChildren<T17Text>(true);
-                entryLabel.SetNonLocalizedText(label);
-                // TicketNumber is a decorative footer below the final menu option.
-                var footer=parent.Find("TicketNumber");
-                if (footer) clone.transform.SetSiblingIndex(footer.GetSiblingIndex());
-                // Keep the top edge fixed while the vertical group lays out the extra row.
-                float height = ((RectTransform)source).rect.height;
-                parent.offsetMin -= Vector2.up * height;
-                LayoutRebuilder.MarkLayoutForRebuild(parent);
-                var previous=button;
-                for (int i=clone.transform.GetSiblingIndex()-1;i>=0;i--)
-                {
-                    var row=parent.GetChild(i).GetComponent<T17Button>();
-                    if (row&&row.gameObject.activeSelf) { previous=row; break; }
-                }
-                var nav = previous.navigation;
-                if (nav.mode == Navigation.Mode.Explicit)
-                {
-                    var next = nav.selectOnDown;
-                    nav.selectOnDown = clone;
-                    previous.navigation = nav;
-                    nav.selectOnUp = previous;
-                    nav.selectOnDown = next;
-                    clone.navigation = nav;
-                    if (next)
-                    {
-                        var below = next.navigation;
-                        below.selectOnUp = clone;
-                        next.navigation = below;
-                    }
-                }
-                return;
+                if (RefreshEntry(options, root.CurrentGamepadUser)) return;
             }
-            Logger.LogWarning("[Entry] Could not install the browser entry. Story menu 4Options/Load Game button not found.");
+            Logger.LogWarning("[Entry] Could not install the browser entry. Story menu 4Options/DLC button not found.");
+        }
+
+        bool RefreshEntry(FrontendCampaignTabOptions options, GamepadUser user)
+        {
+            if (!options) return false;
+            Words.Refresh();
+            bool canOpen = Host;
+            if (!storyEntry || storyEntry.transform != options.transform)
+            {
+                storyEntry = options.GetComponent<StoryEntry>();
+                if (!storyEntry)
+                {
+                    if (!canOpen) return true;
+                    var parent = options.transform.Find("4Options") as RectTransform;
+                    var source = parent ? (parent.Find("DLC") ?? parent.Find("Load Game")) : null;
+                    var button = source ? source.GetComponent<T17Button>() : null;
+                    if (!button) return false;
+                    storyEntry = options.gameObject.AddComponent<StoryEntry>();
+                    storyEntry.Initialize(parent, button, "LevelBrowserEntry", () => Open());
+                }
+            }
+            storyEntry.Refresh(canOpen, EntryText(), user);
+            return true;
         }
 
         void Open(string restoreKey = null)
@@ -247,7 +235,7 @@ namespace LevelBrowser
             if (mapLaunching) return;
             if (!visible)
             {
-                if (entryLabel && Words.Refresh()) entryLabel.SetNonLocalizedText(EntryText());
+                if (storyEntry && Words.Refresh()) storyEntry.SetLabel(EntryText());
                 if (mapRoot) return;
                 if (returning)
                 {
