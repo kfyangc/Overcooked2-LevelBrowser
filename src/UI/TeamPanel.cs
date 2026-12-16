@@ -13,10 +13,18 @@ namespace LevelBrowser
             T17Button[] clearOptions;
             GameObject teamDot,sourceDot,clearPrompt;
             int displayedRevision=-1;
-            CanvasGroup toast;
-            T17Text toastTitle,toastDetail;
-            float toastStart,toastUntil;
-            int toastCount,toastPlayers;
+            const int NoticeLimit=3;
+            const float NoticeWidth=420,NoticeHeight=32;
+            sealed class Notice
+            {
+                internal string Key,Title;
+                internal int Authors;
+                internal float Until;
+                internal CanvasGroup Group;
+                internal T17Text Text;
+            }
+            Transform noticeBoard;
+            readonly List<Notice> notices=new List<Notice>(NoticeLimit);
             bool HasTeam => browser.suggestions.Count>0;
             T17Button ActiveFilter => browser.favoriteFilter==TeamFilter?teamTab:favoriteFilters[browser.favoriteFilter];
 
@@ -61,18 +69,12 @@ namespace LevelBrowser
                 var ok=Option(dialog,"Clear",Words.Get(Word.ClearTeam),42,94,258,()=>{
                     DismissPrompt();
                     browser.ClearTeam();
-                    toastUntil=0;
                 });
                 clearCancel=Option(dialog,"Cancel",Words.Get(Word.Cancel),320,94,258,DismissPrompt);
                 clearOptions=new[]{ok,clearCancel};
                 LinkOptions(clearOptions,true);
 
-                var box=Box(board,"TeamNotice",1300,966,540,94,22,Rgb(0xffc657),Rgb(0xff922c));
-                toast=box.gameObject.AddComponent<CanvasGroup>();
-                toast.interactable=toast.blocksRaycasts=false;
-                toastTitle=TextAt(box.transform,14,4,512,40,26);
-                toastDetail=TextAt(box.transform,14,44,512,43,25);
-                toast.gameObject.SetActive(false);
+                noticeBoard=board;
             }
 
             void UpdateTeam()
@@ -123,42 +125,98 @@ namespace LevelBrowser
                 return string.Join(" / ",names.ToArray());
             }
 
-            internal void NotifyTeam(Level level,int seat)
+            void RemoveNotice(int index)
             {
+                var group=notices[index].Group;
+                notices.RemoveAt(index);
+                group.gameObject.SetActive(false);
+                Destroy(group.gameObject);
+            }
+
+            void OpenNotice(Notice notice)
+            {
+                var b=browser;
+                if (Time.unscaledTime>=notice.Until||!b.authors.ContainsKey(notice.Key)||b.Frozen||
+                    b.FindKitchen(notice.Key)==null) return;
+                if (b.watching) b.ToggleFollow();
+                if (b.watching) return;
+                b.favoriteFilter=TeamFilter;
+                if (Source!=0) SwitchSource(0);
+                else b.SelectGroup(0);
+                keepPackFocus=keepFilterFocus=false;
+                int target=b.rows.FindIndex(l=>l.Key==notice.Key);
+                if (target<0) return;
+                b.index=target;
+                b.KeepVisible();
+                Rebind();
+                if (CurrentCard) Focus();
+                int index=notices.IndexOf(notice);
+                if (index>=0) RemoveNotice(index);
+            }
+
+            internal void NotifyTeam(Level level)
+            {
+                if (level==null) return;
                 float now=Time.unscaledTime;
-                if (now>=toastUntil)
+                var item=notices.Find(n=>n.Key==level.Key);
+                if (item!=null) notices.Remove(item);
+                else
                 {
-                    toastCount=toastPlayers=0;
-                    toastStart=now;
-                    GameUtils.TriggerAudio(GameOneShotAudioTag.UIHighlight,LayerMask.NameToLayer("Administration"));
+                    if (notices.Count==0)
+                        GameUtils.TriggerAudio(GameOneShotAudioTag.UIHighlight,LayerMask.NameToLayer("Administration"));
+                    if (notices.Count==NoticeLimit) RemoveNotice(notices.Count-1);
+                    var box=Box(noticeBoard,"TeamNotice",0,0,NoticeWidth,NoticeHeight,14,Rgb(0xffce68),Rgb(0xffa53b));
+                    item=new Notice {
+                        Key=level.Key,
+                        Title=(level.IsDiy?level.DiySet.Name:level.Pack.Name)+" · "+level.Name,
+                        Group=box.gameObject.AddComponent<CanvasGroup>(),
+                        Text=TextAt(box.transform,12,0,NoticeWidth-46,NoticeHeight,20)
+                    };
+                    item.Text.alignment=TextAnchor.MiddleLeft;
+                    item.Text.horizontalOverflow=HorizontalWrapMode.Wrap;
+                    TextAt(box.transform,NoticeWidth-33,0,26,NoticeHeight,22,">");
+                    box.raycastTarget=true;
+                    box.gameObject.AddComponent<PointerAction>().Click=()=>PersonalAction(()=>OpenNotice(item));
+                    box.gameObject.SetActive(false);
                 }
-                toastUntil=now+5;
-                toastCount++;
-                toastPlayers|=1<<seat;
-                Label(toastTitle,Words.Format(Word.SuggestedBy,SeatNames(toastPlayers)));
-                Label(toastDetail,toastCount>1?Words.Levels(toastCount,true):
-                    level==null?Words.Get(Word.TeamPicks):(level.IsDiy?level.DiySet.Name:level.Pack.Name)+" · "+level.Name);
+                item.Until=now+5;
+                item.Authors=0;
+                notices.Insert(0,item);
             }
 
             void PaintToast()
             {
                 float now=Time.unscaledTime;
-                bool show=now<toastUntil&&!PromptOpen;
-                toast.gameObject.SetActive(show);
-                if (!show) return;
-                var board=toast.transform.parent;
+                if (notices.Count==0) return;
+                bool show=!browser.Frozen&&(!browser.watching||browser.canBrowse&&browser.guestRequest==null);
                 float room=720;
                 if (legendBackground)
                 {
                     var bg=legendBackground;
-                    room=1816-board.InverseTransformPoint(bg.TransformPoint(new Vector3(bg.rect.xMax,0))).x;
+                    room=1816-noticeBoard.InverseTransformPoint(bg.TransformPoint(new Vector3(bg.rect.xMax,0))).x;
                 }
-                float width=Mathf.Clamp(room,300,600);
-                float scale=width/540;
-                float slide=Mathf.Clamp01(1-(now-toastStart)*5);
-                toast.alpha=Mathf.Clamp01((toastUntil-now)*3);
-                Place(toast.transform,1836-width/2-270+slide*slide*(width+90),room<300?830:961,540,94);
-                toast.transform.localScale=new Vector3(scale,scale,1);
+                float width=Mathf.Clamp(room,300,NoticeWidth);
+                for(int i=notices.Count-1;i>=0;i--)
+                {
+                    var item=notices[i];
+                    int mask;
+                    if (now>=item.Until||!browser.authors.TryGetValue(item.Key,out mask))
+                    {
+                        RemoveNotice(i);
+                        continue;
+                    }
+                    var group=item.Group;
+                    group.gameObject.SetActive(show);
+                    if (!show) continue;
+                    if (item.Authors!=mask)
+                    {
+                        item.Authors=mask;
+                        Label(item.Text,Words.Format(Word.SuggestedBy,SeatNames(mask))+"   "+item.Title);
+                    }
+                    group.alpha=Mathf.Clamp01((item.Until-now)*4);
+                    Place(group.transform,Right-(width+NoticeWidth)/2,1028-i*36,NoticeWidth,NoticeHeight);
+                    group.transform.localScale=new Vector3(width/NoticeWidth,1,1);
+                }
             }
         }
     }

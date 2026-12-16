@@ -68,7 +68,7 @@ try {
     # T17StandaloneInputModule.ProcessMousePress only dispatches Click when the
     # object that handled Down is the closest click handler on release.
     $action = $plugin.GetType('LevelBrowser.PointerAction')
-    foreach ($factory in 'CreateHeart','CreateCollectionCard') {
+    foreach ($factory in 'CreateHeart','CreateCollectionCard','NotifyTeam') {
         $adds = ($panel.Methods | Where-Object Name -eq $factory).Body.Instructions.Operand.FullName
         Assert-BrowserCheck ([bool]($adds -match 'AddComponent<LevelBrowser.PointerAction>')) "$factory uses the nested action"
         $path = @($action,[T17Button])
@@ -77,6 +77,16 @@ try {
         if (!$press) { $press=$click }
         Assert-BrowserCheck ($press -eq $click -and $click -eq $action) "$factory click dispatch (press=$press, release=$click)"
     }
+    $notice=($panel.Methods | Where-Object Name -eq 'NotifyTeam').Body.Instructions.Operand.Name
+    $openNotice=($panel.Methods | Where-Object Name -eq 'OpenNotice').Body.Instructions.Operand.Name
+    $paintNotice=($panel.Methods | Where-Object Name -eq 'PaintToast').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($panel.Fields | Where-Object Name -eq 'NoticeLimit').Constant -eq 3 -and
+        ($notice -contains 'Find') -and ($notice -contains 'RemoveNotice') -and ($notice -contains 'set_raycastTarget')) 'Keep three clickable notices and merge repeat picks'
+    Assert-BrowserCheck (($openNotice -contains 'ToggleFollow') -and ($openNotice -contains 'FindIndex') -and
+        ($openNotice -contains 'KeepVisible') -and ($openNotice -contains 'Focus') -and
+        ($openNotice -notcontains 'Confirm') -and ($openNotice -notcontains 'BeginPreparation')) 'Clicking a notice focuses its kitchen without launching'
+    Assert-BrowserCheck (($paintNotice -contains 'get_Frozen') -and ($paintNotice -contains 'TryGetValue') -and
+        ($paintNotice -contains 'RemoveNotice')) 'Hide notices behind prompts and prune departed senders'
     $legendCalls=($panel.Methods | Where-Object Name -eq 'BindLegend').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($legendCalls -contains 'm_t17LegendText') -and ($legendCalls -notcontains 'TextAt') -and
         ($legendCalls -notcontains 'set_overrideSorting')) 'Shortcuts share the original legend without an overlay'

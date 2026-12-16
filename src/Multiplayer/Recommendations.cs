@@ -150,7 +150,7 @@ namespace LevelBrowser
                 var level=FindKitchen(key);
                 if (level==null||!history.Add(key,id,Time.unscaledTime)) continue;
                 teamEvent=Guid.NewGuid().ToString("N")+i;
-                panel?.NotifyTeam(level,i);
+                panel?.NotifyTeam(level);
             }
             foreach(var id in new List<ulong>(lastOffers.Keys))
                 if (!seats.ContainsKey(id)) lastOffers.Remove(id);
@@ -193,7 +193,7 @@ namespace LevelBrowser
                 if (seat>=0&&seat<4&&!LocalColumn(seat))
                 {
                     unread=true;
-                    if (!Host&&visible) panel?.NotifyTeam(FindKitchen(order[0]),seat);
+                    if (!Host&&visible) panel?.NotifyTeam(FindKitchen(order[0]));
                 }
             }
             if (favoriteFilter==TeamFilter)
