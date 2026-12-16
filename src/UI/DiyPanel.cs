@@ -217,7 +217,7 @@ namespace LevelBrowser
                 diyIndex=n;
                 HighlightDiy();
                 LinkSources();
-                Owner.CachedEventSystem.SetSelectedGameObject(levels[n].gameObject);
+                if (!InputBlocked) Owner.CachedEventSystem.SetSelectedGameObject(levels[n].gameObject);
                 RevealCard(n);
                 return true;
             }
@@ -477,13 +477,13 @@ namespace LevelBrowser
                 for(int i=count;i<cardPool.Count;i++) cardPool[i].button.gameObject.SetActive(false);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(kitchens.m_ContentParent);
                 kitchens.ResetPosition();
-                if (!editing&&!source&&count>0) kitchens.ResetSelection(true);
+                if (!InputBlocked&&!editing&&!source&&count>0) kitchens.ResetSelection(true);
                 dirtyGrid=false;
                 HighlightDiy();
                 LinkColumns();
                 var focus=keepFilter&&ButtonOf(filterTitle).activeSelf?ButtonOf(filterTitle):
                     count>0?levels[diyIndex].gameObject:DiyGridUp().gameObject;
-                if (!editing)
+                if (!InputBlocked&&!editing)
                 {
                     var target=source?source.gameObject:focus;
                     if (Selected!=target) Owner.CachedEventSystem.SetSelectedGameObject(target);
@@ -633,7 +633,7 @@ namespace LevelBrowser
             {
                 Control="DIYLevel";
                 float now=Time.unscaledTime;
-                if (now>=searchAt&&string.IsNullOrEmpty(Input.compositionString)) SearchDiy(search.text.Trim());
+                if (!interrupted&&now>=searchAt&&string.IsNullOrEmpty(Input.compositionString)) SearchDiy(search.text.Trim());
                 if (now>=nextCheck&&library.Refresh()) { openedSet=null; dirtyGrid=true; retryAt.Clear(); }
                 if (openedSet==null&&(dirtyGrid||now>=nextCheck)) UpdateLibrary();
                 if (dirtyGrid) RebuildDiy();

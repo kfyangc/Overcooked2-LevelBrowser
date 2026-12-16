@@ -49,6 +49,7 @@ namespace LevelBrowser
 
             void FocusCard()
             {
+                if (InputBlocked) return;
                 var button=CurrentCard??(Diy?DiyGridUp():FavoriteNavigationTarget());
                 Owner.CachedEventSystem.SetSelectedGameObject(button.gameObject);
             }
@@ -58,7 +59,7 @@ namespace LevelBrowser
 
             void RestoreFollowFocus(T17Button target)
             {
-                if (Selected==target.gameObject) return;
+                if (interrupted||Selected==target.gameObject) return;
                 // Mouse motion clears native selection. The queued setter would
                 // replay T17Button's navigation sound on every LateUpdate.
                 var events=Owner.CachedEventSystem;
@@ -156,7 +157,7 @@ namespace LevelBrowser
                 }
                 if (level==null) { Label(status,""); return; }
                 bool approved=b.Approved(level);
-                if (ShouldPromptGuest(b.watching,b.guestRequest,promptedRequest,approved))
+                if (!interrupted&&ShouldPromptGuest(b.watching,b.guestRequest,promptedRequest,approved))
                 {
                     OpenSlots(false);
                     if (ChoosingSlot)

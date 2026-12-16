@@ -101,6 +101,16 @@ try {
     Assert-BrowserCheck (($hintCalls -contains 'keyboard') -and ($hintCalls -contains 'CheckMarkup') -and
         ($hintCalls -notcontains 'SetNonLocalizedText')) 'Keep native legend localization and device markup'
     $deviceCalls=($panel.Methods | Where-Object Name -eq 'SyncInput').Body.Instructions.Operand.Name
+    $refreshIL=($panel.Methods | Where-Object Name -eq 'Refresh').Body.Instructions
+    $refreshOrder=($refreshIL.Operand.Name -join ' ')
+    Assert-BrowserCheck ($refreshOrder -match 'SyncInput .*RefreshContent .*ShowScores .*RefreshSlots .*UpdateTeam .*interrupted .*RefreshShortcuts' -and
+        $refreshOrder -notmatch 'interrupted .*UpdateTeam') 'Blocked menu input must not skip content, slots or team refresh'
+    $sampleIL=($panel.Methods | Where-Object Name -eq 'SamplePad').Body.Instructions
+    $blocked=$sampleIL | Where-Object { $_.Operand.Name -eq 'interrupted' }
+    $readPad=$sampleIL | Where-Object { $_.Operand.Name -eq 'IsDown' } | Select-Object -First 1
+    $gate=$sampleIL | Where-Object { $_.Offset -gt $blocked.Offset -and $_.Offset -lt $readPad.Offset }
+    Assert-BrowserCheck (($sampleIL.Operand.Name -join ' ') -match 'SyncInput .*interrupted .*IsDown' -and
+        $gate.OpCode.Name -contains 'ldc.i4.0' -and $gate.OpCode.FlowControl -contains 'Cond_Branch') 'Interrupted input stops before pad sampling and keyboard shortcuts'
     $releaseCalls=($panel.Methods | Where-Object Name -eq 'ReleaseLegend').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($deviceCalls -contains 'RestoreLegendSize') -and ($releaseCalls -contains 'RestoreLegendSize')) 'Native dialogs and closing the browser restore the original legend dimensions'
     foreach ($required in 'HasAnyOpenDialogs','GetPadForPlayer','IsKeyboard','SetEventSystem','LinkColumns',

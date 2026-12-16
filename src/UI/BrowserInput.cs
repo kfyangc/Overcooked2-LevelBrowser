@@ -17,7 +17,7 @@ namespace LevelBrowser
                 Owner.CachedEventSystem.IsDisabled()||T17DialogBoxManager.HasAnyOpenDialogs();
 
             // Use reference identity: a replacement profile can retain the same Steam UID.
-            bool SyncInput()
+            void SyncInput()
             {
                 var events=Owner.CachedEventSystem;
                 var user=Owner.CurrentGamepadUser;
@@ -28,13 +28,13 @@ namespace LevelBrowser
                     if (dialog||legend&&(legend.m_LocalizationTag!=legendTag||legend.text!=renderedLegend))
                         RestoreLegendSize();
                     interrupted=true;
-                    return false;
+                    return;
                 }
                 bool keys=PCPadInputProvider.IsKeyboard(pad);
                 bool first=inputUser==null;
                 bool changed=!ReferenceEquals(user,inputUser)||events!=inputEvents||pad!=inputPad||keys!=keyboard;
                 bool lostLegend=legend.m_LocalizationTag=="Text.Menu.LegendAccept"&&legendTag!=legend.m_LocalizationTag;
-                if (!changed&&!interrupted&&!lostLegend) return true;
+                if (!changed&&!interrupted&&!lostLegend) return;
                 inputUser=user;
                 inputPad=pad;
                 inputEvents=events;
@@ -43,7 +43,7 @@ namespace LevelBrowser
                 resetPad=true;
                 bool resume=interrupted||!first||lostLegend;
                 interrupted=false;
-                if (!resume) return true;
+                if (!resume) return;
 
                 // Controller switching runs UpdateAndConstrainSelectableNavigation on
                 // every active menu, replacing explicit neighbors with spatial guesses.
@@ -60,7 +60,7 @@ namespace LevelBrowser
                 if (PromptOpen) events.SetSelectedGameObject(promptFocus.gameObject);
                 else if (!rebuilding)
                 {
-                    if (lastFocus&&lastFocus.activeInHierarchy&&!levels.Exists(b=>b.gameObject==lastFocus))
+                    if (!browser.watching&&lastFocus&&lastFocus.activeInHierarchy&&!levels.Exists(b=>b.gameObject==lastFocus))
                         events.SetSelectedGameObject(lastFocus);
                     else FocusCard();
                 }
@@ -71,7 +71,6 @@ namespace LevelBrowser
                 legend.Convert();
                 renderedLegend=null;
                 browser.Logger.LogInfo("[Input] Resumed device="+(keyboard?"keyboard":"pad")+" slot="+pad);
-                return true;
             }
 
             static int Pressed(int previous,int current,bool suppress) =>
@@ -79,7 +78,8 @@ namespace LevelBrowser
 
             internal bool SamplePad()
             {
-                if (!SyncInput()) return false;
+                SyncInput();
+                if (interrupted) return false;
                 int down=0;
                 if (!keyboard)
                 {

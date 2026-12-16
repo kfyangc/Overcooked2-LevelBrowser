@@ -65,7 +65,7 @@ namespace LevelBrowser
                 if (limit<=0||browser.Frozen) return;
                 float offset=(1-kitchens.verticalNormalizedPosition)*limit;
                 if (Math.Abs(offset-wallOffset)<0.01f) return;
-                if (browser.watching) { RevealCard(index,wallOffset); return; }
+                if (interrupted||browser.watching) { RevealCard(index,wallOffset); return; }
                 wallOffset=offset;
                 int next=VisibleCard(index,levels.Count,offset,height);
                 if (next==index) return;

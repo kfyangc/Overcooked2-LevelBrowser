@@ -116,6 +116,7 @@ namespace LevelBrowser
                     promptedRequest=browser.guestRequest;
                 // A guest's grid may be rebuilt by host updates. Restore only
                 // escaped focus, leaving ordinary direction and pointer input alone.
+                if (interrupted) return;
                 var selected=Selected;
                 if (!selected) return;
                 if (selected==promptFocus.gameObject) return;

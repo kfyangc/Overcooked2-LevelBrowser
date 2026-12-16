@@ -789,6 +789,8 @@ namespace LevelBrowser
             void Focus()
             {
                 var b = browser;
+                RevealCard(b.index,b.top*Pitch);
+                if (InputBlocked) return;
                 var target = levels.Count == 0 ? FavoriteNavigationTarget() : levels[b.index];
                 var events = Owner.CachedEventSystem;
                 if (b.watching)
@@ -797,7 +799,6 @@ namespace LevelBrowser
                     events.SetSelectedGameObject(target.gameObject,new UnityEngine.EventSystems.BaseEventData(events));
                 }
                 else events.SetSelectedGameObject(target.gameObject);
-                RevealCard(b.index,b.top*Pitch);
             }
 
             internal void Deactivate()
@@ -834,11 +835,11 @@ namespace LevelBrowser
                 CreateLevels(true);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(kitchens.m_ContentParent);
                 kitchens.ResetPosition();
-                if (keep == null) kitchens.ResetSelection(true);
+                if (keep == null && !InputBlocked) kitchens.ResetSelection(true);
                 LinkColumns();
                 if (keep != null)
                 {
-                    if (Selected != keep.gameObject) Owner.CachedEventSystem.SetSelectedGameObject(keep.gameObject);
+                    if (!InputBlocked && Selected != keep.gameObject) Owner.CachedEventSystem.SetSelectedGameObject(keep.gameObject);
                     RevealCard(browser.index, browser.top * Pitch);
                 }
                 else Focus();
@@ -846,7 +847,9 @@ namespace LevelBrowser
 
             internal void Refresh()
             {
-                if (!open||!SyncInput()) return;
+                if (!open || !Owner.CachedEventSystem) return;
+                // Chat can disable menu input while the host keeps navigating.
+                SyncInput();
                 if (scoreColumns!=Players && browser.Target!=null) nextCheck=checkScoresAt=0;
                 RefreshContent();
                 if (!open) return;
@@ -857,8 +860,9 @@ namespace LevelBrowser
                 headerFocused=PromptOpen||Typing;
                 foreach (var paint in paintTabs) paint();
                 PaintCurrentCard();
-                RefreshShortcuts();
                 PaintToast();
+                if (interrupted) return;
+                RefreshShortcuts();
                 var selected=Selected;
                 if (selected&&selected.transform.IsChildOf(Menu.transform)) lastFocus=selected;
             }
