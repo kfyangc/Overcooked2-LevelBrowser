@@ -170,6 +170,8 @@ try {
     Assert-BrowserCheck ($showScores -contains 'ThemeForMode') 'Score table headers and current row follow the active mode theme'
     $refreshSlots=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($refreshSlots -contains 'ThemeForMode') 'Score panel surface and save cells follow the active mode theme'
+    $paintEnter=($panel.Methods | Where-Object Name -eq 'PaintEnterButton').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($paintEnter -contains 'ThemeForMode') 'Enter button follows the active mode theme'
     $saves=($panel.Methods | Where-Object Name -in @('CreateSaveStrip','PersonalButton')).Body.Instructions
     Assert-BrowserCheck (($saves.Operand.Name -notcontains 'SetSelectedGameObject') -and
         ($saves.Operand.Name -notcontains 'set_navigation')) 'Mouse actions in the details panel have no navigation links'

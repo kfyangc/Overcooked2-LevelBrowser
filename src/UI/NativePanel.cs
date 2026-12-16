@@ -420,31 +420,37 @@ namespace LevelBrowser
                 enterButton.OnButtonPointerExit+=_=>enterHover=false;
                 paintTabs.Add(()=>{
                     if (!enterButton.gameObject.activeInHierarchy) { enterHover=false; return; }
-                    var target=Selected;
-                    bool focus=!enterBlocked&&!browser.watching&&(target==enterButton.gameObject||(!target&&enterHover));
-                    headerFocused|=focus;
-                    if (enterBlocked)
-                    {
-                        enterFace.Fill(Rgb(0x82aec0),Rgb(0x6293ae));
-                        var depth=Rgb(0x417693);
-                        enterDepth.Fill(depth,depth);
-                    }
-                    else if (focus)
-                    {
-                        enterFace.Fill(Rgb(0xffb745),Rgb(0xff8628));
-                        enterDepth.Fill(Rust,Rust);
-                    }
-                    else
-                    {
-                        enterFace.Fill(Rgb(0x3284ad),Deep);
-                        var depth=Rgb(0x17557d);
-                        enterDepth.Fill(depth,depth);
-                    }
-                    enterTitle.color=Color.white;
+                    PaintEnterButton(enterHover);
                 });
                 slotTitle=TextAt(surface,1120,77,424,57,25);
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode,()=>modeEnabled);
                 modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
+            }
+
+            void PaintEnterButton(bool hover)
+            {
+                var target=Selected;
+                bool focus=!enterBlocked&&!browser.watching&&(target==enterButton.gameObject||(!target&&hover));
+                headerFocused|=focus;
+                var theme=ThemeForMode(browser.Target==null||modeKind<0?0:modeKind);
+                if (enterBlocked)
+                {
+                    enterFace.Fill(theme.MutedTop,theme.MutedBottom);
+                    enterDepth.Fill(theme.MutedDepth,theme.MutedDepth);
+                    enterTitle.color=theme.MutedText;
+                }
+                else if (focus)
+                {
+                    enterFace.Fill(Rgb(0xffb745),Rgb(0xff8628));
+                    enterDepth.Fill(Rust,Rust);
+                    enterTitle.color=Color.white;
+                }
+                else
+                {
+                    enterFace.Fill(theme.Top,theme.Bottom);
+                    enterDepth.Fill(theme.Depth,theme.Depth);
+                    enterTitle.color=theme.Text;
+                }
             }
 
             void ShowScores(Level level)
