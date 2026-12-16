@@ -236,6 +236,8 @@ try {
         ($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and
         ($searchNav -contains 'set_selectOnUp') -and ($searchNav -contains 'set_selectOnDown')) 'Collection grid navigates through search to the DIY tab'
     $slotRefresh=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($slotRefresh -contains 'ShouldPromptGuest') -and ($slotRefresh -contains 'OpenSlots') -and
+        ($slotRefresh -contains 'automaticRequest')) 'Guest refresh opens the local picker on a new launch request'
     Assert-BrowserCheck (($slotRefresh -contains 'RefreshPrompt') -and ($slotRefresh -contains 'RestoreFollowFocus') -and
         ($slotRefresh -notcontains 'ButtonOf')) 'Guest and exit focus stay outside the details panel'
     $repair=($panel.Methods | Where-Object Name -eq 'RestoreFollowFocus').Body.Instructions
@@ -518,6 +520,13 @@ foreach ($selected in @($true,$false)) {
 Assert-BrowserCheck ($tabState.Invoke($null,@($true,$false)).ToString() -eq 'Selected') 'Active category and filter stay selected away from focus'
 Assert-BrowserCheck ($tabState.Invoke($null,@($false,$false)).ToString() -eq 'Idle') 'Inactive tabs use the idle palette'
 $initialSlot=$plugin.GetType('LevelBrowser.Browser').GetMethod('InitialSaveOption',$flags)
+$askGuest=$plugin.GetType('LevelBrowser.Browser').GetMethod('ShouldPromptGuest',$flags)
+Assert-BrowserCheck ($askGuest.Invoke($null,@($true,'first',$null,$false))) 'Unconfirmed guest gets a picker on host launch'
+Assert-BrowserCheck (!$askGuest.Invoke($null,@($true,'first','first',$false))) 'Cancel stays dismissed during the same launch'
+Assert-BrowserCheck ($askGuest.Invoke($null,@($true,'second','first',$false))) 'Another launch of the same kitchen can prompt again'
+Assert-BrowserCheck (!$askGuest.Invoke($null,@($true,'second','first',$true))) 'Already confirmed guest skips picker'
+Assert-BrowserCheck (!$askGuest.Invoke($null,@($true,$null,$null,$false)) -and
+    !$askGuest.Invoke($null,@($false,'first',$null,$false))) 'Browsing alone never opens a guest picker'
 foreach ($slot in 0..2) {
     Assert-BrowserCheck ($initialSlot.Invoke($null,@($slot,$true)) -eq $slot) "Open on selected slot index $slot"
     Assert-BrowserCheck ($initialSlot.Invoke($null,@($slot,$false)) -eq 3) "Unreadable slot index $slot falls back to Cancel"

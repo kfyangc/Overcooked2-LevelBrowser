@@ -155,10 +155,19 @@ namespace LevelBrowser
                     Label(enterTitle,Words.Get(Word.BrowseFree));
                 }
                 if (level==null) { Label(status,""); return; }
+                bool approved=b.Approved(level);
+                if (ShouldPromptGuest(b.watching,b.guestRequest,promptedRequest,approved))
+                {
+                    OpenSlots(false);
+                    if (ChoosingSlot)
+                    {
+                        automaticRequest=b.guestRequest;
+                        return;
+                    }
+                }
                 saveBar.Fill(theme.Strip,theme.Strip);
                 int dlc=level.StorageId,slot=b.LocalSlot(dlc);
                 if (b.watching&&CurrentCard) RestoreFollowFocus(CurrentCard);
-                bool approved=b.Approved(level);
                 Label(mine,Words.Format(Word.MySave,slot+1));
                 string summary="";
                 for(int p=0;p<4;p++)

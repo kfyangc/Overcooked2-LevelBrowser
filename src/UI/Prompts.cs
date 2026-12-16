@@ -11,6 +11,9 @@ namespace LevelBrowser
         internal static int InitialSaveOption(int slot,bool readable) =>
             readable&&slot>=0&&slot<3?slot:3;
 
+        internal static bool ShouldPromptGuest(bool watching,string request,string shown,bool approved) =>
+            watching&&!approved&&!string.IsNullOrEmpty(request)&&request!=shown;
+
         sealed partial class NativePanel
         {
             GameObject activePrompt, exitPrompt, slotPrompt;
@@ -19,6 +22,7 @@ namespace LevelBrowser
             readonly T17Text[] slotLabels=new T17Text[3];
             T17Text slotContext;
             string slotKey;
+            string promptedRequest,automaticRequest;
             bool startAfterApproval;
             int currentSlot;
 
@@ -93,6 +97,7 @@ namespace LevelBrowser
                 activePrompt=null;
                 promptFocus=null;
                 slotKey=null;
+                automaticRequest=null;
                 startAfterApproval=false;
                 browser.pollAfter=0;
                 FocusCard();
@@ -100,11 +105,15 @@ namespace LevelBrowser
 
             void RefreshPrompt(Level level)
             {
-                if (ChoosingSlot&&level?.Key!=slotKey)
+                if (ChoosingSlot&&(level?.Key!=slotKey||
+                    automaticRequest!=null&&automaticRequest!=browser.guestRequest))
                 {
                     DismissPrompt();
                     return;
                 }
+                // A manual picker already open when the request arrives also counts.
+                if (ChoosingSlot&&browser.watching&&browser.guestRequest!=null)
+                    promptedRequest=browser.guestRequest;
                 // A guest's grid may be rebuilt by host updates. Restore only
                 // escaped focus, leaving ordinary direction and pointer input alone.
                 var selected=Selected;
@@ -142,6 +151,7 @@ namespace LevelBrowser
                 int slot=preferred<0?currentSlot:preferred;
                 int initial=InitialSaveOption(slot,slot>=0&&slot<3&&slotOptions[slot].interactable);
                 ShowPrompt(slotPrompt,slotOptions[initial]);
+                if (browser.watching&&browser.guestRequest!=null) promptedRequest=browser.guestRequest;
                 browser.pollAfter=0;
             }
 
