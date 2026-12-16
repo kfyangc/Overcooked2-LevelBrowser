@@ -28,6 +28,12 @@ try {
         }
     }
     Assert-BrowserCheck $assigned 'ConnectionStatus initialized before lobby lookup'
+    $advertise = ($browser.Methods | Where-Object Name -eq 'Advertise').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($advertise -contains 'Token') -and ($advertise -contains 'SetLobbyMemberData')) 'Only revision tokens advertised for room documents'
+    $sendDoc = ($browser.Methods | Where-Object Name -eq 'SendDocument').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($sendDoc -contains 'SendP2PPacket') -and ($sendDoc -notcontains 'SetLobbyMemberData')) 'Document payloads use dedicated Steam P2P transport'
+    $receiveDoc = ($browser.Methods | Where-Object Name -eq 'ReceiveDocuments').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($receiveDoc -contains 'ReadP2PPacket') -and ($receiveDoc -contains 'TryGetValue') -and ($receiveDoc -contains 'Decode') -and ($receiveDoc -contains 'ApplyTeam')) 'Room peers deliver both catalogs and team history'
     $autoSlot=($browser.NestedTypes | Where-Object Name -like '<AfterSlotsLoaded>*').Methods |
         Where-Object Name -eq 'MoveNext'
     $calls=$autoSlot.Body.Instructions.Operand.Name
@@ -923,28 +929,36 @@ Assert-BrowserCheck ($presState.GetValue($pMissingKitchen).ToString() -eq 'Missi
 Assert-BrowserCheck ($presState.GetValue($pLoaded).ToString() -eq 'Loaded' -and $presVer.GetValue($pLoaded) -eq '1.2') 'Catalog snapshot round-trip resolves Loaded version'
 Assert-BrowserCheck ($presState.GetValue($pMulti).ToString() -eq 'MultipleVersions' -and $presState.GetValue($pNoVer).ToString() -eq 'VersionUnknown') 'Catalog presence distinguishes MultipleVersions and VersionUnknown'
 Assert-BrowserCheck ($presState.GetValue($pMissing).ToString() -eq 'Missing' -and $presState.GetValue($pLoading).ToString() -eq 'Loading' -and $presState.GetValue($pUnrep).ToString() -eq 'Unreported') 'Catalog presence distinguishes Missing, Loading, and Unreported'
-$browserRuntime = $plugin.GetType('LevelBrowser.Browser',$true)
-$splitChunks = $browserRuntime.GetMethod('SplitChunksUtf8',$flags)
-$cjkSample = ('中文地图集测试' * 4) + 'abc'
-$chunks = $splitChunks.Invoke($null,@($cjkSample,10))
-Assert-BrowserCheck (($chunks -join '') -eq $cjkSample) 'UTF-8 chunking round-trips CJK payloads losslessly'
-foreach ($chunk in $chunks) {
-    Assert-BrowserCheck ([Text.Encoding]::UTF8.GetByteCount($chunk) -le 10) "UTF-8 chunk stays within byte limit ($([Text.Encoding]::UTF8.GetByteCount($chunk)) <= 10)"
+$doc = $plugin.GetType('LevelBrowser.RoomDocument',$true)
+$sender = [Activator]::CreateInstance($doc,$true)
+$receiver = [Activator]::CreateInstance($doc,$true)
+$setDoc = $doc.GetMethod('Set',$flags)
+$observe = $doc.GetMethod('Observe',$flags)
+$request = $doc.GetMethod('Request',$flags)
+$readDoc = $doc.GetMethod('Read',$flags)
+$validDoc = $doc.GetMethod('Valid',$flags)
+foreach ($kind in 'C','T') {
+    $payload = if ($kind -eq 'C') { '中文地图集测试' * 6000 } else { ';1|1:2,2|2:3' }
+    $setDoc.Invoke($sender,@([char]$kind,$payload))
+    $token = $doc.GetField('Token',$flags).GetValue($sender)
+    $packet = $doc.GetField('Packet',$flags).GetValue($sender)
+    Assert-BrowserCheck ($token.Length -eq 33 -and $validDoc.Invoke($null,@($token,[char]$kind))) "$kind advertises only a fixed-size revision"
+    Assert-BrowserCheck ($observe.Invoke($receiver,@($token,[single]0))) "$kind new revision resets receiver"
+    $query = $request.Invoke($receiver,@([single]0))
+    Assert-BrowserCheck ($doc.GetMethod('Matches',$flags).Invoke($null,@($query,$query.Length,$token))) "$kind query matches publisher revision"
+    Assert-BrowserCheck ($null -eq $request.Invoke($receiver,@([single]1)) -and $null -ne $request.Invoke($receiver,@([single]2))) "$kind retry after dropped request"
+    Assert-BrowserCheck ($null -eq $readDoc.Invoke($receiver,@($packet,33))) "$kind request cannot be accepted as data"
+    Assert-BrowserCheck ($readDoc.Invoke($receiver,@($packet,$packet.Length)) -ceq $payload) "$kind reliable payload round trip"
+    $doc.GetField('Complete',$flags).SetValue($receiver,$true)
+    Assert-BrowserCheck ($null -eq $request.Invoke($receiver,@([single]12)) -and $null -eq $readDoc.Invoke($receiver,@($packet,$packet.Length))) "$kind no retries or duplicate deliveries after success"
+    $setDoc.Invoke($sender,@([char]$kind,''))
+    [void]$observe.Invoke($receiver,@($doc.GetField('Token',$flags).GetValue($sender),[single]13))
+    Assert-BrowserCheck ($null -eq $readDoc.Invoke($receiver,@($packet,$packet.Length))) "$kind ignore previous room or revision"
+    $emptyPacket = $doc.GetField('Packet',$flags).GetValue($sender)
+    Assert-BrowserCheck ('' -ceq $readDoc.Invoke($receiver,@($emptyPacket,$emptyPacket.Length))) "$kind empty document clears previous data"
 }
-$frameChunk = $browserRuntime.GetMethod('FrameChunk',$flags)
-$unframeChunk = $browserRuntime.GetMethod('UnframeChunk',$flags)
-$rev = [Guid]::NewGuid().ToString('N')
-$otherRev = [Guid]::NewGuid().ToString('N')
-$header = $browserRuntime.GetMethod('CatalogHeader',$flags)
-$parseHeader = $browserRuntime.GetMethod('ParseCatalogHeader',$flags)
-$head = $header.Invoke($null,@($false,$rev,64))
-$parsed = [object[]]@($head,$false,$null,0)
-Assert-BrowserCheck ($parseHeader.Invoke($null,$parsed) -and $parsed[2] -eq $rev -and $parsed[3] -eq 64) 'Complete header carries unique publication ID'
-Assert-BrowserCheck ($header.Invoke($null,@($false,$rev,65)) -eq 'U') 'Oversized snapshot replaces stale head with an unavailable report'
-$framed = $frameChunk.Invoke($null,@($rev,1,'payload'))
-$outBody = [object[]]@($framed,$rev,1,$null)
-Assert-BrowserCheck ($unframeChunk.Invoke($null,$outBody) -and $outBody[3] -eq 'payload') 'UnframeChunk accepts matching revision and index'
-Assert-BrowserCheck (!$unframeChunk.Invoke($null,[object[]]@($framed,$otherRev,1,$null)) -and !$unframeChunk.Invoke($null,[object[]]@($framed,$rev,0,$null))) 'UnframeChunk rejects stale revision or mismatched chunk index'
+$setDoc.Invoke($sender,@([char]'C',('x' * 262145)))
+Assert-BrowserCheck ($doc.GetField('Token',$flags).GetValue($sender) -eq 'U' -and $null -eq $doc.GetField('Packet',$flags).GetValue($sender)) 'Oversized catalog is unavailable and never placed in lobby data'
 $modePalette = $wall.GetMethod('ModePalette',$flags)
 $hexColor = { param([UnityEngine.Color]$c) ('{0:x2}{1:x2}{2:x2}' -f [int][Math]::Round($c.r*255),[int][Math]::Round($c.g*255),[int][Math]::Round($c.b*255)) }
 foreach ($spec in @(

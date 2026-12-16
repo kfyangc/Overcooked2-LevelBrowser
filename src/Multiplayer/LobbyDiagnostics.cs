@@ -38,7 +38,7 @@ namespace LevelBrowser
                         if (!peer.IsValid()) continue;
                         state+=" p"+(i+1)+"="+(peer==owner?"owner":PeerTrace(peer,out ignored));
                     }
-                    if (Host) state+=" sent="+(!string.IsNullOrEmpty(sentView))+" chunks="+sentCatalogChunks;
+                    if (Host) state+=" sent="+(!string.IsNullOrEmpty(sentView))+" catalogBytes="+(localCatalog.Packet?.Length??0);
                     if (stage=="frontend")
                         state+=" flowRoot="+(T17FrontendFlow.Instance && T17FrontendFlow.Instance.m_Rootmenu==root)+
                             " loading="+LoadingScreenFlow.IsLoading+" shownNow="+(rootShown==Time.frameCount)+

@@ -58,12 +58,12 @@ namespace LevelBrowser
     public sealed partial class Browser
     {
         const int TeamFilter=3;
-        const string TeamKey=Channel+"team", SuggestKey=Channel+"suggest";
+        const string SuggestKey=Channel+"suggest";
         Recommendations history=new Recommendations();
         readonly Dictionary<ulong,string> lastOffers=new Dictionary<ulong,string>();
         readonly List<string> suggestions=new List<string>();
         readonly Dictionary<string,int> authors=new Dictionary<string,int>();
-        string lastTeam,teamHeader,teamEvent="",sentTeam;
+        string lastTeam,teamEvent="",sentTeam;
         int teamRevision;
         bool unread;
         float suggestAfter;
@@ -73,7 +73,7 @@ namespace LevelBrowser
         {
             history=new Recommendations();
             lastOffers.Clear();
-            lastTeam=teamHeader=sentTeam=null;
+            lastTeam=sentTeam=null;
             teamEvent="";
             suggestAfter=0;
             suggestions.Clear();
@@ -129,33 +129,9 @@ namespace LevelBrowser
             BroadcastTeam("");
         }
 
-        void SyncTeam(CSteamID owner)
+        void SyncTeam()
         {
-            if (!Host)
-            {
-                string header=SteamMatchmaking.GetLobbyMemberData(lobby,owner,TeamKey);
-                if (header==teamHeader) return;
-                bool loading;
-                string revision;
-                int count;
-                if (!ParseCatalogHeader(header,out loading,out revision,out count)||loading) return;
-                var data=new System.Text.StringBuilder();
-                for(int i=0;i<count;i++)
-                {
-                    string body;
-                    if (!UnframeChunk(SteamMatchmaking.GetLobbyMemberData(lobby,owner,TeamKey+i),revision,i,out body)) return;
-                    data.Append(body);
-                }
-                string raw=data.ToString();
-                int split=raw.IndexOf(';');
-                if (split<0) return;
-                string stamp=raw.Substring(0,split);
-                ApplyTeam(raw.Substring(split+1),stamp!=teamEvent?stamp:"");
-                teamEvent=stamp;
-                teamHeader=header;
-                return;
-            }
-
+            if (!Host) return;
             // ClientUserSystem may be empty while loading a kitchen.
             if (!visible||panel==null) return;
             var seats=new Dictionary<ulong,int>();
@@ -185,11 +161,7 @@ namespace LevelBrowser
 
         void BroadcastTeam(string data)
         {
-            var chunks=SplitChunksUtf8(teamEvent+";"+data);
-            string rev=Guid.NewGuid().ToString("N");
-            for(int i=0;i<chunks.Length;i++)
-                SteamMatchmaking.SetLobbyMemberData(lobby,TeamKey+i,FrameChunk(rev,i,chunks[i]));
-            SteamMatchmaking.SetLobbyMemberData(lobby,TeamKey,CatalogHeader(false,rev,chunks.Length));
+            Advertise(localTeam,'T',teamEvent+";"+data);
             ApplyTeam(data,teamEvent!=sentTeam?teamEvent:"");
             sentTeam=teamEvent;
             lastTeam=data;

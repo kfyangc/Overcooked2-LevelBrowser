@@ -109,7 +109,6 @@ namespace LevelBrowser
                 }
                 Publish(CapabilityKey, PlanCapability, ref sentCapability);
                 Publish(PrereqKey, DiyLibrary.EncodeLocalVersions(DiyLibrary.LocalVersions(DisplayVersion)), ref sentPrereq);
-                SyncDiyCatalog();
                 var owner = SteamMatchmaking.GetLobbyOwner(id);
                 if (Host)
                 {
@@ -127,7 +126,7 @@ namespace LevelBrowser
                     TraceLobby(owner,visible?"publishing":"idle");
                 }
                 else ReceiveView(owner);
-                SyncTeam(owner);
+                SyncDocuments(owner);
                 SyncPlan();
                 SyncLookups();
                 if (!visible || Target == null)
