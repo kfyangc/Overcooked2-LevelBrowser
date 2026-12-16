@@ -163,7 +163,9 @@ try {
     Assert-BrowserCheck (($details.Operand -notcontains 'HostSlot') -and ($details.Operand.Name -contains 'slotTitle') -and
         ($details.Operand -notcontains 'ModeFill')) 'Host slot is a plain label and mode button uses a single face'
     $showScores=($panel.Methods | Where-Object Name -eq 'ShowScores').Body.Instructions.Operand.Name
-    Assert-BrowserCheck ($showScores -contains 'ModePalette') 'Score table headers follow the active mode color'
+    Assert-BrowserCheck ($showScores -contains 'ThemeForMode') 'Score table headers and current row follow the active mode theme'
+    $refreshSlots=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($refreshSlots -contains 'ThemeForMode') 'Score panel surface and save cells follow the active mode theme'
     $saves=($panel.Methods | Where-Object Name -in @('CreateSaveStrip','PersonalButton')).Body.Instructions
     Assert-BrowserCheck (($saves.Operand.Name -notcontains 'SetSelectedGameObject') -and
         ($saves.Operand.Name -notcontains 'set_navigation')) 'Mouse actions in the details panel have no navigation links'
@@ -718,6 +720,12 @@ foreach ($spec in @(
     $args = [object[]]@([int]$spec[0],[UnityEngine.Color]::clear,[UnityEngine.Color]::clear,[UnityEngine.Color]::clear,[UnityEngine.Color]::clear)
     [void]$modePalette.Invoke($null,$args)
     Assert-BrowserCheck ((& $hexColor $args[1]) -eq $spec[1] -and (& $hexColor $args[2]) -eq $spec[2] -and (& $hexColor $args[4]) -eq $spec[3]) "Mode color $($spec[4])"
+}
+$themeForMode = $wall.GetMethod('ThemeForMode',$flags)
+$themes = @(0,1,2 | ForEach-Object { $themeForMode.Invoke($null,@([int]$_)) })
+foreach ($field in 'Picked','Local','Remote','Current','FrameBottom','FrameDepth','Divider','Strip') {
+    $vals = @($themes | ForEach-Object { & $hexColor ($_.GetType().GetField($field,$flags).GetValue($_)) })
+    Assert-BrowserCheck ($vals[0] -ne $vals[1] -and $vals[1] -ne $vals[2] -and $vals[0] -ne $vals[2]) "Distinct mode score palette for $field ($($vals -join ', '))"
 }
 $decodeVersion = $diy.GetMethod('DecodeVersion',$flags)
 Assert-BrowserCheck ($decodeVersion.Invoke($null,@('Present','5.4.23.4')) -eq '5.4.23.4') 'Runtime version preserved'

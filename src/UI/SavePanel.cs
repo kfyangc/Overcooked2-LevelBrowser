@@ -33,6 +33,7 @@ namespace LevelBrowser
         {
             string diyBlock;
             GameObject saveStrip;
+            PanelGraphic saveBar;
             T17Text mine, status;
 
             GameObject Selected => Owner.CachedEventSystem.GetPendingSelectedGameObject() ??
@@ -103,9 +104,9 @@ namespace LevelBrowser
                     int player=col-1,slot=row-1;
                     PersonalButton(tiles[col,row],()=>{if (LocalColumn(player)) OpenSlots(false,slot);});
                 }
-                var bar=Box(parent,"MySlot",16,476,390,56,12,Ice);
-                saveStrip=bar.gameObject;
-                var t=bar.transform;
+                saveBar=Box(parent,"MySlot",16,476,390,56,12,Ice);
+                saveStrip=saveBar.gameObject;
+                var t=saveBar.transform;
                 mine=TextAt(t,4,0,182,56,22);
                 var change=Box(t,"Change",191,0,199,56,12,Rgb(0x108778));
                 IconLabel(change.transform,2,0,195,56,22,
@@ -123,8 +124,13 @@ namespace LevelBrowser
                     RefreshPrompt(level);
                     if (PromptOpen) return;
                 }
+                var theme=ThemeForMode(level==null||modeKind<0?0:modeKind);
+                scoreFrame.Fill(Color.white,theme.FrameBottom);
+                scoreDepth.Fill(theme.FrameDepth,theme.FrameDepth);
+                scoreDivider.Fill(theme.Divider,theme.Divider);
                 saveStrip.SetActive(level!=null);
                 if (level==null) { Label(status,""); return; }
+                saveBar.Fill(theme.Strip,theme.Strip);
                 int dlc=level.StorageId,slot=b.LocalSlot(dlc);
                 if (b.watching&&CurrentCard&&Selected!=CurrentCard.gameObject) FocusCard();
                 bool approved=b.Approved(level);
@@ -140,8 +146,7 @@ namespace LevelBrowser
                     for(int s=0;s<3;s++)
                     {
                         var tile=tiles[p+1,s+1];
-                        var fill=picked==s?Rgb(0xa4ead5):
-                            local?Rgb(0xc0e6fa):Rgb(0xdceff9);
+                        var fill=picked==s?theme.Picked:local?theme.Local:theme.Remote;
                         tile.Fill(fill,fill);
                     }
                 }

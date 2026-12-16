@@ -103,7 +103,7 @@ namespace LevelBrowser
             const float Left=84, Right=1836, Aside=1414, AsideWidth=Right-Aside;
             const float PhotoWidth=CardWidth-16, PhotoHeight=170;
             const float GridWidth=4*CardWidth+3*16, WallHeight=VisibleRows*Pitch-16;
-            PanelGraphic enterFace,enterDepth;
+            PanelGraphic enterFace,enterDepth,scoreFrame,scoreDepth,scoreDivider;
             int highlighted=-1;
 
             static PanelGraphic Box(Transform parent,string name,float x,float y,float w,float h,float radius,
@@ -378,15 +378,15 @@ namespace LevelBrowser
             void CreateDetails(Transform surface)
             {
                 Control="Scores";
-                Box(surface,"Depth",Aside,WallTop+6,AsideWidth,WallHeight,23,Rgb(0x6eaacc));
-                var frame=Box(surface,"PlayerProgress",Aside,WallTop,AsideWidth,WallHeight,23,Color.white,Ice);
-                var t=frame.transform;
+                scoreDepth=Box(surface,"Depth",Aside,WallTop+6,AsideWidth,WallHeight,23,Rgb(0x6eaacc));
+                scoreFrame=Box(surface,"PlayerProgress",Aside,WallTop,AsideWidth,WallHeight,23,Color.white,Ice);
+                var t=scoreFrame.transform;
                 heading=TextAt(t,20,16,AsideWidth-40,60,36);
                 heading.alignment=TextAnchor.MiddleLeft;
                 note=TextAt(t,20,79,AsideWidth-40,62,22);
                 note.alignment=TextAnchor.MiddleLeft;
                 note.color=Rgb(0x427892);
-                Box(t,"Divider",20,151,AsideWidth-40,2,1,Rgb(0xcde7f1));
+                scoreDivider=Box(t,"Divider",20,151,AsideWidth-40,2,1,Rgb(0xcde7f1));
                 for (int col=0;col<5;col++)
                 for (int row=0;row<5;row++)
                 {
@@ -422,8 +422,7 @@ namespace LevelBrowser
                 bool survival=browser.Survival(level);
                 int kind=level==null?0:diy?DiyModeIndex(level):(int)browser.mode;
                 if (kind<0) kind=0;
-                Color modeTop,modeBottom,modeDepth,modeText;
-                ModePalette(kind,out modeTop,out modeBottom,out modeDepth,out modeText);
+                var theme=ThemeForMode(kind);
                 var shared=diy&&!survival?library.SharedScores(level.DiySet,level.Kitchen):null;
                 for(int col=0;col<5;col++)
                 for(int row=0;row<5;row++)
@@ -435,12 +434,12 @@ namespace LevelBrowser
                     var text=cells[col,row];
                     if (row==0||col==0)
                     {
-                        tile.Fill(modeTop,modeBottom);
-                        text.color=modeText;
+                        tile.Fill(theme.Top,theme.Bottom);
+                        text.color=theme.Text;
                     }
                     else if (row==4||level==null)
                     {
-                        var fill=row==4?Rgb(0xc9f1e6):Rgb(0xdceff9);
+                        var fill=row==4?theme.Current:theme.Remote;
                         tile.Fill(fill,fill);
                     }
                     if (row==0) Label(text,col>0?col+"P":survival?Words.Get(Word.Time):Words.Get(Word.Score));

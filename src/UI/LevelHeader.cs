@@ -42,29 +42,44 @@ namespace LevelBrowser
             bool modeEnabled;
             int modeKind=-1;
 
-            internal static void ModePalette(int kind,out Color top,out Color bottom,out Color depth,out Color text)
+            internal struct ModeTheme
+            {
+                internal Color Top, Bottom, Depth, Text;
+                internal Color FrameBottom, FrameDepth, Divider;
+                internal Color Picked, Local, Remote, Current, Strip;
+            }
+
+            internal static ModeTheme ThemeForMode(int kind)
             {
                 if (kind==(int)Kind.Practice)
-                {
-                    top=Rgb(0xff6977);
-                    bottom=Rgb(0xe3394e);
-                    depth=Rgb(0xb32034);
-                    text=Color.white;
-                }
-                else if (kind==(int)Kind.Survival)
-                {
-                    top=Rgb(0xffed6a);
-                    bottom=Rgb(0xffb119);
-                    depth=Rgb(0xc7800d);
-                    text=Ink;
-                }
-                else
-                {
-                    top=Rgb(0x3284ad);
-                    bottom=Deep;
-                    depth=Rgb(0x17557d);
-                    text=Color.white;
-                }
+                    return new ModeTheme {
+                        Top=Rgb(0xff6977), Bottom=Rgb(0xe3394e), Depth=Rgb(0xb32034), Text=Color.white,
+                        FrameBottom=Rgb(0xfff0f2), FrameDepth=Rgb(0xd97a86), Divider=Rgb(0xf5ccd2),
+                        Picked=Rgb(0xffb5be), Local=Rgb(0xffd6dc), Remote=Rgb(0xffebee),
+                        Current=Rgb(0xffc9d0), Strip=Rgb(0xffebee)
+                    };
+                if (kind==(int)Kind.Survival)
+                    return new ModeTheme {
+                        Top=Rgb(0xffed6a), Bottom=Rgb(0xffb119), Depth=Rgb(0xc7800d), Text=Ink,
+                        FrameBottom=Rgb(0xfffbe8), FrameDepth=Rgb(0xd4a946), Divider=Rgb(0xf0dea0),
+                        Picked=Rgb(0xffe07a), Local=Rgb(0xfff0b8), Remote=Rgb(0xfff8df),
+                        Current=Rgb(0xffe89e), Strip=Rgb(0xfff8df)
+                    };
+                return new ModeTheme {
+                    Top=Rgb(0x3284ad), Bottom=Deep, Depth=Rgb(0x17557d), Text=Color.white,
+                    FrameBottom=Ice, FrameDepth=Rgb(0x6eaacc), Divider=Rgb(0xcde7f1),
+                    Picked=Rgb(0xa4ead5), Local=Rgb(0xc0e6fa), Remote=Rgb(0xdceff9),
+                    Current=Rgb(0xc9f1e6), Strip=Ice
+                };
+            }
+
+            internal static void ModePalette(int kind,out Color top,out Color bottom,out Color depth,out Color text)
+            {
+                var theme=ThemeForMode(kind);
+                top=theme.Top;
+                bottom=theme.Bottom;
+                depth=theme.Depth;
+                text=theme.Text;
             }
 
             internal void RefreshModeScores()
