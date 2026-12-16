@@ -123,7 +123,7 @@ namespace LevelBrowser
                 startAfterApproval=launch&&!browser.watching;
                 currentSlot=browser.LocalSlot(level.StorageId);
                 bool survival=browser.Survival(level);
-                Label(slotContext,level.Name+"   ·   "+(startAfterApproval?
+                Label(slotContext,level.FullName+"   ·   "+(startAfterApproval?
                     Words.Get(Word.ChooseToPlay):Words.Get(Word.LocalSaves)));
                 for(int i=0;i<3;i++)
                 {
@@ -134,7 +134,8 @@ namespace LevelBrowser
                     string detail=!readable?Words.Get(Word.Unreadable):
                         empty?Words.Get(Word.EmptyCreate):
                         survival?score?.Points??"—":
-                        score==null?Words.Get(Word.NoScore):score.Points+"   "+score.Medals;
+                        score==null?Words.Get(Word.NoScore):
+                        score.Medals.Length==0?score.Points:score.Points+"   "+score.Medals;
                     string current=i==currentSlot?"  ("+Words.Get(Word.Current)+")":"";
                     Label(slotLabels[i],Words.Get(Word.Save)+" "+(i+1)+current+"      "+detail);
                 }

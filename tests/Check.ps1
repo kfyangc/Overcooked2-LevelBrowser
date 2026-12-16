@@ -174,9 +174,18 @@ try {
     Assert-BrowserCheck ($launchPrefix.Body.Instructions.Operand.Name -contains 'ResolveIndex') 'Campaign launch resolves the latest unlocked Throne Room for the loaded save'
     $finishPostfix = ($browser.NestedTypes | Where-Object Name -eq 'Finish').Methods | Where-Object Name -eq 'Postfix'
     Assert-BrowserCheck ($finishPostfix.Body.Instructions.Operand.Name -contains 'ActiveRound') 'Campaign return matches the actual Throne Room scene entered'
+    $redirectReturn = $browser.NestedTypes | Where-Object Name -eq 'RedirectMapReturn'
+    $storyFinish = $browser.NestedTypes | Where-Object Name -eq 'SaveOnStoryFinish'
+    Assert-BrowserCheck (($null -ne $redirectReturn) -and ($null -ne $storyFinish)) 'Story/Throne Room finishes save and redirect back to browser without loading the world map'
     $selectFromMap = ($browser.Methods | Where-Object Name -eq 'SelectFromMap').Body.Instructions.Operand.Name
     $previewMap = ($browser.Methods | Where-Object Name -eq 'PreviewMap').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($selectFromMap -contains 'ResolveIndex') -and ($previewMap -contains 'ResolveIndex')) 'World map launch and van preview resolve the latest unlocked Throne Room'
+    $favBarOps = ($panel.Methods | Where-Object Name -eq 'CreateFavoriteFilters').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($favBarOps -contains 'get_clear') 'Favorite filter bar uses a transparent background'
+    $createCardOps = ($panel.Methods | Where-Object Name -eq 'CreateKitchenCard').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($createCardOps -contains 'get_CanFavorite') -and ($createCardOps -contains 'get_IsHorde') -and ($createCardOps -contains 'get_IsThroneGroup')) 'Kitchen cards omit stars/heart on Throne Rooms and render health percent on Horde levels'
+    $fileMissingHandlers = ($module.GetType('LevelBrowser.Slots').Methods | Where-Object Name -eq 'FileMissing').Body.ExceptionHandlers
+    Assert-BrowserCheck ($fileMissingHandlers.CatchType.Name -contains 'IsolatedStorageException') 'FileMissing handles Unity Mono IsolatedStorageException for empty save slots'
     $showScores=($panel.Methods | Where-Object Name -eq 'ShowScores').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($showScores -contains 'ThemeForMode') 'Score table headers and current row follow the active mode theme'
     $refreshSlots=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
@@ -1026,7 +1035,7 @@ $kitchenEntry.HasScoreBoundaries = $true
 Assert-BrowserCheck ($isThrone.Invoke($null,[object[]]@($throneEntry)) -and !$isThrone.Invoke($null,[object[]]@($kitchenEntry)) -and !$isThrone.Invoke($null,[object[]]@($null))) 'Identify Throne Rooms solely by non-kitchen, scoreless scene entries'
 
 $seasonalKey = $packType.GetMethod('SeasonalBranchKey',$flags)
-$formatSeasonal = $packType.GetMethod('FormatSeasonalLabel',$flags)
+$seasonalBranch = $packType.GetMethod('SeasonalBranchName',$flags)
 $expectedBranches = @{
     ([SceneDirectoryData+World]::DLC3_One)  = 'Text.Theme.Wonderland'
     ([SceneDirectoryData+World]::DLC4_One)  = 'Text.Theme.Lunar'
@@ -1040,9 +1049,9 @@ foreach ($world in $expectedBranches.Keys) {
 }
 Assert-BrowserCheck ($null -eq $seasonalKey.Invoke($null,@([SceneDirectoryData+World]::One))) 'Non-seasonal worlds keep bare level labels'
 $mockLoc = [Func[string,string]]{ param($k) if ($k -eq 'Text.Theme.Wonderland') { '  Festive Feast  ' } else { '' } }
-Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::DLC3_One,'1-1',$mockLoc)) -eq 'Festive Feast 1-1') 'Prefix seasonal level label with trimmed native theme name'
-Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::DLC4_One,'1-1',$mockLoc)) -eq '1-1') 'Fall back to bare label if native theme lookup is empty'
-Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::One,'1-1',$mockLoc)) -eq '1-1') 'Keep official campaign level label unchanged'
+Assert-BrowserCheck ($seasonalBranch.Invoke($null,@([SceneDirectoryData+World]::DLC3_One,$mockLoc)) -eq 'Festive Feast') 'Resolve trimmed native theme name for seasonal branch badge'
+Assert-BrowserCheck ($null -eq $seasonalBranch.Invoke($null,@([SceneDirectoryData+World]::DLC4_One,$mockLoc))) 'Return null branch badge when native theme lookup is empty'
+Assert-BrowserCheck ($null -eq $seasonalBranch.Invoke($null,@([SceneDirectoryData+World]::One,$mockLoc))) 'Keep non-seasonal official levels without a branch badge'
 
 $resolveThrone = $levelType.GetMethod('ResolveThroneIndex',$flags)
 $storyThrones = [int[]]@(45,46,47,48,49,50,51)
@@ -1054,33 +1063,21 @@ Assert-BrowserCheck ($resolveThrone.Invoke($null,@($storyThrones,$midUnlocked)) 
 Assert-BrowserCheck ($resolveThrone.Invoke($null,@($storyThrones,$allUnlocked)) -eq 51) 'Throne Room resolves to the final entry when all are unlocked'
 
 $insertIndex = $packType.GetMethod('ThroneInsertIndex',$flags)
-$dirType = $asm.GetType('SceneDirectoryData',$true)
-$storyDir = [Runtime.Serialization.FormatterServices]::GetUninitializedObject($dirType)
-$tutScene = [Activator]::CreateInstance($sceneEntryType); $tutScene.World = [SceneDirectoryData+World]::Tutorial
-$oneOneScene = [Activator]::CreateInstance($sceneEntryType); $oneOneScene.World = [SceneDirectoryData+World]::One
-$dlcOneOne = [Activator]::CreateInstance($sceneEntryType); $dlcOneOne.World = [SceneDirectoryData+World]::DLC5_One
-$storyDir.Scenes = [SceneDirectoryData+SceneDirectoryEntry[]]@($tutScene,$oneOneScene)
-$storyPack = [Activator]::CreateInstance($packType,$true)
-$packType.GetField('Directory',$flags).SetValue($storyPack,$storyDir)
 $storyList = [Activator]::CreateInstance($insertIndex.GetParameters()[0].ParameterType)
-foreach ($idx in 0,1) {
-    $lv = [Activator]::CreateInstance($levelType,$true)
-    $levelType.GetField('Pack',$flags).SetValue($lv,$storyPack)
-    $levelType.GetField('Index',$flags).SetValue($lv,$idx)
-    $storyList.Add($lv)
-}
-Assert-BrowserCheck ($insertIndex.Invoke($null,[object[]]@(,$storyList)) -eq 1) 'Story places the unified Throne Room entry after Tutorial and before 1-1'
+Assert-BrowserCheck ($insertIndex.Invoke($null,[object[]]@(,$storyList)) -eq 0) 'Unified Throne Room entry is always placed first'
 
-$dlcDir = [Runtime.Serialization.FormatterServices]::GetUninitializedObject($dirType)
-$dlcDir.Scenes = [SceneDirectoryData+SceneDirectoryEntry[]]@($dlcOneOne)
-$dlcPack = [Activator]::CreateInstance($packType,$true)
-$packType.GetField('Directory',$flags).SetValue($dlcPack,$dlcDir)
-$dlcList = [Activator]::CreateInstance($insertIndex.GetParameters()[0].ParameterType)
-$dlcLv = [Activator]::CreateInstance($levelType,$true)
-$levelType.GetField('Pack',$flags).SetValue($dlcLv,$dlcPack)
-$levelType.GetField('Index',$flags).SetValue($dlcLv,0)
-$dlcList.Add($dlcLv)
-Assert-BrowserCheck ($insertIndex.Invoke($null,[object[]]@(,$dlcList)) -eq 0) 'DLC packs place the unified Throne Room entry before 1-1'
+$throneCard = [Activator]::CreateInstance($levelType,$true)
+$levelType.GetField('ThroneIndices',$flags).SetValue($throneCard,$storyThrones)
+$canFav = $levelType.GetProperty('CanFavorite',$flags)
+Assert-BrowserCheck (!$canFav.GetValue($throneCard,$null) -and $canFav.GetValue($level,$null)) 'Throne Rooms cannot be favorited while regular levels can'
+
+$scoreType = $plugin.GetType('LevelBrowser.LevelScore',$true)
+$hordePct = $scoreType.GetMethod('HordePercent',$flags)
+Assert-BrowserCheck ($hordePct.Invoke($null,@(16384)) -eq 100 -and $hordePct.Invoke($null,@(8192)) -eq 50 -and $hordePct.Invoke($null,@(0)) -eq 0) 'Decode Horde unorm high scores (16384 -> 100%) to remaining health percentages'
+$healthRec = $scoreType.GetMethod('HealthRecord',$flags).Invoke($null,@(100))
+$encHealth = $scoreType.GetMethod('Encode',$flags).Invoke($healthRec,$null)
+$decHealth = $scoreType.GetMethod('Decode',$flags).Invoke($null,@($encHealth))
+Assert-BrowserCheck ($encHealth -eq 'h:100' -and $scoreType.GetField('Points',$flags).GetValue($decHealth) -eq '100%' -and $scoreType.GetField('Medals',$flags).GetValue($decHealth) -eq '') 'Horde health score encodes, decodes, and formats as percentage without stars'
 
 $matchesRound = $browserType.GetMethod('MatchesRoundToken',$flags)
 $tok = '-1:48|' + ('a' * 32)

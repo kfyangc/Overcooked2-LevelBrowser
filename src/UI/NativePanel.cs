@@ -553,7 +553,7 @@ namespace LevelBrowser
             sealed class Tile
             {
                 internal PanelGraphic photo, shade, face, heart, availability;
-                internal T17Text badge,title;
+                internal T17Text badge,title,hordeScore;
                 internal PanelGraphic[] stars=new PanelGraphic[4];
                 internal int rating;
 
@@ -561,8 +561,10 @@ namespace LevelBrowser
                 {
                     face.Fill(active?(focused?Rgb(0xffb841):Rgb(0x3284ad)):Color.white,active?(focused?Rgb(0xff872a):Deep):Ice);
                     title.color=active?Color.white:Ink;
+                    if (hordeScore) hordeScore.color=active?Color.white:Deep;
                     for (int i=0;i<4;i++)
                     {
+                        if (!stars[i]) continue;
                         bool lit=i<rating;
                         stars[i].Fill(lit?Rgb(0xffed6a):Rgb(0xc5dce8),
                             lit?Rgb(0xffb119):Rgb(0x9fc2d8));
@@ -578,7 +580,9 @@ namespace LevelBrowser
                 card.face=Face(button,CardWidth,CardHeight,18,Color.white,Ice,Rgb(0x68a4c4));
                 card.title=Require<T17Text>(t,"Title");
                 Configure(card.title,28);
-                Place(card.title.transform,15,178,153,40);
+                bool showStars=!level.IsThroneGroup && !level.IsHorde;
+                float titleWidth=level.IsThroneGroup?CardWidth-30:level.IsHorde?192:153;
+                Place(card.title.transform,15,178,titleWidth,40);
                 card.title.alignment=TextAnchor.MiddleLeft;
                 Label(card.title,level.Name);
                 card.photo=Box(t,"Kitchen",8,8,PhotoWidth,PhotoHeight,12,Color.white);
@@ -589,13 +593,22 @@ namespace LevelBrowser
                     card.badge=TextAt(t,15,52,280,80,32);
                     card.badge.color=Color.white;
                 }
-                for(int j=0;j<4;j++)
+                if (showStars)
                 {
-                    float x=174+31*j;
-                    Box(t,"StarDepth",x,186,28,28,0,new Color(.42f,.29f,.1f,.26f),null,PanelGraphic.Shape.Star);
-                    card.stars[j]=Box(t,"Star",x,184,28,28,0,Ice,null,PanelGraphic.Shape.Star);
+                    for(int j=0;j<4;j++)
+                    {
+                        float x=174+31*j;
+                        Box(t,"StarDepth",x,186,28,28,0,new Color(.42f,.29f,.1f,.26f),null,PanelGraphic.Shape.Star);
+                        card.stars[j]=Box(t,"Star",x,184,28,28,0,Ice,null,PanelGraphic.Shape.Star);
+                    }
                 }
-                card.heart=CreateHeart(t,favorite);
+                else if (level.IsHorde)
+                {
+                    card.hordeScore=TextAt(t,210,178,86,40,26);
+                    card.hordeScore.alignment=TextAnchor.MiddleRight;
+                    card.hordeScore.color=Deep;
+                }
+                if (level.CanFavorite) card.heart=CreateHeart(t,favorite);
                 return card;
             }
 
@@ -631,7 +644,7 @@ namespace LevelBrowser
                     levels.Add(button);
                     var card=CreateKitchenCard(button,level,()=>browser.Pin(level));
                     cards.Add(card);
-                    if (boundGroup==0) OriginBadge(button.transform,level);
+                    if (boundGroup==0 || !string.IsNullOrEmpty(level.Branch)) OriginBadge(button.transform,level);
                     if (level.IsDiy)
                     {
                         card.availability=Box(button.transform,"Availability",15,133,178,36,10,Ice);
@@ -652,7 +665,7 @@ namespace LevelBrowser
                 {
                     var level=bound[i];
                     var card=cards[i];
-                    PaintHeart(card.heart,browser.ActivePins.Contains(level.Key));
+                    if (card.heart) PaintHeart(card.heart,browser.ActivePins.Contains(level.Key));
                     if (level.IsDiy)
                     {
                         card.rating=Rating(level.Kitchen);
@@ -666,7 +679,9 @@ namespace LevelBrowser
                     card.photo.enabled=sprite!=null;
                     card.shade.enabled=state.Locked || sprite==null;
                     Label(card.badge,hidden?"?":state.Badge(level));
-                    card.rating=state.Stars;
+                    if (card.hordeScore)
+                        Label(card.hordeScore,browser.watching?"":browser.LocalScore(level,state.Slot,false)?.Points??"");
+                    card.rating=level.IsThroneGroup||level.IsHorde?0:state.Stars;
                     card.Highlight(i==browser.index);
                 }
                 highlighted=browser.index;
@@ -851,7 +866,7 @@ namespace LevelBrowser
                     shown=current;
                     shownRevision=drawnRevision;
                     shownPlayers=playerCount;
-                    Label(heading,current==null?Words.Get(Word.Favorites):current.Pack.Name+"  "+current.Name);
+                    Label(heading,current==null?Words.Get(Word.Favorites):current.DisplayTitle);
                     Label(note,current==null?"":state.Locked?Hint(current,state):Words.Get(Word.SharedLocalSaves));
                     bool blocked=current==null || state.Locked || b.watching;
                     PaintEnter(blocked);

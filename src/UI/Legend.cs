@@ -22,7 +22,7 @@ namespace LevelBrowser
             Texture2D keyTexture;
             bool keyFailed;
             bool TextFavorite => keyboard&&keyFailed;
-            enum Hint { None, Waiting, Host, Guest, Pin, Unpin }
+            enum Hint { None, Waiting, Host, HostSaveOnly, Guest, Pin, Unpin }
             Hint lastHint;
             bool lastKeyboard,lastCollectionBack;
             RectTransform legendBackground;
@@ -226,7 +226,8 @@ namespace LevelBrowser
                     headerFocused?Hint.None:
                     CanPinCollection?(browser.collectionPins.Contains(SelectedSet.PinKey)?Hint.Unpin:Hint.Pin):
                     browser.Target==null?Hint.None:
-                    browser.watching?Hint.Guest:Hint.Host;
+                    browser.watching?Hint.Guest:
+                    browser.Target.CanFavorite?Hint.Host:Hint.HostSaveOnly;
                 bool collectionBack=Diy&&openedSet!=null&&!browser.watching&&!browser.Frozen&&!Typing&&
                     Selected!=modeButton.gameObject&&Selected!=enterButton.gameObject;
                 bool changed=legend.text!=renderedLegend;
@@ -265,6 +266,8 @@ namespace LevelBrowser
                 else if (state==Hint.Pin||state==Hint.Unpin)
                     hint=(TextFavorite?"[F]":favoriteIcon)+" "+(state==Hint.Pin?
                         Words.Get(Word.PinCollection):Words.Get(Word.Unpin));
+                else if (state==Hint.HostSaveOnly)
+                    hint=saveIcon+" "+Words.Get(Word.ChangeSave);
                 else if (state==Hint.Host||state==Hint.Guest)
                 {
                     string first=state==Hint.Guest?Words.Get(Word.FollowingHost):

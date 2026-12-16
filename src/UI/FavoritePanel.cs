@@ -39,14 +39,15 @@ namespace LevelBrowser
 
             void OriginBadge(Transform parent,Level level)
             {
-                string origin=level.IsDiy?"DIY · "+level.DiySet.Name:level.Pack.Name;
+                string origin=level.IsDiy?"DIY · "+level.DiySet.Name:
+                    !string.IsNullOrEmpty(level.Branch)?level.Branch:level.Pack.Name;
                 var badge=Box(parent,"Source",15,15,214,37,11,level.IsDiy?Rgb(0x674c9c):Ink);
                 TextAt(badge.transform,7,0,200,37,21,origin).color=Color.white;
             }
 
             void CreateFavoriteFilters(Transform board)
             {
-                favoriteBar=Box(board,"FavoriteFilters",Left,155,Right-Left,54,14,Rgb(0xb9e4f4)).gameObject;
+                favoriteBar=Box(board,"FavoriteFilters",Left,155,Right-Left,54,14,Color.clear).gameObject;
                 var t=favoriteBar.transform;
                 emptyFavorites=TextAt(board,Left,WallTop+220,GridWidth,100,32);
                 favoriteHelp=IconLabel(emptyFavorites.transform,0,0,GridWidth,100,32,

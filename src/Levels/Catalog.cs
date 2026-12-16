@@ -18,12 +18,7 @@ namespace LevelBrowser
         internal static bool IsThroneRoom(SceneDirectoryData.SceneDirectoryEntry scene) =>
             scene != null && !scene.UseKitchenLoadingScreen && !scene.HasScoreBoundaries;
 
-        internal static int ThroneInsertIndex(List<Level> levels)
-        {
-            if (levels == null) return 0;
-            int idx = levels.FindIndex(l => l.Scene != null && l.Scene.World != SceneDirectoryData.World.Tutorial);
-            return idx < 0 ? levels.Count : idx;
-        }
+        internal static int ThroneInsertIndex(List<Level> levels) => 0;
 
         internal static string SeasonalBranchKey(SceneDirectoryData.World world)
         {
@@ -39,14 +34,14 @@ namespace LevelBrowser
             }
         }
 
-        internal static string FormatSeasonalLabel(SceneDirectoryData.World world, string label, Func<string, string> localize)
+        internal static string SeasonalBranchName(SceneDirectoryData.World world, Func<string, string> localize)
         {
             string branchKey = SeasonalBranchKey(world);
-            if (branchKey == null || localize == null) return label;
+            if (branchKey == null || localize == null) return null;
             string branch = localize(branchKey);
-            if (string.IsNullOrEmpty(branch)) return label;
+            if (string.IsNullOrEmpty(branch)) return null;
             branch = branch.Trim();
-            return branch.Length == 0 ? label : branch + " " + label;
+            return branch.Length == 0 ? null : branch;
         }
 
         static string LookupNative(string key)
@@ -94,8 +89,8 @@ namespace LevelBrowser
                         throneIndices.Add(i);
                         continue;
                     }
-                    label = FormatSeasonalLabel(scene.World, label, LookupNative);
-                    pack.Levels.Add(new Level { Pack = pack, Index = i, Name = label, Key = pack.Id + ":" + i });
+                    string branch = SeasonalBranchName(scene.World, LookupNative);
+                    pack.Levels.Add(new Level { Pack = pack, Index = i, Name = label, Branch = branch, Key = pack.Id + ":" + i });
                 }
                 if (throneIndices.Count != 0)
                 {
@@ -127,8 +122,23 @@ namespace LevelBrowser
         internal int Index;
         internal int[] ThroneIndices;
         internal bool IsThroneGroup => ThroneIndices != null && ThroneIndices.Length > 0;
+        internal bool CanFavorite => !IsThroneGroup;
+        internal bool IsHorde
+        {
+            get
+            {
+                if (IsDiy || Pack == null || Pack.Directory == null) return false;
+                var variants = Scene?.SceneVarients;
+                if (variants == null) return false;
+                for (int i = 0; i < variants.Length; i++)
+                    if (variants[i] != null && variants[i].LevelConfig is GameModes.Horde.HordeLevelConfig) return true;
+                return false;
+            }
+        }
         internal SceneDirectoryData.SceneDirectoryEntry Scene => Pack.Directory.Scenes[Index];
-        internal string Key, Name;
+        internal string Key, Name, Branch;
+        internal string FullName => string.IsNullOrEmpty(Branch) ? Name : Branch + "  " + Name;
+        internal string DisplayTitle => IsDiy ? Name : !string.IsNullOrEmpty(Branch) ? Branch + "  " + Name : Pack.Name + "  " + Name;
 
         // Matches MultiLevelMiniPortalMapNode: pick the highest unlocked Throne Room
         // for the active save, falling back to the first entry when none is unlocked.

@@ -45,12 +45,21 @@ namespace LevelBrowser
                     return true;
                 }
 
-                // Preserve the game's mandatory first scene and tutorial sequence.
+                // Preserve the game's mandatory first scene and tutorial sequence,
+                // while keeping LastLevelEntered and return tracking aligned with the browser.
                 if (session.Progress.LoadFirstScene && !save.IsLevelComplete(session.Progress.FirstSceneIndex))
                 {
-                    b.Logger.LogInfo("[Launch] Native first-scene sequence for "+level.Key);
-                    b.BeginRound(level, session.Progress.FirstSceneIndex);
-                    return true;
+                    targetIndex = session.Progress.FirstSceneIndex;
+                    targetScene = level.Pack.Directory.Scenes[targetIndex];
+                    variant = targetScene.GetSceneVarient(Players);
+                    activeMode = Kind.Campaign;
+                    if (variant == null || string.IsNullOrEmpty(variant.SceneName))
+                    {
+                        b.Logger.LogInfo("[Launch] Native first-scene sequence for "+level.Key);
+                        session.Progress.SetLastLevelEntered(targetIndex);
+                        b.BeginRound(level, targetIndex);
+                        return true;
+                    }
                 }
                 var config = new SessionConfig();
                 config.Copy(session.GameModeSessionConfig);
@@ -105,22 +114,47 @@ namespace LevelBrowser
                         b.returnKey=null;
                     return;
                 }
-                if (!b.AllSaved())
-                {
-                    b.mapPending=true;
-                    string missing=!b.AllModded() ? "compatible player plugin" :
-                        b.savedRound!=b.round ? "local save confirmation" : "remote save confirmation";
-                    b.Logger.LogInfo("[Return] Keeping original map: missing "+missing+".");
-                    if (b.AllModded()) b.mapSaveNotice=true;
-                    return;
-                }
-                b.PrepareFrontend();
-                b.Logger.LogInfo("[Return] Saves confirmed, restoring browser without map.");
-                __result = "StartScreen";
-                __0 = GameState.MainMenu;
-                __1 = GameState.NotSet;
-
+                b.RedirectMapExit(ref __result, ref __0, ref __1);
             }
+        }
+
+        // Story/Throne Room levels bypass ServerFlowControllerBase.GetNextScene and call
+        // ServerMessenger.LoadLevel(WorldMapScene, CampaignMap, ...) directly.
+        [HarmonyPatch]
+        static class RedirectMapReturn
+        {
+            static MethodBase TargetMethod() => AccessTools.Method(Messenger, "LoadLevel",
+                new[] { typeof(string), typeof(GameState), typeof(bool), typeof(GameState) });
+
+            static void Prefix(ref string __0, ref GameState __1, ref GameState __3)
+            {
+                var b = instance;
+                if (!b || !Host || b.returnKey == null || b.round == null || __1 != GameState.CampaignMap) return;
+                var session = GameUtils.GetGameSession();
+                if (!session || b.ActiveRound(session) == null || __0 != session.TypeSettings.WorldMapScene) return;
+                b.RedirectMapExit(ref __0, ref __1, ref __3);
+            }
+        }
+
+        void RedirectMapExit(ref string scene, ref GameState loadState, ref GameState endState)
+        {
+            if (!AllSaved())
+            {
+                if (!mapPending)
+                {
+                    mapPending = true;
+                    string missing = !AllModded() ? "compatible player plugin" :
+                        savedRound != round ? "local save confirmation" : "remote save confirmation";
+                    Logger.LogInfo("[Return] Keeping original map: missing " + missing + ".");
+                    if (AllModded()) mapSaveNotice = true;
+                }
+                return;
+            }
+            PrepareFrontend();
+            Logger.LogInfo("[Return] Saves confirmed, restoring browser without map.");
+            scene = "StartScreen";
+            loadState = GameState.MainMenu;
+            endState = GameState.NotSet;
         }
 
     }

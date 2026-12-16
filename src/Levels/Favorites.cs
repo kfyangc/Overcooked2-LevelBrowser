@@ -71,7 +71,7 @@ namespace LevelBrowser
             {
                 foreach (var pack in packs)
                     foreach (var level in pack.Levels)
-                        if (ActivePins.Contains(level.Key)) list.Add(level);
+                        if (level.CanFavorite && ActivePins.Contains(level.Key)) list.Add(level);
                 if (watching) return list;
                 if (DiyLibrary.Installed&&favoriteFilter!=1&&pinOrder.Exists(k=>k.StartsWith("diy:",StringComparison.Ordinal)))
                 {
@@ -106,7 +106,7 @@ namespace LevelBrowser
 
         void Pin(Level level)
         {
-            if (level==null) return;
+            if (level==null || !level.CanFavorite) return;
             TogglePin(level.Key);
             if (group==0) RefreshFavorites();
             else revision++;

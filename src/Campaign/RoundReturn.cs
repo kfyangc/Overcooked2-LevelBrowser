@@ -88,6 +88,35 @@ namespace LevelBrowser
             }
         }
 
+        [HarmonyPatch(typeof(ClientStoryLevelFlowController),"OnGameStateChanged")]
+        static class SaveOnStoryFinish
+        {
+            static bool Prefix(ClientStoryLevelFlowController __instance,Serialisable __1,ref bool ___m_isFinished)
+            {
+                var b=instance;
+                if (!b||(b.returnKey==null&&!b.guestSelection)||
+                    ((GameStateMessage)__1).m_State!=GameState.RunLevelOutro) return true;
+                var session=GameUtils.GetGameSession();
+                if (!session||session.DLC==15||!b.AllModded()) return true;
+                ___m_isFinished=true;
+                GameUtils.RequireManager<MultiplayerController>().StopSynchronisation();
+                __instance.StartCoroutine(b.CompleteStoryOutro());
+                return false;
+            }
+        }
+
+        static readonly MethodInfo ClientGameState = AccessTools.Method(
+            typeof(GameSession).Assembly.GetType("ClientMessenger", true), "GameState", new[] { typeof(GameState) });
+
+        IEnumerator CompleteStoryOutro()
+        {
+            var save=CompleteRound(EmptyRoutine());
+            while (save.MoveNext()) yield return save.Current;
+            ClientGameState.Invoke(null, new object[] { GameState.RanLevelOutro });
+        }
+
+        static IEnumerator EmptyRoutine() { yield break; }
+
         // ClientFlowControllerBase drives this iterator before reporting
         // RanLevelOutro. Finish the local write before allowing scene changes.
         IEnumerator CompleteRound(IEnumerator original)

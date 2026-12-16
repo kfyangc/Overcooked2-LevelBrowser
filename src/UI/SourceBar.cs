@@ -211,7 +211,7 @@ namespace LevelBrowser
                 {
                     if (CanPinCollection) ToggleCollection(diyCards[diyIndex]);
                     else if (Diy) ToggleKitchen(diyCards[diyIndex]);
-                    else browser.Pin(browser.Target);
+                    else if (browser.Target?.CanFavorite==true) browser.Pin(browser.Target);
                 }
             }
         }

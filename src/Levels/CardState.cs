@@ -34,7 +34,8 @@ namespace LevelBrowser
             var save = slots.Saves[slot];
             var record = save?.GetLevelProgress(level.Index);
             return new CardState {
-                Slot=slot, Total=slots.Totals[slot], Stars=Math.Max(0,Math.Min(4,record?.ScoreStars ?? 0)),
+                Slot=slot, Total=slots.Totals[slot],
+                Stars=level.IsThroneGroup||level.IsHorde?0:Math.Max(0,Math.Min(4,record?.ScoreStars ?? 0)),
                 Owned=level.Pack.Owned, Locked=!slots.Allowed(level,slot)
             };
         }
