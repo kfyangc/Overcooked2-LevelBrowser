@@ -35,7 +35,6 @@ namespace LevelBrowser
         sealed partial class NativePanel
         {
             T17Button modeButton;
-            PanelGraphic modeFill;
             Level lastModeTarget;
             int lastModePlayers;
             float refreshModeAt;

@@ -161,7 +161,7 @@ try {
         $pointer.Interfaces.InterfaceType.Name -contains 'IPointerClickHandler') 'Mouse-only actions cannot become Unity Selectables'
     $details=($panel.Methods | Where-Object Name -eq 'CreateDetails').Body.Instructions
     Assert-BrowserCheck (($details.Operand -notcontains 'HostSlot') -and ($details.Operand.Name -contains 'slotTitle') -and
-        ($details.Operand -contains 'ModeFill')) 'Host slot is a plain label and mode uses an inset focus fill'
+        ($details.Operand -notcontains 'ModeFill')) 'Host slot is a plain label and mode button uses a single face'
     $showScores=($panel.Methods | Where-Object Name -eq 'ShowScores').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($showScores -contains 'ModePalette') 'Score table headers follow the active mode color'
     $saves=($panel.Methods | Where-Object Name -in @('CreateSaveStrip','PersonalButton')).Body.Instructions

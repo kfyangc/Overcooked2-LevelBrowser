@@ -50,21 +50,18 @@ namespace LevelBrowser
                         headerFocused|=focusMode;
                         face.enabled=show;
                         shadow.enabled=show&&modeEnabled;
-                        if (modeFill) modeFill.enabled=show&&focusMode;
                         if (!show) { title.color=Ink; hover=false; return; }
-                        Color top,bottom,modeDepth,ink;
-                        ModePalette(modeKind,out top,out bottom,out modeDepth,out ink);
                         if (focusMode)
                         {
                             face.Fill(Rgb(0xffb745),Rgb(0xff8628));
                             shadow.Fill(Rust,Rust);
-                            if (modeFill) modeFill.Fill(top,bottom);
+                            title.color=Color.white;
+                            return;
                         }
-                        else
-                        {
-                            face.Fill(top,bottom);
-                            shadow.Fill(modeDepth,modeDepth);
-                        }
+                        Color top,bottom,modeDepth,ink;
+                        ModePalette(modeKind,out top,out bottom,out modeDepth,out ink);
+                        face.Fill(top,bottom);
+                        shadow.Fill(modeDepth,modeDepth);
                         title.color=ink;
                         return;
                     }

@@ -414,9 +414,6 @@ namespace LevelBrowser
                 slotTitle=TextAt(surface,1120,77,424,57,25);
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode,()=>modeEnabled);
                 modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
-                modeFill=Box(modeButton.transform,"ModeFill",4,4,266,49,24,Deep);
-                modeFill.transform.SetSiblingIndex(2);
-                modeFill.enabled=false;
             }
 
             void ShowScores(Level level)
