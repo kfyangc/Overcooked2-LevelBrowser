@@ -47,7 +47,8 @@ namespace LevelBrowser
 
                 // Preserve the game's mandatory first scene and tutorial sequence,
                 // while keeping LastLevelEntered and return tracking aligned with the browser.
-                if (session.Progress.LoadFirstScene && !save.IsLevelComplete(session.Progress.FirstSceneIndex))
+                if (session.Progress.LoadFirstScene && !save.IsLevelComplete(session.Progress.FirstSceneIndex) &&
+                    !Slots.StoryGate(level.Pack.Directory, session.Progress.FirstSceneIndex, targetIndex))
                 {
                     targetIndex = session.Progress.FirstSceneIndex;
                     targetScene = level.Pack.Directory.Scenes[targetIndex];

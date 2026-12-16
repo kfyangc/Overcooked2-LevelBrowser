@@ -166,10 +166,10 @@ namespace LevelBrowser
             if (index == pack.First) return true;
             var scene = pack.Directory.Scenes[index];
             if (!progress.Purchased && save.GetStarTotal() < scene.StarCost) return false;
-            return Chain(pack.Directory, save, index, new HashSet<int>());
+            return Chain(pack.Directory, save, index, new HashSet<int>(), true);
         }
 
-        static bool Chain(SceneDirectoryData directory, Data save, int index, HashSet<int> seen)
+        static bool Chain(SceneDirectoryData directory, Data save, int index, HashSet<int> seen, bool allowGate = false)
         {
             if (!seen.Add(index)) return false;
             var scene = directory.Scenes[index];
@@ -180,10 +180,53 @@ namespace LevelBrowser
                 root = false;
                 if (parent < 0 || parent >= directory.Scenes.Length) continue;
                 var previous = save.GetLevelProgress(parent);
-                if (previous.Completed && (!scene.IsHidden || previous.ObjectivesCompleted) &&
+                // Only the immediate story gate may be pending. Its kitchen prerequisites
+                // must already be complete, even when previewing a different save.
+                if ((previous.Completed || (allowGate && StoryGate(directory, parent, index))) &&
+                    (!scene.IsHidden || previous.ObjectivesCompleted) &&
                     Chain(directory, save, parent, seen)) return true;
             }
             return root && !scene.IsHidden;
+        }
+
+        static bool StoryRoom(SceneDirectoryData.SceneDirectoryEntry room) =>
+            Pack.IsThroneRoom(room) && room.ActuallyAllowed && !room.IsHidden && room.StarCost == 0 &&
+            room.Label != null && room.Label.Contains("ThroneRoom");
+
+        internal static bool StoryGate(SceneDirectoryData directory, int room, int kitchen)
+        {
+            var scenes = directory.Scenes;
+            if (room < 0 || room >= scenes.Length || kitchen < 0 || kitchen >= scenes.Length ||
+                !StoryRoom(scenes[room])) return false;
+            var next = scenes[kitchen];
+            return next != null && next.ActuallyAllowed && next.HasScoreBoundaries && !next.IsHidden &&
+                Array.IndexOf(next.PreviousEntriesToUnlock, room) >= 0;
+        }
+
+        internal static int PendingRoom(SceneDirectoryData directory, Data save, int kitchen)
+        {
+            var scenes = directory.Scenes;
+            if (save == null || kitchen < 0 || kitchen >= scenes.Length ||
+                !scenes[kitchen].HasScoreBoundaries || !save.IsLevelComplete(kitchen)) return -1;
+            for (int i = 0; i < scenes.Length; i++)
+            {
+                var room = scenes[i];
+                if (!StoryRoom(room) || save.IsLevelComplete(i)) continue;
+                // DLC openings and existing saves may still lack the incoming room.
+                // DLC finales are themselves the New Game+ chain end.
+                bool followsKitchen = Array.IndexOf(room.PreviousEntriesToUnlock, kitchen) >= 0;
+                if (!StoryGate(directory, i, kitchen) &&
+                    !(followsKitchen && (room.LevelChainEnd || OpensKitchen(directory, i)))) continue;
+                if (Chain(directory, save, i, new HashSet<int>())) return i;
+            }
+            return -1;
+        }
+
+        static bool OpensKitchen(SceneDirectoryData directory, int room)
+        {
+            for (int i = 0; i < directory.Scenes.Length; i++)
+                if (StoryGate(directory, room, i)) return true;
+            return false;
         }
 
         internal bool Allowed(Level level, int slot = -1)

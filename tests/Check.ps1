@@ -842,6 +842,53 @@ Assert-BrowserCheck (Test-BrowserLevel 2) 'Hidden objective complete'
 Assert-BrowserCheck (!(Test-BrowserLevel 3)) 'Self dependency'
 $data.Levels[3].Completed = $true
 Assert-BrowserCheck (Test-BrowserLevel 3) 'Replay completed level'
+
+# Kitchen 0 -> story 3 -> kitchen 1 -> kitchen 2 -> ending 4.
+$story = [Runtime.Serialization.FormatterServices]::GetUninitializedObject([SceneDirectoryData])
+$story.Scenes = @(1..5 | ForEach-Object { [SceneDirectoryData+SceneDirectoryEntry]::new() })
+foreach ($i in 3,4) {
+    $story.Scenes[$i].Label = "Text.Menu.ThroneRoom0$i"
+    $story.Scenes[$i].UseKitchenLoadingScreen = $false
+    $story.Scenes[$i].HasScoreBoundaries = $false
+}
+$story.Scenes[3].PreviousEntriesToUnlock = @(0)
+$story.Scenes[1].PreviousEntriesToUnlock = @(3)
+$story.Scenes[1].StarCost = 3
+$story.Scenes[2].PreviousEntriesToUnlock = @(1)
+$story.Scenes[4].PreviousEntriesToUnlock = @(2)
+$storyData = [GameProgress+GameProgressData]::new()
+$storyData.FillOut($story)
+$storyPack = [Activator]::CreateInstance($pack.GetType(),$true)
+$pack.GetType().GetField('Directory',$flags).SetValue($storyPack,$story)
+$gateCheck = $plugin.GetType('LevelBrowser.Slots').GetMethod('CanPlayIndex',$flags)
+$pendingRoom = $plugin.GetType('LevelBrowser.Slots').GetMethod('PendingRoom',$flags)
+function Test-StoryKitchen { $gateCheck.Invoke($null,@($storyPack,1,$storyData)) }
+function Get-PendingStoryRoom([int]$Index) { $pendingRoom.Invoke($null,@($story,$storyData,$Index)) }
+Assert-BrowserCheck ((Get-PendingStoryRoom 0) -eq -1) 'No room after an incomplete kitchen'
+$storyData.Levels[0].Completed = $true
+Assert-BrowserCheck ((Get-PendingStoryRoom 0) -eq 3) 'Kitchen clear advances its connecting room'
+Assert-BrowserCheck (!(Test-StoryKitchen)) 'Story shortcut still requires stars'
+$storyData.Levels[0].ScoreStars = 3
+Assert-BrowserCheck ((Test-StoryKitchen) -and !$storyData.Levels[3].Completed) 'Pending room permits preview without save mutation'
+$story.Scenes[1].IsHidden = $true
+Assert-BrowserCheck (!(Test-StoryKitchen)) 'Hidden objectives cannot use story shortcut'
+$story.Scenes[1].IsHidden = $false
+$story.Scenes[1].StarCost = 0
+$storyData.Levels[0].Completed = $false
+Assert-BrowserCheck (!(Test-StoryKitchen)) 'Missing previous kitchen blocks the shortcut'
+$storyData.Levels[1].Completed = $true
+Assert-BrowserCheck ((Get-PendingStoryRoom 1) -eq -1) 'Guest missing a prerequisite does not gain the host room'
+$story.Scenes[3].PreviousEntriesToUnlock = @()
+$storyData.Levels[1].Completed = $false
+Assert-BrowserCheck (Test-StoryKitchen) 'DLC opening permits first kitchen on a new slot'
+$storyData.Levels[1].Completed = $true
+Assert-BrowserCheck ((Get-PendingStoryRoom 1) -eq 3) 'First clear records DLC opening'
+$storyData.Levels[3].Completed = $true
+Assert-BrowserCheck ((Get-PendingStoryRoom 1) -eq -1) 'Completed room is not recorded twice'
+$storyData.Levels[2].Completed = $true
+Assert-BrowserCheck ((Get-PendingStoryRoom 2) -eq -1) 'Optional story ending remains manual'
+$story.Scenes[4].LevelChainEnd = $true
+Assert-BrowserCheck ((Get-PendingStoryRoom 2) -eq 4) 'DLC finale completes the New Game Plus chain'
 $wordType = $plugin.GetType('Word',$true)
 $wordsType = $plugin.GetType('Words',$true)
 $translations = $wordsType.GetField('Rows',$flags).GetValue($null)

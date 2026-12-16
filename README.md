@@ -14,6 +14,7 @@ Browse the campaign, DLC and custom kitchens in *Overcooked! 2*, compare progres
 ## Features
 
 - **Pick a kitchen by its preview.** Browse official campaigns and DIY sets, check star requirements and see what unlocks a hidden kitchen. Reaching a star threshold never spends stars.
+- **Throne Rooms.** Clearing a kitchen in normal mode through LevelBrowser records the connecting Throne Room in the active save. In DLC campaigns this includes the opening after the first clear and the finale required for New Game+. The base campaign ending remains manual. Use the Throne Room card to watch the latest available scene.
 - **Keep favorite levels together.** Mix official and DIY levels in one list. Pin whole DIY sets to the top of the DIY library without adding them to favorites. Search by level, set or author.
 - **Compare saves.** See each participating player's scores and stars across three slots. In Survival, compare best times instead. The DIY library shows the host's total stars across installed sets, then the selected set's total when you open it.
 - **Play together.** Follow the host, browse independently or suggest a level. Check which DIY sets and mod versions your teammates have before starting.
