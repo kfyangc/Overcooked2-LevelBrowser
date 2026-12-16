@@ -943,8 +943,10 @@ Assert-BrowserCheck ($null -eq $decVer.Invoke($null,@('bad'))) 'Reject malformed
 $displayVersion = $plugin.GetType('LevelBrowser.Browser').GetField('DisplayVersion',$flags).GetRawConstantValue()
 $product = $plugin.GetCustomAttributes([Reflection.AssemblyInformationalVersionAttribute],$false)[0].InformationalVersion
 Assert-BrowserCheck ($displayVersion -ceq $product) 'Browser display version matches DLL product version'
-$decoded = $decVer.Invoke($null,@('5.4.23.2|0.11.1|-|1.10.1|?|0.9.0-beta.1'))
-Assert-BrowserCheck ($decoded[5] -ceq '0.9.0-beta.1') 'Preserve the LevelBrowser beta label on remote clients'
+$displayVersion=$plugin.GetType('LevelBrowser.Browser').GetField('DisplayVersion',$flags).GetRawConstantValue()
+Assert-BrowserCheck ($displayVersion -ceq [Diagnostics.FileVersionInfo]::GetVersionInfo($plugin.Location).ProductVersion) 'Display version matches the DLL product version'
+$decoded = $decVer.Invoke($null,@("5.4.23.2|0.11.1|-|1.10.1|?|$displayVersion"))
+Assert-BrowserCheck ($decoded[5] -ceq $displayVersion) 'Preserve the LevelBrowser beta label on remote clients'
 
 $idType = $plugin.GetType('LevelBrowser.DiyMapIdentity',$true)
 $entryType = $plugin.GetType('LevelBrowser.DiyCatalogEntry',$true)
