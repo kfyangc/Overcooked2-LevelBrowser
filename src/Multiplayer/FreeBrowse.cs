@@ -70,9 +70,15 @@ namespace LevelBrowser
             string view=SteamMatchmaking.GetLobbyMemberData(lobby,owner,ViewKey);
             string state=SteamMatchmaking.GetLobbyMemberData(lobby,owner,BrowseKey);
             canBrowse=state!=null&&state.Length==1&&state[0]>='0'&&state[0]<='2';
-            if (guestPickerOpen||!Owner||!Owner.isActiveAndEnabled||(!mapRoot&&!FrontendReady)||
-                (!canBrowse&&string.IsNullOrEmpty(view))||(view!=null&&view.Length>8000))
-            { LeaveView(); return; }
+            string blocked=guestPickerOpen?"picker":!Owner?"missing-menu":!Owner.isActiveAndEnabled?"inactive-menu":
+                !mapRoot&&!FrontendReady?"frontend":!canBrowse&&string.IsNullOrEmpty(view)?"no-view":
+                view!=null&&view.Length>8000?"oversize":null;
+            if (blocked!=null)
+            {
+                TraceLobby(owner,blocked);
+                LeaveView();
+                return;
+            }
             latestView=view??"";
             if (canBrowse)
             {
@@ -81,12 +87,18 @@ namespace LevelBrowser
             }
             var requestData=SteamMatchmaking.GetLobbyMemberData(lobby,owner,RequestKey);
             if (freeBrowse&&(!canBrowse||!string.IsNullOrEmpty(requestData))) ResumeFollow();
-            if (freeBrowse||latestView==seenView&&visible) return;
+            if (freeBrowse||latestView==seenView&&visible)
+            {
+                TraceLobby(owner,freeBrowse?"free":"following");
+                return;
+            }
             if (latestView.Length==0||!Follow(latestView))
             {
+                TraceLobby(owner,latestView.Length==0?"empty-view":"invalid-view");
                 if (canBrowse) FollowUnavailable();
                 else LeaveView();
             }
+            else TraceLobby(owner,visible?"following":"show-failed");
         }
 
         // Answer each peer's current kitchen independently of our own cursor.

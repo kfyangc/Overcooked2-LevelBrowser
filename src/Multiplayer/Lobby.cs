@@ -86,6 +86,7 @@ namespace LevelBrowser
                 var id = steam == null ? default(CSteamID) : (CSteamID)Room.GetValue(steam);
                 if (id != lobby)
                 {
+                    lastLobbyTrace=null;
                     LeaveView();
                     guestSelection=false;
                     guestPickerOpen=guestAuto=false;
@@ -100,7 +101,12 @@ namespace LevelBrowser
                     ResetTeam();
                     sentBrowse=null;
                 }
-                if (!HasLobby) { if (preparing) SyncPlan(); return; }
+                if (!HasLobby)
+                {
+                    TraceLobby(default(CSteamID),steam==null?"no-coordinator":"no-lobby");
+                    if (preparing) SyncPlan();
+                    return;
+                }
                 Publish(CapabilityKey, PlanCapability, ref sentCapability);
                 Publish(PrereqKey, DiyLibrary.EncodeLocalVersions(DiyLibrary.LocalVersions(DisplayVersion)), ref sentPrereq);
                 SyncDiyCatalog();
@@ -118,6 +124,7 @@ namespace LevelBrowser
                             string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + EncodeCards();
                     }
                     Publish(ViewKey,view,ref sentView);
+                    TraceLobby(owner,visible?"publishing":"idle");
                 }
                 else ReceiveView(owner);
                 SyncTeam(owner);
