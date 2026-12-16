@@ -63,10 +63,10 @@ namespace LevelBrowser
         readonly MethodInfo capture, read, getScores, scoreKey, resolve;
         readonly PropertyInfo players;
         object[] snapshot=new object[0];
+        bool? lastChinese;
 
         internal static bool Installed => Chainloader.PluginInfos.ContainsKey("dev.gua.overcooked.diylevel");
-        internal static string Local(string zh,string en) => (int)Localization.GetLanguage()==8?zh:en;
-        static string Name(string zh,string en) => string.IsNullOrEmpty(zh)?en:string.IsNullOrEmpty(en)?zh:Local(zh,en);
+        static string Name(string zh,string en) => string.IsNullOrEmpty(zh)?en:string.IsNullOrEmpty(en)?zh:Words.IsChinese?zh:en;
 
         static object Field(object obj,string key) => AccessTools.Field(obj.GetType(),key).GetValue(obj);
         static object Property(object obj,string key) => AccessTools.Property(obj.GetType(),key).GetValue(obj,null);
@@ -103,16 +103,18 @@ namespace LevelBrowser
 
         internal bool Refresh()
         {
+            Words.Refresh();
             var raw=catalog.GetValue(null) as IList;
             int count=raw==null?0:raw.Count;
             var next=new object[count];
-            bool changed=count!=snapshot.Length;
+            bool changed=count!=snapshot.Length||lastChinese!=Words.IsChinese;
             for (int i=0;i<count;i++)
             {
                 next[i]=Property(raw[i],"Value");
                 changed|=i>=snapshot.Length||!ReferenceEquals(next[i],snapshot[i]);
             }
             if (!changed) return false;
+            lastChinese=Words.IsChinese;
             Sets.Clear();
             foreach (var set in next)
             {
@@ -280,7 +282,7 @@ namespace LevelBrowser
 
         internal Report Check(Collection group,object context,int remoteCount,bool launching=false)
         {
-            if (remoteCount==0&&context==null) return new Report {Status=Local("本地","Local"),Details="1P   "+group.Version};
+            if (remoteCount==0&&context==null) return new Report {Status=Words.Get(Word.FilterLocal),Details="1P   "+group.Version};
             int reported=0, observed=0;
             var details=new List<string>();
             string missing=null, mismatch=null, waiting=null;
@@ -289,22 +291,22 @@ namespace LevelBrowser
                 foreach (var slot in (Array)Field(context,"Slots"))
                 {
                     string id=((int)Field(slot,"Slot")+1)+"P  ";
-                    if ((bool)Field(slot,"IsLocal")) { details.Add(id+(group.Items.Count==0?Local("未安装","Missing"):group.Version)); continue; }
+                    if ((bool)Field(slot,"IsLocal")) { details.Add(id+(group.Items.Count==0?Words.Get(Word.Missing):group.Version)); continue; }
                     observed++;
                     var presence=resolve.Invoke(null,new[]{Field(slot,"Catalog"),group.Identity});
                     string state=Property(presence,"State").ToString();
                     string version=(string)Property(presence,"Version");
                     string value=version;
-                    if (state=="Missing") missing=id+(value=Local("缺少关卡集","Missing"));
-                    else if (state=="Loading") waiting=id+(value=Local("同步中","Syncing"));
+                    if (state=="Missing") missing=id+(value=Words.Get(Word.MissingCollection));
+                    else if (state=="Loading") waiting=id+(value=Words.Get(Word.Syncing));
                     else if (state=="Loaded")
                     {
                         reported++;
-                        if (version!=group.Version||version=="") mismatch=id+Local("版本不同","Version mismatch");
+                        if (version!=group.Version||version=="") mismatch=id+Words.Get(Word.VersionMismatch);
                     }
                     else if (state=="MultipleVersions"||state=="VersionUnknown")
-                        mismatch=id+(value=Local("版本异常","Check version"));
-                    else value=Local("未确认","Unknown");
+                        mismatch=id+(value=Words.Get(Word.CheckVersion));
+                    else value=Words.Get(Word.Unknown);
                     details.Add(id+value);
                 }
             }
@@ -314,8 +316,8 @@ namespace LevelBrowser
             bool warn=filter!=1||decision=="VersionMismatch"||decision=="Damaged";
             return new Report {Blocked=blocked,Warn=warn,Details=string.Join("\n",details.ToArray()),
                 Filter=filter,
-                Status=missing??waiting??mismatch??(blocked?Local("尚未就绪","Not ready"):
-                    warn?Local("待确认","Unverified"):remoteCount==0?Local("本地","Local"):Local("全员可玩","Ready"))};
+                Status=missing??waiting??mismatch??(blocked?Words.Get(Word.NotReady):
+                    warn?Words.Get(Word.FilterUnverified):remoteCount==0?Words.Get(Word.FilterLocal):Words.Get(Word.FilterReady))};
         }
     }
 }

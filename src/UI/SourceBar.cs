@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using static LevelBrowser.DiyLibrary;
 
 namespace LevelBrowser
 {
@@ -69,7 +68,7 @@ namespace LevelBrowser
             void CreateGroups(Transform board)
             {
                 int count=HasDiy?3:2;
-                var labels=new[]{Local("我的收藏","Favorites"),Words.Get(0),Local("DIY 关卡","DIY")};
+                var labels=new[]{Words.Get(Word.MyFavorites),Words.Get(Word.OfficialLevels),Words.Get(Word.DiyLevels)};
                 float width=(1104-596-12*(count-1))/(float)count;
                 for(int i=0;i<count;i++)
                 {

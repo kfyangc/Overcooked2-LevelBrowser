@@ -16,12 +16,13 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.39")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.40")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
         readonly Harmony hooks = new Harmony("oc2.levelbrowser");
         FrontendRootMenu root;
+        T17Text entryLabel;
         int rootShown;
         float reportWaitAt;
         bool FrontendReady => root && root.isActiveAndEnabled && T17FrontendFlow.Instance &&
@@ -107,10 +108,12 @@ namespace LevelBrowser
             }
         }
 
+        static string EntryText() => DiyLibrary.Installed ? Words.Get(Word.Kitchens) : Words.Get(Word.OfficialLevels);
+
         void InstallEntry()
         {
             Words.Refresh();
-            string label=DiyLibrary.Installed?DiyLibrary.Local("厨房速选","Kitchens"):Words.Get(0);
+            string label=EntryText();
             foreach (var options in root.GetComponentsInChildren<FrontendCampaignTabOptions>(true))
             {
                 var parent = options.transform.Find("4Options") as RectTransform;
@@ -118,7 +121,8 @@ namespace LevelBrowser
                 var existing = parent.Find("LevelBrowserEntry");
                 if (existing)
                 {
-                    existing.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(label);
+                    entryLabel = existing.GetComponentInChildren<T17Text>(true);
+                    entryLabel.SetNonLocalizedText(label);
                     return;
                 }
                 var source = parent.Find("Load Game");
@@ -129,7 +133,8 @@ namespace LevelBrowser
                 clone.name = "LevelBrowserEntry";
                 clone.onClick = new Button.ButtonClickedEvent();
                 clone.onClick.AddListener(() => Open());
-                clone.GetComponentInChildren<T17Text>(true).SetNonLocalizedText(label);
+                entryLabel = clone.GetComponentInChildren<T17Text>(true);
+                entryLabel.SetNonLocalizedText(label);
                 // TicketNumber is a decorative footer below the final menu option.
                 var footer=parent.Find("TicketNumber");
                 if (footer) clone.transform.SetSiblingIndex(footer.GetSiblingIndex());
@@ -242,6 +247,7 @@ namespace LevelBrowser
             if (mapLaunching) return;
             if (!visible)
             {
+                if (entryLabel && Words.Refresh()) entryLabel.SetNonLocalizedText(EntryText());
                 if (mapRoot) return;
                 if (returning)
                 {

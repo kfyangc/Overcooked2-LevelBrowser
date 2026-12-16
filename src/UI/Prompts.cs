@@ -1,7 +1,6 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
-using static LevelBrowser.DiyLibrary;
 
 namespace LevelBrowser
 {
@@ -61,12 +60,12 @@ namespace LevelBrowser
 
             void CreatePrompts(Transform board)
             {
-                var exit=CreatePrompt(board,"ExitPrompt",Local("退出选关？","Exit browser?"),188,out exitPrompt);
-                leave=Option(exit,"Exit",Local("退出","Exit"),42,94,258,browser.ExitBrowser);
-                exitCancel=Option(exit,"Cancel",Local("取消","Cancel"),320,94,258,DismissPrompt);
+                var exit=CreatePrompt(board,"ExitPrompt",Words.Get(Word.ExitBrowserTitle),188,out exitPrompt);
+                leave=Option(exit,"Exit",Words.Get(Word.Exit),42,94,258,browser.ExitBrowser);
+                exitCancel=Option(exit,"Cancel",Words.Get(Word.Cancel),320,94,258,DismissPrompt);
                 LinkOptions(new[]{leave,exitCancel},true);
 
-                var saves=CreatePrompt(board,"SavePrompt",Local("选择存档","Choose save"),445,out slotPrompt);
+                var saves=CreatePrompt(board,"SavePrompt",Words.Get(Word.ChooseSave),445,out slotPrompt);
                 slotContext=TextAt(saves,26,74,568,38,22);
                 for(int i=0;i<3;i++)
                 {
@@ -75,7 +74,7 @@ namespace LevelBrowser
                         ()=>SubmitSlot(slot),()=>currentSlot==slot);
                     slotLabels[i]=Require<T17Text>(slotOptions[i].transform,"Title");
                 }
-                slotOptions[3]=Option(saves,"Cancel",Local("取消","Cancel"),181,351,258,DismissPrompt);
+                slotOptions[3]=Option(saves,"Cancel",Words.Get(Word.Cancel),181,351,258,DismissPrompt);
                 LinkOptions(slotOptions,false);
             }
 
@@ -125,19 +124,19 @@ namespace LevelBrowser
                 currentSlot=browser.LocalSlot(level.StorageId);
                 bool survival=browser.Survival(level);
                 Label(slotContext,level.Name+"   ·   "+(startAfterApproval?
-                    Local("选档后开始","Choose to play"):Local("本机存档","Local saves")));
+                    Words.Get(Word.ChooseToPlay):Words.Get(Word.LocalSaves)));
                 for(int i=0;i<3;i++)
                 {
                     bool empty=browser.Empty(level,i);
                     bool readable=empty||level.IsDiy||browser.GetSlots(level.Pack).Saves[i]!=null;
                     slotOptions[i].interactable=readable;
                     var score=empty||!readable?null:browser.LocalScore(level,i,survival);
-                    string detail=!readable?Local("不可读取","Unreadable"):
-                        empty?Local("空档 · 新建","Empty · Create"):
+                    string detail=!readable?Words.Get(Word.Unreadable):
+                        empty?Words.Get(Word.EmptyCreate):
                         survival?score?.Points??"—":
-                        score==null?Local("暂无成绩","No score"):score.Points+"   "+score.Medals;
-                    string current=i==currentSlot?Local("  (当前)","  (Current)"):"";
-                    Label(slotLabels[i],Words.Get(4)+" "+(i+1)+current+"      "+detail);
+                        score==null?Words.Get(Word.NoScore):score.Points+"   "+score.Medals;
+                    string current=i==currentSlot?"  ("+Words.Get(Word.Current)+")":"";
+                    Label(slotLabels[i],Words.Get(Word.Save)+" "+(i+1)+current+"      "+detail);
                 }
                 int slot=preferred<0?currentSlot:preferred;
                 int initial=InitialSaveOption(slot,slot>=0&&slot<3&&slotOptions[slot].interactable);

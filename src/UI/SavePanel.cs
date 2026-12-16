@@ -1,7 +1,6 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using static LevelBrowser.DiyLibrary;
 
 namespace LevelBrowser
 {
@@ -110,7 +109,7 @@ namespace LevelBrowser
                 mine=TextAt(t,4,0,182,56,22);
                 var change=Box(t,"Change",191,0,199,56,12,Rgb(0x108778));
                 IconLabel(change.transform,2,0,195,56,22,
-                    Key(ControlPadInput.Button.Y,30)+" "+Local("切换存档","Change save")).color=Color.white;
+                    Key(ControlPadInput.Button.Y,30)+" "+Words.Get(Word.ChangeSave)).color=Color.white;
                 PersonalButton(change,()=>OpenSlots(false));
                 status=TextAt(parent,14,534,394,50,20);
             }
@@ -129,15 +128,15 @@ namespace LevelBrowser
                 int dlc=level.StorageId,slot=b.LocalSlot(dlc);
                 if (b.watching&&CurrentCard&&Selected!=CurrentCard.gameObject) FocusCard();
                 bool approved=b.Approved(level);
-                Label(mine,Local("本机存档 ","My save ")+(slot+1));
+                Label(mine,Words.Format(Word.MySave,slot+1));
                 string summary="";
                 for(int p=0;p<4;p++)
                 {
                     bool local=LocalColumn(p);
                     int picked=local?slot:b.peerSlots[p];
                     if (p<Players)
-                        summary+=(p+1)+"P "+(picked<0?(b.waitingFor==p+1?Local("未同步","Sync?"):Local("原版","Native")):
-                            (local?approved:b.peersReady[p])?Local("就绪","OK"):Local("待定","…"))+"  ";
+                        summary+=(p+1)+"P "+(picked<0?(b.waitingFor==p+1?Words.Get(Word.PeerUnsynced):Words.Get(Word.PeerNative)):
+                            (local?approved:b.peersReady[p])?Words.Get(Word.PeerReady):Words.Get(Word.PeerPending))+"  ";
                     for(int s=0;s<3;s++)
                     {
                         var tile=tiles[p+1,s+1];
@@ -147,12 +146,12 @@ namespace LevelBrowser
                     }
                 }
                 Label(status,summary.TrimEnd());
-                string unavailable=level.IsDiy?diyBlock:b.Card(level).Locked?Words.Get(2):null;
-                if (b.preparing) Label(enterTitle,b.waitingFor==0?Local("正在准备","Preparing"):
-                    Local("等待 ","Waiting for ")+b.waitingFor+"P · "+Local("B 取消","B Cancel"));
-                else if (b.watching) Label(enterTitle,b.SlotSubmitted?Local("已准备，等待房主","Ready · Waiting"):
-                    !approved?Local("请确认自己的存档","Confirm your slot"):Local("跟随房主","Following host"));
-                else Label(enterTitle,!approved?Local("选择存档","Choose save"):unavailable??Words.Get(7));
+                string unavailable=level.IsDiy?diyBlock:b.Card(level).Locked?Words.Get(Word.Locked):null;
+                if (b.preparing) Label(enterTitle,b.waitingFor==0?Words.Get(Word.Preparing):
+                    Words.Format(Word.WaitingForPlayerCancel,b.waitingFor));
+                else if (b.watching) Label(enterTitle,b.SlotSubmitted?Words.Get(Word.ReadyWaiting):
+                    !approved?Words.Get(Word.ConfirmYourSlot):Words.Get(Word.FollowingHost));
+                else Label(enterTitle,!approved?Words.Get(Word.ChooseSave):unavailable??Words.Get(Word.Select));
                 PaintEnter(b.preparing||b.watching||(approved&&unavailable!=null));
             }
         }

@@ -233,7 +233,7 @@ namespace LevelBrowser
                 {
                     warning=detail;
                     warningUntil=Time.unscaledTime+5;
-                    Label(note,report.Status+Local(" · 再次确认继续"," · Confirm again"));
+                    Label(note,Words.Format(Word.ConfirmAgain,report.Status));
                     return false;
                 }
                 warning=null;
@@ -269,12 +269,10 @@ namespace LevelBrowser
             {
                 int remote=RemotePlayers();
                 if (remote==0) filter=0;
-                var labels=Local("本地|全员可玩|缺包|版本异常|待确认|队友独有",
-                    "Local|Ready|Missing|Version|Unverified|Team only").Split('|');
                 bool canFilter=remote>0;
                 if (ButtonOf(filterTitle).activeSelf!=canFilter) dirtyGrid=true;
                 ButtonOf(filterTitle).SetActive(canFilter);
-                Label(filterTitle,labels[filter]);
+                Label(filterTitle,Words.Get(Word.FilterLocal+filter));
                 var context=library.Sets.Count==0?null:library.Context(library.Sets[0]);
                 displayed.Clear();
                 if (filter==5)
@@ -282,7 +280,7 @@ namespace LevelBrowser
                     foreach (var set in library.Remote())
                     {
                         var r=library.Check(set,context,remote);
-                        r.Status=labels[5];
+                        r.Status=Words.Get(Word.FilterTeamOnly);
                         r.Blocked=true;
                         set.Availability=r;
                         displayed.Add(set);
@@ -363,7 +361,7 @@ namespace LevelBrowser
                     c.counter=TextAt(pill.transform,3,0,114,34,19);
                     c.counter.color=Color.white;
                 }
-                else TextAt(t,15,55,280,55,28,Local("仅队友安装","Team only")).color=Color.white;
+                else TextAt(t,15,55,280,55,28,Words.Get(Word.TeamOnlyCard)).color=Color.white;
                 c.strip=Box(t,"Status",7,186,296,28,9,Ice);
                 c.status=TextAt(c.strip.transform,3,0,290,28,19);
             }
@@ -378,8 +376,8 @@ namespace LevelBrowser
                 }
                 if (!c.counter) return;
                 int total=c.set.Items.Count;
-                Label(c.counter,libraryQuery.Length==0?total+Local(" 关"," levels"):
-                    c.set.Search(libraryQuery).Count+" / "+total+Local(" 关"," levels"));
+                Label(c.counter,libraryQuery.Length==0?Words.Format(Word.LevelCount,total):
+                    Words.Format(Word.LevelRatio,c.set.Search(libraryQuery).Count,total));
             }
 
             void RebuildDiy()
@@ -407,16 +405,15 @@ namespace LevelBrowser
                 ButtonOf(filterTitle).SetActive(stack&&RemotePlayers()>0);
                 float start=ButtonOf(filterTitle).activeSelf?290:10;
                 Place(summary.transform,start,0,SearchX-Left-20-start,55);
-                Label(searchHint,stack?Local("搜索关卡、关卡集或作者","Search levels, packs or authors"):
-                    Local("搜索当前关卡集","Search this collection"));
+                Label(searchHint,stack?Words.Get(Word.SearchLibraryHint):Words.Get(Word.SearchCollectionHint));
                 if (!editing) search.text=stack?libraryQuery:kitchenQuery;
                 Label(searchCaption,search.text.Length==0?searchHint.text:search.text);
                 var items=stack?null:openedSet.Search(kitchenQuery);
                 int count=stack?displayed.Count:items.Count;
                 if (!stack)
                 {
-                    string amount=kitchenQuery.Length==0?Local("共 "+count+" 关",count+" levels"):
-                        Local("匹配 "+count+" / "+openedSet.Items.Count+" 关",count+" / "+openedSet.Items.Count+" levels");
+                    string amount=kitchenQuery.Length==0?Words.Format(Word.TotalLevels,count):
+                        Words.Format(Word.MatchedLevels,count,openedSet.Items.Count);
                     Label(summary,openedSet.Name+"   ·   "+amount);
                 }
                 diyIndex=stack?Mathf.Clamp(setIndex,0,Math.Max(0,count-1)):0;
@@ -469,8 +466,8 @@ namespace LevelBrowser
                 if (count==0)
                 {
                     Label(heading,"DIY");
-                    Label(note,!stack?Local("没有匹配的关卡","No matching levels"):
-                        filter==0&&library.Sets.Count==0?Local("等待 DIYLevel 加载关卡集","Waiting for DIYLevel"):Local("没有匹配的关卡集","No matching collections"));
+                    Label(note,!stack?Words.Get(Word.NoMatchingLevels):
+                        filter==0&&library.Sets.Count==0?Words.Get(Word.WaitingForDiyLevel):Words.Get(Word.NoMatchingCollections));
                     if (!stack) foreach(var tile in tiles) tile.gameObject.SetActive(false);
                     if (stack) Label(summary,"");
                     Label(enterTitle,"");
@@ -509,7 +506,7 @@ namespace LevelBrowser
                     c.title.color=i==diyIndex?Color.white:Ink;
                 }
                 if (SelectedSet==null) return;
-                if (openedSet==null) Label(summary,Local("关卡集","Collections")+"    "+(diyIndex+1)+" / "+diyCards.Count);
+                if (openedSet==null) Label(summary,Words.Get(Word.Collections)+"    "+(diyIndex+1)+" / "+diyCards.Count);
             }
 
             static int RemotePlayers()
@@ -537,10 +534,10 @@ namespace LevelBrowser
                         PaintAvailability(c.strip,c.status,r);
                     }
                     Label(heading,set.Name);
-                    string info=set.Author+(active.item==null?"":"    v"+set.Version+"    "+set.Items.Count+Local(" 关"," levels"));
+                    string info=set.Author+(active.item==null?"":"    v"+set.Version+"    "+Words.Format(Word.LevelCount,set.Items.Count));
                     if (RemotePlayers()>0) info+="\n"+report.Details.Replace("\n","    ");
                     Label(note,info);
-                    Label(enterTitle,active.item==null?Local("房主未安装","Host missing"):Local("浏览关卡","Browse levels"));
+                    Label(enterTitle,active.item==null?Words.Get(Word.HostMissing):Words.Get(Word.BrowseLevels));
                 }
                 else
                 {
@@ -556,7 +553,7 @@ namespace LevelBrowser
                 {
                     string hint=level.DiySet.Name+"  ·  "+report.Status;
                     if (!browser.watching&&(library.Modes==null||!library.Modes.Available))
-                        hint+=Local("  ·  切换模式需体验优化","  ·  Modes require Experience");
+                        hint+="  ·  "+Words.Get(Word.ModesRequireExperience);
                     Label(note,hint);
                 }
                 diyBlock=report.Blocked?report.Status:null;

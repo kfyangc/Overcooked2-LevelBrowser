@@ -40,8 +40,10 @@ namespace LevelBrowser
             {
                 packs=Pack.Read(T17FrontendFlow.Instance);
                 if (packs.Count==0) throw new InvalidOperationException("No campaign directories found");
-                packs.Insert(0,new Pack { Id=-2, Name=Words.Get(1) });
+                packs.Insert(0,new Pack { Id=-2, Name=Words.Get(Word.Favorites) });
             }
+            else if (packs!=null && packs.Count>0 && packs[0].Id==-2)
+                packs[0].Name=Words.Get(Word.Favorites);
             progress.Clear();
         }
 
@@ -102,8 +104,7 @@ namespace LevelBrowser
                 if ((returnToLibrary && !panel.GoToKitchen(key)) || Target?.Key!=key)
                 {
                     Logger.LogWarning("[Return] Target unavailable after catalog refresh: "+key);
-                    panelError=DiyLibrary.Local("找不到上次选择的关卡，请重新选择。",
-                        "Previous kitchen unavailable. Select another kitchen.");
+                    panelError=Words.Get(Word.ErrorPreviousUnavailable);
                     errorUntil=UnityEngine.Time.unscaledTime+8;
                     return;
                 }

@@ -175,8 +175,7 @@ namespace LevelBrowser
                     b.SlotUnchanged(id,slot,true)) return true;
                 b.Logger.LogWarning("[Picker] Refused creation after the selected slot changed.");
                 b.RevealPicker();
-                b.panelError=DiyLibrary.Local("存档已变化，已停止新建。请取消并重新选档。",
-                    "Save changed. Creation stopped. Cancel and select the slot again.");
+                b.panelError=Words.Get(Word.ErrorSaveChanged);
                 b.errorUntil=Time.unscaledTime+8;
                 __result=Cancelled();
                 return false;
@@ -212,7 +211,7 @@ namespace LevelBrowser
             // If the underlying file changed, require a new explicit selection.
             RevealPicker();
             Logger.LogWarning("[Picker] Slot changed, unavailable or load declined. Native confirmation required.");
-            panelError=DiyLibrary.Local("自动选档未完成，请在原版窗口确认","Slot unavailable. Confirm in the game dialog.");
+            panelError=Words.Get(Word.ErrorSlotUnavailable);
             errorUntil=Time.unscaledTime+8;
         }
 

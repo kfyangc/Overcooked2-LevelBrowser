@@ -50,11 +50,10 @@ namespace LevelBrowser
                 var t=favoriteBar.transform;
                 emptyFavorites=TextAt(board,Left,WallTop+220,GridWidth,100,32);
                 favoriteHelp=IconLabel(emptyFavorites.transform,0,0,GridWidth,100,32,
-                    Local("点击爱心或按 ","Click a heart or press ")+Key(ControlPadInput.Button.X,36)+
-                    Local(" 收藏关卡"," to add a level"));
+                    Words.Format(Word.FavoriteHelp,Key(ControlPadInput.Button.X,36)));
                 emptyFavorites.gameObject.SetActive(false);
                 favoriteFilters=new T17Button[sources.Count];
-                var names=new[]{Local("全部","All"),Words.Get(0),Local("DIY 关卡","DIY")};
+                var names=new[]{Words.Get(Word.All),Words.Get(Word.OfficialLevels),Words.Get(Word.DiyLevels)};
                 float pitch=(Right-Left+10)/favoriteFilters.Length;
                 for(int i=0;i<favoriteFilters.Length;i++)
                 {
@@ -75,7 +74,7 @@ namespace LevelBrowser
 
             void UpdateFavoriteCount()
             {
-                Label(favoriteTitle,Local("我的收藏","Favorites")+" "+browser.pins.Count);
+                Label(favoriteTitle,Words.Get(Word.MyFavorites)+" "+browser.pins.Count);
             }
 
             T17Button FavoriteNavigationTarget() => browser.group==0?
@@ -106,8 +105,8 @@ namespace LevelBrowser
                     bool help=browser.pins.Count==0&&!TextFavorite;
                     if (favoriteHelp.gameObject.activeSelf!=help) favoriteHelp.gameObject.SetActive(help);
                     Label(emptyFavorites,help?"":browser.pins.Count==0?
-                        Local("点击爱心或按 [F] 收藏关卡","Click a heart or press [F] to add a level"):
-                        Local("没有匹配的已加载关卡","No matching levels loaded"));
+                        Words.Format(Word.FavoriteHelp,"[F]"):
+                        Words.Get(Word.NoMatchingLevelsLoaded));
                 }
                 if (favoriteBar.activeSelf!=active)
                 {

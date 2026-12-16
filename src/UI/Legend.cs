@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
-using static LevelBrowser.DiyLibrary;
 
 namespace LevelBrowser
 {
@@ -250,20 +249,28 @@ namespace LevelBrowser
                 legend.CheckMarkup();
             }
 
+            static string ReplaceCancelLabel(string text,string replacement)
+            {
+                if (string.IsNullOrEmpty(text)) return text;
+                int first=text.IndexOf("/>",StringComparison.Ordinal);
+                int last=text.LastIndexOf("/>",StringComparison.Ordinal);
+                return first>=0&&last>first?text.Substring(0,last+2)+" "+replacement:text;
+            }
+
             string LegendLine(Hint state,bool collectionBack)
             {
                 string hint="";
-                if (state==Hint.Waiting) hint=Local("等待房主","Waiting for host");
+                if (state==Hint.Waiting) hint=Words.Get(Word.WaitingForHost);
                 else if (state==Hint.Pin||state==Hint.Unpin)
                     hint=(TextFavorite?"[F]":favoriteIcon)+" "+(state==Hint.Pin?
-                        Local("置顶关卡集","Pin collection"):Local("取消置顶","Unpin"));
+                        Words.Get(Word.PinCollection):Words.Get(Word.Unpin));
                 else if (state==Hint.Host||state==Hint.Guest)
                 {
-                    string first=state==Hint.Guest?Local("跟随房主","Following host"):
-                        (TextFavorite?"[F]":favoriteIcon)+" "+Local("收藏","Favorite");
-                    hint=first+"  "+saveIcon+" "+Local("切换存档","Change save");
+                    string first=state==Hint.Guest?Words.Get(Word.FollowingHost):
+                        (TextFavorite?"[F]":favoriteIcon)+" "+Words.Get(Word.FavoriteAction);
+                    hint=first+"  "+saveIcon+" "+Words.Get(Word.ChangeSave);
                 }
-                var actions=collectionBack?originalLegend.Replace("取消","返回关卡集").Replace("Cancel","Back to collections"):originalLegend;
+                var actions=collectionBack?ReplaceCancelLabel(originalLegend,Words.Get(Word.BackToCollections)):originalLegend;
                 return hint.Length==0?actions:actions+"  "+hint;
             }
 

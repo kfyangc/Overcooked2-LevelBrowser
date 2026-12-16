@@ -20,7 +20,7 @@ namespace LevelBrowser
                 localVersions=LocalVersions(browser.Info.Metadata.Version.ToString());
                 versionTable=Box(parent,"ModVersions",14,166,394,409,12,Ice).gameObject;
                 var titles=new[]{"Mod", "BepInEx","DIYLevel","Runtime","FastInit",
-                    Local("长消息修复","Message fix"),Local("体验优化","Experience"),"LevelBrowser"};
+                    Words.Get(Word.ModMessageFix),Words.Get(Word.ModExperience),"LevelBrowser"};
                 var t=versionTable.transform;
                 for(int row=0;row<titles.Length;row++)
                 {
@@ -33,8 +33,7 @@ namespace LevelBrowser
                         if (row==0) { Label(text,(col+1)+"P"); text.color=Color.white; }
                     }
                 }
-                TextAt(t,0,378,394,30,17,Local("黄色  版本不同     红色  未安装     ?  未上报",
-                    "Amber = different    Red = missing    ? = unknown")).color=Ink;
+                TextAt(t,0,378,394,30,17,Words.Get(Word.VersionLegend)).color=Ink;
             }
 
             void RefreshVersionTable()
@@ -73,7 +72,7 @@ namespace LevelBrowser
                         versionTiles[col,row+1].Fill(color,color);
                         var text=versionLabels[col,row+1];
                         text.color=missing?Rgb(0x9e3246):different?Rgb(0x8c550d):comparable?Rgb(0x116657):Ink;
-                        Label(text,missing?Local("未安装","Missing"):value??"?");
+                        Label(text,missing?Words.Get(Word.Missing):value??"?");
                     }
                 }
             }

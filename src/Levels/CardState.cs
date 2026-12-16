@@ -14,9 +14,9 @@ namespace LevelBrowser
             internal bool Locked, Owned;
             internal string Badge(Level level)
             {
-                if (!Owned) return Words.Get(6);
+                if (!Owned) return Words.Get(Word.NotOwned);
                 if (!Locked) return "";
-                if (level.Scene.IsHidden || level.Scene.StarCost <= Total) return Words.Get(2);
+                if (level.Scene.IsHidden || level.Scene.StarCost <= Total) return Words.Get(Word.Locked);
                 return Total+" / "+level.Scene.StarCost+" ★";
             }
         }
@@ -53,15 +53,15 @@ namespace LevelBrowser
                 foreach (var objective in config.m_objectives)
                 {
                     if (objective is ComboLevelObjective combo)
-                        text += "  "+Words.Get(14)+" × "+combo.m_comboRequired;
+                        text += "  "+Words.Get(Word.Combo)+" × "+combo.m_comboRequired;
                     else if (objective is ScoreLevelObjective score)
-                        text += "  "+Words.Get(3)+" ≥ "+score.m_scoreRequired+TimeLimit(score.m_timeLimit);
+                        text += "  "+Words.Get(Word.Score)+" ≥ "+score.m_scoreRequired+TimeLimit(score.m_timeLimit);
                     else if (objective is RecipeLevelObjective recipes)
-                        text += "  "+Words.Get(15)+" × "+recipes.m_recipesRequired+TimeLimit(recipes.m_timeLimit);
+                        text += "  "+Words.Get(Word.Orders)+" × "+recipes.m_recipesRequired+TimeLimit(recipes.m_timeLimit);
                 }
                 hints.Add(text);
             }
-            return Words.Get(2)+"  "+string.Join(" / ",hints.ToArray());
+            return Words.Get(Word.Locked)+"  "+string.Join(" / ",hints.ToArray());
         }
 
         static string TimeLimit(float limit) => limit > 0 && limit < 3600 ? " ("+limit+"s)" : "";

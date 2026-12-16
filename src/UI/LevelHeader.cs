@@ -74,21 +74,20 @@ namespace LevelBrowser
                 if (Diy||level.IsDiy)
                 {
                     int slot=b.watching?b.hostDiySlot:b.LocalSlot(15);
-                    Label(slotTitle,DiyLibrary.Local("房主档 ","Host ")+(slot<0?"—":(slot+1).ToString())+
-                        DiyLibrary.Local("    ·    DIY 共用","    ·    Shared DIY"));
+                    Label(slotTitle,Words.Format(Word.HostSlotSharedDiy,slot<0?"—":(slot+1).ToString()));
                     kind=DiyModeIndex(level);
                     canCycle=diySelectable;
                 }
                 else
                 {
                     var state=b.Card(level);
-                    Label(slotTitle,DiyLibrary.Local("房主档 ","Host ")+(state.Slot+1)+"    ★ "+state.Total);
+                    Label(slotTitle,Words.Format(Word.HostSlotStars,state.Slot+1,state.Total));
                     kind=(int)b.mode;
                     canCycle=NextMode(level.Scene.m_supportedGameModes,b.mode)!=b.mode;
                 }
                 canCycle&=!b.watching&&!b.Frozen;
-                var caption=kind<0?"—":Words.Get(10+kind);
-                Label(modeTitle,canCycle?DiyLibrary.Local("模式  ","Mode  ")+caption:caption);
+                var caption=kind<0?"—":Words.Get(Word.ModeNormal+kind);
+                Label(modeTitle,canCycle?Words.Format(Word.ModePrefix,caption):caption);
                 LinkMode(canCycle);
             }
 

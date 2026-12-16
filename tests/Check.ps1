@@ -1,4 +1,4 @@
-param([string]$GameDir = 'D:/Games/Steam Games/steamapps/common/Overcooked! 2',
+﻿param([string]$GameDir = 'D:/Games/Steam Games/steamapps/common/Overcooked! 2',
     [ValidateSet('Debug','Release')][string]$Configuration='Release')
 $ErrorActionPreference = 'Stop'
 $managed = Join-Path $GameDir 'Overcooked2_Data/Managed'
@@ -625,11 +625,52 @@ Assert-BrowserCheck (Test-BrowserLevel 2) 'Hidden objective complete'
 Assert-BrowserCheck (!(Test-BrowserLevel 3)) 'Self dependency'
 $data.Levels[3].Completed = $true
 Assert-BrowserCheck (Test-BrowserLevel 3) 'Replay completed level'
-$translations = $plugin.GetType('Words').GetField('Rows',$flags).GetValue($null)
-foreach ($row in $translations) {
-    if ($row.Count -ne 12 -or $row -contains '') { throw 'Incomplete translations' }
+$wordType = $plugin.GetType('Word',$true)
+$wordsType = $plugin.GetType('Words',$true)
+$translations = $wordsType.GetField('Rows',$flags).GetValue($null)
+$wordCount = [int][Enum]::Parse($wordType,'Count')
+Assert-BrowserCheck ($translations.Count -eq $wordCount) "Language table matches Word enum ($wordCount entries)"
+$getWord = $wordsType.GetMethod('Get',$flags,$null,[Type[]]@([int],$wordType),$null)
+$formatWord = $wordsType.GetMethod('Format',$flags,$null,[Type[]]@([int],$wordType,[object[]]),$null)
+$placeholderPattern = [regex]'\{(\d+)\}'
+$distinctChinese = 0
+for ($rowIndex = 0; $rowIndex -lt $translations.Count; $rowIndex++) {
+    $row = $translations[$rowIndex]
+    $key = [Enum]::ToObject($wordType,$rowIndex)
+    if ($row.Count -ne 12) { throw "Incomplete language row for $key ($($row.Count))" }
+    $expectedTokens = ($placeholderPattern.Matches($row[0]) | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique) -join ','
+    for ($lang = 0; $lang -lt 12; $lang++) {
+        $text = $row[$lang]
+        if ([string]::IsNullOrWhiteSpace($text)) { throw "Empty translation for $key at language $lang" }
+        $tokens = ($placeholderPattern.Matches($text) | ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Unique) -join ','
+        if ($tokens -ne $expectedTokens) { throw "Placeholder mismatch for $key at language $lang ('$text' vs '$($row[0])')" }
+        if ($expectedTokens) {
+            $sampleArgs = [object[]]@('A','B')
+            $formatted = $formatWord.Invoke($null,@($lang,$key,$sampleArgs))
+            if ([string]::IsNullOrWhiteSpace($formatted)) { throw "Format returned empty for $key at language $lang" }
+        }
+    }
+    if ($row[8] -ne $row[11]) { $distinctChinese++ }
 }
-Assert-BrowserCheck ($translations.Count -ge 13) 'Language table'
+Assert-BrowserCheck ($distinctChinese -ge 40) "Simplified and Traditional Chinese are maintained separately ($distinctChinese distinct entries)"
+Assert-BrowserCheck ($getWord.Invoke($null,@(-1,[Enum]::Parse($wordType,'Kitchens'))) -eq 'Kitchens' -and
+    $getWord.Invoke($null,@(99,[Enum]::Parse($wordType,'Kitchens'))) -eq 'Kitchens') 'Out-of-range language falls back to English'
+$replaceCancel = $wall.GetMethod('ReplaceCancelLabel',$flags)
+foreach ($sample in @(
+    @('<quad material=0 size=35 /> Select  <quad material=1 size=35 /> Cancel', 0),
+    @('<quad material=0 size=35 /> Sélectionner  <quad material=1 size=35 /> Annuler', 1),
+    @('<quad material=0 size=35 /> 确认  <quad material=1 size=35 /> 取消', 8),
+    @('<quad material=0 size=35 /> 決定  <quad material=1 size=35 /> キャンセル', 9),
+    @('<quad material=0 size=35 /> 선택  <quad material=1 size=35 /> 취소', 10),
+    @('<quad material=0 size=35 /> 確認  <quad material=1 size=35 /> 取消', 11)
+)) {
+    $replacement = $getWord.Invoke($null,@($sample[1],[Enum]::Parse($wordType,'BackToCollections')))
+    $replaced = $replaceCancel.Invoke($null,@($sample[0],$replacement))
+    Assert-BrowserCheck ($replaced.EndsWith("/> $replacement") -and $replaced.Contains('<quad material=0 size=35 />') -and
+        $replaced.Contains('<quad material=1 size=35 />')) "Collection back label replaces localized Cancel for language $($sample[1])"
+}
+Assert-BrowserCheck ($replaceCancel.Invoke($null,@('<quad material=0 size=35 /> Select','Back')) -eq '<quad material=0 size=35 /> Select') 'Single-action legend stays unchanged'
+Assert-BrowserCheck ($null -eq $plugin.GetType('LevelBrowser.DiyLibrary',$true).GetMethod('Local',$flags)) 'Legacy bilingual DiyLibrary.Local helper removed'
 
 $diy = $plugin.GetType('LevelBrowser.DiyLibrary',$true)
 $decodeVersion = $diy.GetMethod('DecodeVersion',$flags)

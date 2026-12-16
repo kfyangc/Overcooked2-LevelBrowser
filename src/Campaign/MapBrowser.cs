@@ -148,8 +148,7 @@ namespace LevelBrowser
                 if (b.mapSaveNotice && b.visible)
                 {
                     b.mapSaveNotice=false;
-                    b.panelError=DiyLibrary.Local("未收齐存档确认，已返回原版地图保存。",
-                        "Save acknowledgement missing. Returned to the map for native saving.");
+                    b.panelError=Words.Get(Word.ErrorSaveAckMissing);
                     b.errorUntil=Time.unscaledTime+8;
                 }
             }

@@ -20,7 +20,7 @@ namespace LevelBrowser
             if (panelError != null && Time.unscaledTime < errorUntil)
                 GUI.Box(new Rect(20,20,Screen.width-40,96),panelError);
             else if (selecting && Time.unscaledTime < deniedUntil)
-                GUI.Box(new Rect(Screen.width/2-150,40,300,38),Words.Get(4)+" · "+Words.Get(2));
+                GUI.Box(new Rect(Screen.width/2-150,40,300,38),Words.Get(Word.Save)+" · "+Words.Get(Word.Locked));
         }
 
 
@@ -28,6 +28,7 @@ namespace LevelBrowser
         {
             try
             {
+                Words.Refresh();
                 DestroyPanel();
                 panel = new NativePanel(this);
                 panel.Build();
@@ -146,7 +147,8 @@ namespace LevelBrowser
                 Box(board,"Depth",48,68,1824,888,36,Rgb(0x092e45));
                 Box(board,"Rim",48,56,1824,888,36,Rgb(0xf3fdff));
                 Box(board,"Panel",55,63,1810,874,30,Rgb(0xe6f8ff),Rgb(0x90cde9));
-                float bannerWidth=Words.Get(0).Length<=6?436:560;
+                string bannerText=Words.Get(Word.Kitchens);
+                float bannerWidth=bannerText.Length<=6?436:560;
                 var banner=Box(board,"Banner",30,31,bannerWidth,100,22,Rgb(0x48d0e1),Rgb(0x2099be));
                 var lip=Box(board,"BannerDepth",30,38,bannerWidth,100,22,Deep);
                 lip.transform.SetSiblingIndex(banner.transform.GetSiblingIndex());
@@ -157,7 +159,7 @@ namespace LevelBrowser
                 Box(t,"Hat",50,16,46,47,23,Color.white);
                 Box(t,"Hat",74,29,39,39,20,Color.white);
                 Box(t,"Seam",48,65,50,4,2,Rgb(0x35acca));
-                var title=TextAt(t,136,4,bannerWidth-166,90,52,DiyLibrary.Local("厨房速选","Kitchens"));
+                var title=TextAt(t,136,4,bannerWidth-166,90,52,bannerText);
                 title.alignment=TextAnchor.MiddleLeft;
                 title.color=Color.white;
                 BindLegend(board);
@@ -432,14 +434,14 @@ namespace LevelBrowser
                         tile.Fill(fill,fill);
                     }
                     var text=cells[col,row];
-                    if (row==0) Label(text,col>0?col+"P":survival?DiyLibrary.Local("时间","Time"):Words.Get(3));
-                    else if (col==0) Label(text,row==4?Words.Get(13):Words.Get(4)+" "+row);
+                    if (row==0) Label(text,col>0?col+"P":survival?Words.Get(Word.Time):Words.Get(Word.Score));
+                    else if (col==0) Label(text,row==4?Words.Get(Word.Current):Words.Get(Word.Save)+" "+row);
                     else if (row==4) Label(text,level==null?"—":CurrentScore(level,col-1,survival));
                     else
                     {
                         bool empty=level!=null&&LocalColumn(col-1)&&browser.Empty(level,row-1);
                         var score=level==null||empty?null:browser.ScoreAt(level,col-1,row-1,shared,survival);
-                        Label(text,empty?DiyLibrary.Local("空档","Empty"):score?.Points??"—");
+                        Label(text,empty?Words.Get(Word.Empty):score?.Points??"—");
                         var medals=medalLabels[col,row];
                         string stars=score?.Medals??"";
                         if (stars!=medals.text || resetMedals)
@@ -756,11 +758,11 @@ namespace LevelBrowser
                     shown=current;
                     shownRevision=drawnRevision;
                     shownPlayers=playerCount;
-                    Label(heading,current==null?Words.Get(1):current.Pack.Name+"  "+current.Name);
-                    Label(note,current==null?"":state.Locked?Hint(current,state):Words.Get(5));
+                    Label(heading,current==null?Words.Get(Word.Favorites):current.Pack.Name+"  "+current.Name);
+                    Label(note,current==null?"":state.Locked?Hint(current,state):Words.Get(Word.SharedLocalSaves));
                     bool blocked=current==null || state.Locked || b.watching;
                     PaintEnter(blocked);
-                    Label(enterTitle,current==null?"":state.Locked?Words.Get(2):Words.Get(7));
+                    Label(enterTitle,current==null?"":state.Locked?Words.Get(Word.Locked):Words.Get(Word.Select));
                 }
                 ShowScores(current);
             }
