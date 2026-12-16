@@ -43,6 +43,7 @@ namespace LevelBrowser
 
         void DestroyPanel()
         {
+            panel?.HideDiyWait();
             panel?.ReleaseLegend();
             panel?.CancelPreview();
             if (panel != null && panel.Menu && !panel.canvas) Destroy(panel.Menu.gameObject);
@@ -65,6 +66,7 @@ namespace LevelBrowser
 
         void LateUpdate()
         {
+            panel?.UpdateDiyWait(masked);
             if (!visible || panel == null) return;
             try { panel.Refresh(); }
             catch (Exception error) { PanelFailed("Refresh", error); }

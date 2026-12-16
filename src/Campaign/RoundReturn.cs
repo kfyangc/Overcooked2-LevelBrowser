@@ -137,16 +137,45 @@ namespace LevelBrowser
         static MethodInfo LoadScene => AccessTools.Method(Messenger,"LoadLevel",
             new[]{typeof(string),typeof(GameState),typeof(bool),typeof(GameState)});
 
+        // During the first load the active scene can still be "Loading".
+        // A map or frontend transition also visits it, so verify the destination.
+        internal static bool MatchesKitchenQuit(string active,string kitchen,string destination,string map)
+        {
+            if (string.IsNullOrEmpty(kitchen) || active==map || active=="StartScreen") return false;
+            return string.Equals(active=="Loading" ? destination : active,kitchen,StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static bool PreserveMapTarget(bool visible,bool onMap,bool transitioning) =>
+            visible && onMap && !transitioning;
+
         [HarmonyPatch(typeof(GameUtils),"QuitLevel")]
         static class QuitKitchen
         {
+            static readonly FieldInfo NextScene=AccessTools.Field(typeof(LoadingScreenFlow),"s_nextScene");
+
             static bool Prefix()
             {
                 var b=instance;
-                if (!b || b.returnKey==null || !Host || b.returning || b.mapPending) return true;
+                if (!b || !Host || b.returning || b.mapPending) return true;
+                // An external quit can arrive just after InMap opened the panel.
+                // ExitBrowser has already closed it when the player chose Exit.
+                if (PreserveMapTarget(b.visible,b.mapRoot,b.mapLaunching || b.continuation!=null))
+                {
+                    var target=b.Target;
+                    if (target!=null)
+                    {
+                        b.RememberTarget(target);
+                        b.Logger.LogInfo("[Return] External map quit, preserving browser selection.");
+                    }
+                    return true;
+                }
+                if (b.returnKey==null || b.round==null) return true;
                 var session=GameUtils.GetGameSession();
-                if (!session || b.ActiveRound(session)==null || SceneManager.GetActiveScene().name==session.TypeSettings.WorldMapScene ||
-                    !string.Equals(session.LevelSettings.SceneDirectoryVarientEntry?.SceneName,SceneManager.GetActiveScene().name,StringComparison.OrdinalIgnoreCase)) return true;
+                if (!session || b.ActiveRound(session)==null) return true;
+                string active=SceneManager.GetActiveScene().name;
+                string destination=active=="Loading" ? NextScene?.GetValue(null) as string : null;
+                if (!MatchesKitchenQuit(active,session.LevelSettings?.SceneDirectoryVarientEntry?.SceneName,
+                    destination,session.TypeSettings.WorldMapScene)) return true;
                 if (!b.AllModded())
                 {
                     b.mapPending=true;
@@ -156,6 +185,7 @@ namespace LevelBrowser
                     b.Logger.LogInfo("[Return] Mixed room quit: preserving native map transition.");
                     return true;
                 }
+                b.Logger.LogInfo("[Return] Kitchen quit from "+active+", restoring browser without map.");
                 b.PrepareFrontend();
                 LoadScene.Invoke(null,new object[]{"StartScreen",GameState.MainMenu,true,GameState.NotSet});
                 return false;

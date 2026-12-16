@@ -179,9 +179,13 @@ try {
         Where-Object { $_.OpCode.Name -eq 'ldstr' -and $_.Operand -like '*OC2DIYLevelSorting*' }
     Assert-BrowserCheck (!$eoRefs) 'No runtime dependency on OC2DIYLevelSorting remains'
     $diyModesType = $module.GetType('LevelBrowser.DiyModes')
+    $endOps = ($browser.Methods | Where-Object Name -eq 'EndPicker').Body.Instructions.Operand.Name
+    $maskOps = ($browser.Methods | Where-Object Name -eq 'MaskPicker').Body.Instructions.Operand.Name
+    $revealOps = ($browser.Methods | Where-Object Name -eq 'RevealPicker').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($maskOps -contains 'ShowDiyWait') -and ($revealOps -contains 'HideDiyWait') -and
+        ($endOps -notcontains 'HideDiyWait')) 'Keep DIY wait visible through FastInit after the picker has reported success'
     $started = ($browser.NestedTypes | Where-Object Name -eq 'DiyStarted').Methods | Where-Object Name -eq 'Postfix'
     $endCall = $started.Body.Instructions | Where-Object { $_.Operand.Name -eq 'EndPicker' }
-    $endOps = ($browser.Methods | Where-Object Name -eq 'EndPicker').Body.Instructions.Operand.Name
     $dispatchOps = ($diyModesType.Methods | Where-Object Name -eq 'PrepareDispatch').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($endCall.Previous.OpCode.Name -eq 'ldc.i4.1' -and ($endOps -contains 'PickerClosed') -and
         ($dispatchOps -contains 'Take')) 'Successful DIY picker hands off to the actual game dispatch, including delayed FastInit loads'
@@ -495,6 +499,15 @@ Assert-BrowserCheck ($missing.Invoke($null,@("$PSScriptRoot/absent-slot-fixture/
 $invalidRejected=$false
 try { [void]$missing.Invoke($null,@($null)) } catch { $invalidRejected=$true }
 Assert-BrowserCheck $invalidRejected 'Invalid paths are not evidence of an empty slot'
+$quitMatch = $plugin.GetType('LevelBrowser.Browser').GetMethod('MatchesKitchenQuit',$flags)
+Assert-BrowserCheck ($quitMatch.Invoke($null,@('Loading','Kitchen9','Kitchen9','WorldMap'))) 'Quit during an official kitchen load routes to the browser'
+Assert-BrowserCheck ($quitMatch.Invoke($null,@('Kitchen9','Kitchen9','StartScreen','WorldMap'))) 'Quit in an active kitchen still matches'
+Assert-BrowserCheck (!$quitMatch.Invoke($null,@('Loading','Kitchen9','WorldMap','WorldMap')) -and
+    !$quitMatch.Invoke($null,@('Loading','Kitchen9','StartScreen','WorldMap')) -and
+    !$quitMatch.Invoke($null,@('WorldMap','Kitchen9','Kitchen9','WorldMap'))) 'Ignore unrelated loads and native map exits'
+$mapQuit = $plugin.GetType('LevelBrowser.Browser').GetMethod('PreserveMapTarget',$flags)
+Assert-BrowserCheck ($mapQuit.Invoke($null,@($true,$true,$false)) -and
+    !$mapQuit.Invoke($null,@($false,$true,$false)) -and !$mapQuit.Invoke($null,@($true,$true,$true))) 'A second external quit on the map preserves the selection but explicit exit and ongoing transfers do not'
 $launchType=$plugin.GetType('LevelBrowser.LaunchRequest',$true)
 $reuse=$launchType.GetMethod('CanReuseSession',$flags)
 Assert-BrowserCheck ($reuse.Invoke($null,@($false,$false,-1,1,-1,1))) 'Same campaign and slot reuse the map session'

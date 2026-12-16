@@ -15,6 +15,7 @@ namespace LevelBrowser
 
         void RevealPicker()
         {
+            panel?.HideDiyWait();
             if (!masked) return;
             masked.alpha=1;
             masked.interactable=masked.blocksRaycasts=true;
@@ -29,6 +30,7 @@ namespace LevelBrowser
             masked=picker.gameObject.AddComponent<CanvasGroup>();
             masked.alpha=0;
             masked.interactable=masked.blocksRaycasts=false;
+            if (picker.DLC==15) panel?.ShowDiyWait(pending??Target);
         }
 
         [HarmonyPatch(typeof(SelectSaveDialog),"Show")]
