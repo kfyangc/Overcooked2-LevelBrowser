@@ -179,6 +179,12 @@ try {
         Where-Object { $_.OpCode.Name -eq 'ldstr' -and $_.Operand -like '*OC2DIYLevelSorting*' }
     Assert-BrowserCheck (!$eoRefs) 'No runtime dependency on OC2DIYLevelSorting remains'
     $diyModesType = $module.GetType('LevelBrowser.DiyModes')
+    $started = ($browser.NestedTypes | Where-Object Name -eq 'DiyStarted').Methods | Where-Object Name -eq 'Postfix'
+    $endCall = $started.Body.Instructions | Where-Object { $_.Operand.Name -eq 'EndPicker' }
+    $endOps = ($browser.Methods | Where-Object Name -eq 'EndPicker').Body.Instructions.Operand.Name
+    $dispatchOps = ($diyModesType.Methods | Where-Object Name -eq 'PrepareDispatch').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($endCall.Previous.OpCode.Name -eq 'ldc.i4.1' -and ($endOps -contains 'PickerClosed') -and
+        ($dispatchOps -contains 'Take')) 'Successful DIY picker hands off to the actual game dispatch, including delayed FastInit loads'
     $installCalls = ($diyModesType.Methods | Where-Object Name -eq 'Install').Body.Instructions |
         Where-Object { $_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -eq 'Install' -and $_.Operand.DeclaringType.FullName -eq 'LevelBrowser.DiyModeSync' }
     Assert-BrowserCheck ([bool]$installCalls) 'DiyModes.Install calls the built-in round sync installer'
@@ -510,6 +516,29 @@ foreach ($key in @('-1:1','diy:YWJj:ZGVm')) {
 $modeFor = $launchType.GetMethod('ModeFor',$flags)
 Assert-BrowserCheck ($modeFor.Invoke($first,@('scene')) -eq [GameModes.Kind]::Survival -and
     $modeFor.Invoke($first,@('other')) -eq [GameModes.Kind]::Campaign) 'DIY mode is scoped to the requested scene'
+$dispatchType=$plugin.GetType('LevelBrowser.DiyDispatch')
+Assert-BrowserCheck ($null -ne $dispatchType) 'FastInit dispatch must retain the requested mode after picker completion'
+$dispatch=[Activator]::CreateInstance($dispatchType,$true)
+$begin=$dispatchType.GetMethod('Begin',$flags)
+$finish=$dispatchType.GetMethod('PickerClosed',$flags)
+$take=$dispatchType.GetMethod('Take',$flags)
+foreach ($kind in @([GameModes.Kind]::Practice,[GameModes.Kind]::Survival)) {
+    $req=[Activator]::CreateInstance($launchType,$flags,$null,@('diy:test','s_test_level',$kind),$null)
+    foreach ($delayed in @($false,$true)) {
+        $begin.Invoke($dispatch,@($req))
+        if ($delayed) { $finish.Invoke($dispatch,@($true)) }
+        Assert-BrowserCheck ($take.Invoke($dispatch,@('s_test_level')) -eq $kind) "DIY $kind reaches dispatch with FastInit delay=$delayed"
+        if (!$delayed) { $finish.Invoke($dispatch,@($true)) }
+        Assert-BrowserCheck ($take.Invoke($dispatch,@('s_test_level')) -eq [GameModes.Kind]::Campaign) 'Native reentry cannot reuse a consumed mode'
+    }
+}
+$begin.Invoke($dispatch,@($first))
+$finish.Invoke($dispatch,@($false))
+Assert-BrowserCheck ($take.Invoke($dispatch,@('scene')) -eq [GameModes.Kind]::Campaign) 'Cancelling the picker discards the mode'
+$begin.Invoke($dispatch,@($first))
+$finish.Invoke($dispatch,@($true))
+Assert-BrowserCheck ($take.Invoke($dispatch,@('other')) -eq [GameModes.Kind]::Campaign -and
+    $take.Invoke($dispatch,@('scene')) -eq [GameModes.Kind]::Campaign) 'Unrelated dispatch invalidates the deferred mode'
 Assert-BrowserCheck ($acceptReport.Invoke($first,@($null,$false))) 'Matching DIY versions require no additional confirmation'
 Assert-BrowserCheck (!$acceptReport.Invoke($first,@('mismatch',$false))) 'New version warning during preparation stops launch'
 Assert-BrowserCheck ($acceptReport.Invoke($first,@('mismatch',$true)) -and $acceptReport.Invoke($first,@('mismatch',$false))) 'Confirmed warning survives the frontend transition'

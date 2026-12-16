@@ -38,6 +38,27 @@ namespace LevelBrowser
             => !diy && !reload && storage==loadedStorage && slot==loadedSlot;
     }
 
+    // Stock DIYLevel dispatches inside ServerLoadCampaign. FastInit resumes it
+    // later, after the picker has already reported a successful launch.
+    internal sealed class DiyDispatch
+    {
+        LaunchRequest pending;
+
+        internal void Begin(LaunchRequest launch) => pending=launch;
+        internal void Clear() => pending=null;
+        internal void PickerClosed(bool started)
+        {
+            if (!started) Clear();
+        }
+
+        internal GameModes.Kind Take(string scene)
+        {
+            var launch=pending;
+            pending=null;
+            return launch?.ModeFor(scene) ?? GameModes.Kind.Campaign;
+        }
+    }
+
     public sealed partial class Browser
     {
         LaunchRequest continuation;

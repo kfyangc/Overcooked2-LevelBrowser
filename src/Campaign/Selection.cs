@@ -8,7 +8,7 @@ namespace LevelBrowser
     {
         SelectSaveDialog selecting;
         Level pending;
-        LaunchRequest pendingLaunch;
+        readonly DiyDispatch diyDispatch=new DiyDispatch();
         bool guestAuto;
         bool invokingDiy, pickerShown;
         CanvasGroup masked;
@@ -39,7 +39,13 @@ namespace LevelBrowser
             static void Prefix(SelectSaveDialog __instance,ref GamepadUser __0,ref BaseMenuBehaviour __1)
             {
                 var b=instance;
-                if (!b||!b.invokingDiy||__instance.DLC!=15) return;
+                if (!b) return;
+                if (!b.invokingDiy)
+                {
+                    b.diyDispatch.Clear();
+                    return;
+                }
+                if (__instance.DLC!=15) return;
                 __0=b.root.CurrentGamepadUser;
                 __1=b.root;
                 b.selecting=__instance;
@@ -55,12 +61,12 @@ namespace LevelBrowser
         }
         float deniedUntil;
 
-        void EndPicker()
+        void EndPicker(bool diyStarted=false)
         {
+            diyDispatch.PickerClosed(diyStarted);
             SetPicker(null);
             selecting=null;
             pending=null;
-            pendingLaunch=null;
             pickerShown=false;
         }
 
@@ -75,7 +81,8 @@ namespace LevelBrowser
                 SetPicker(launch);
                 if (level.IsDiy)
                 {
-                    pendingLaunch=launch;
+                    diyDispatch.Begin(launch);
+                    Logger.LogInfo("[DiyModes] Requested mode="+launch.ModeFor(level.Kitchen.Scene)+" scene="+level.Kitchen.Scene);
                     invokingDiy=true;
                     diyCatalog.Launch(level.Kitchen,root);
                 }
@@ -112,7 +119,7 @@ namespace LevelBrowser
                 if (!b||!___m_bTriggeredLoad||b.pending?.IsDiy!=true||!b.selecting||
                     __instance.DLC!=b.pending.StorageId||!__instance.transform.IsChildOf(b.selecting.transform)) return;
                 b.BeginRound(b.pending);
-                b.EndPicker();
+                b.EndPicker(diyStarted:true);
             }
         }
 

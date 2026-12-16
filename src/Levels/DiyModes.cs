@@ -26,7 +26,7 @@ namespace LevelBrowser
         static readonly FieldInfo LocalServerField = MessengerType == null ? null : AccessTools.Field(MessengerType, "m_LocalServer");
 
         static DiyModes current;
-        static Func<string, Kind> readSelection;
+        static DiyDispatch dispatch;
         static Action<string> logInfo;
         static Action<string, Exception> reportError;
         static FieldInfo customArcadeHosting;
@@ -54,9 +54,9 @@ namespace LevelBrowser
             return customArcadeHosting != null && customArcadeHosting.GetValue(null) is bool hosting && hosting;
         }
 
-        internal static void Install(Harmony harmony, Func<string, Kind> selectionProvider, Action<string> onInfo, Action<string, Exception> onError)
+        internal static void Install(Harmony harmony, DiyDispatch requests, Action<string> onInfo, Action<string, Exception> onError)
         {
-            readSelection = selectionProvider;
+            dispatch = requests;
             logInfo = onInfo;
             reportError = onError;
             current = new DiyModes();
@@ -95,7 +95,7 @@ namespace LevelBrowser
             SceneManager.activeSceneChanged -= OnActiveSceneChanged;
             current?.EndRound(false);
             current = null;
-            readSelection = null;
+            dispatch = null;
             logInfo = null;
             reportError = null;
             Available = false;
@@ -201,16 +201,17 @@ namespace LevelBrowser
         {
             if (!kitchen)
             {
+                dispatch.Clear();
                 EndRound(true);
                 return;
             }
+            var selected = dispatch.Take(scene);
             var session = GameUtils.GetGameSession();
             if (OwnsRound(session) && string.Equals(activeScene, scene, StringComparison.Ordinal) &&
                 string.Equals(SceneManager.GetActiveScene().name, scene, StringComparison.Ordinal))
                 return;
 
             EndRound(true);
-            var selected = readSelection != null ? readSelection(scene) : Kind.Campaign;
             if (selected == Kind.Campaign || !CanChoose() || ServerGameSetup.Mode != GameMode.Campaign ||
                 !session || session.DLC != 15 || !session.Progress ||
                 session.TypeSettings.Type != GameSession.GameType.Cooperative)
@@ -322,6 +323,7 @@ namespace LevelBrowser
 
         internal static void NotifyLeaving()
         {
+            dispatch?.Clear();
             current?.EndRound(true);
         }
 

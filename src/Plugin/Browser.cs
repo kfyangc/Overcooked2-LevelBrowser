@@ -16,7 +16,7 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.53")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.54")]
     [BepInIncompatibility("com.ch3ngyz.plugin.diylevel.sorting")]
     public sealed partial class Browser : BaseUnityPlugin
     {
@@ -56,7 +56,7 @@ namespace LevelBrowser
             instance = this;
             InitFavorites();
             hooks.PatchAll(typeof(Browser).Assembly);
-            DiyModes.Install(hooks, scene => pendingLaunch?.ModeFor(scene) ?? GameModes.Kind.Campaign, msg => Logger.LogInfo(msg), (context, error) => Logger.LogWarning("[" + context + "] " + error));
+            DiyModes.Install(hooks, diyDispatch, msg => Logger.LogInfo(msg), (context, error) => Logger.LogWarning("[" + context + "] " + error));
             Logger.LogInfo("[DiyModes] Installed available=" + DiyModes.Available + " sync=" + DiyModeSync.Available);
         }
 
@@ -155,6 +155,7 @@ namespace LevelBrowser
         void Open(string restoreKey = null)
         {
             if (!FrontendReady || visible || !Host || selecting) return;
+            diyDispatch.Clear();
             try
             {
                 ReadCatalog();
