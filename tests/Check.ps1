@@ -590,9 +590,17 @@ Assert-BrowserCheck (!$reuse.Invoke($null,@($true,$false,15,1,15,1))) 'DIYLevel 
 $acceptReport=$launchType.GetMethod('AcceptReport',$flags)
 $message=$launchType.GetProperty('Message',$flags)
 $matchesKey=$launchType.GetMethod('Matches',$flags)
+$confirmedKey=$launchType.GetMethod('ConfirmedKey',$flags)
 foreach ($key in @('-1:1','diy:YWJj:ZGVm')) {
     $first=[Activator]::CreateInstance($launchType,$flags,$null,@($key,"scene",[GameModes.Kind]::Survival),$null)
     $next=[Activator]::CreateInstance($launchType,$flags,$null,@($key,"scene",[GameModes.Kind]::Survival),$null)
+    $ack=$message.GetValue($first,$null)
+    $newRequest=$message.GetValue($next,$null)
+    Assert-BrowserCheck ($confirmedKey.Invoke($null,@($ack,$ack,'')) -eq $key) "Native picker arrives before picker metadata for $key"
+    Assert-BrowserCheck ($confirmedKey.Invoke($null,@($ack,'',$ack)) -eq $key) "Picker survives request retirement for $key"
+    Assert-BrowserCheck ($null -eq $confirmedKey.Invoke($null,@($ack,$newRequest,$ack))) "Stale picker cannot approve another round of $key"
+    Assert-BrowserCheck ($null -eq $confirmedKey.Invoke($null,@($null,$ack,$ack)) -and
+        $null -eq $confirmedKey.Invoke($null,@($ack,'',''))) "No automatic choice without matching guest and host consent for $key"
     Assert-BrowserCheck ($message.GetValue($first,$null) -ne $message.GetValue($next,$null)) "Distinct requests for the same kitchen $key"
     $wrongKey=$key+'x'
     Assert-BrowserCheck ($matchesKey.Invoke($null,@($message.GetValue($first,$null),$key)) -and

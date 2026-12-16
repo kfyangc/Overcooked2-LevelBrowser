@@ -138,7 +138,16 @@ namespace LevelBrowser
             if (HasLobby)
             {
                 var owner=SteamMatchmaking.GetLobbyOwner(lobby);
-                if (Host) Publish(RequestKey,request?.Message??"",ref sentRequest);
+                if (Host)
+                {
+                    // Keep the acknowledged request alive until the native picker finishes.
+                    if (pending==null)
+                    {
+                        string message=request?.Message??"";
+                        if (message!=sentRequest) SetPicker(request);
+                        Publish(RequestKey,message,ref sentRequest);
+                    }
+                }
                 else
                 {
                     var message=SteamMatchmaking.GetLobbyMemberData(lobby,owner,RequestKey);

@@ -28,6 +28,15 @@ namespace LevelBrowser
             message!=null && key!=null && message.Length==33+key.Length &&
             message.EndsWith("|"+key,StringComparison.Ordinal);
 
+        // The native save RPC can beat the lobby's picker update. Accept only
+        // the exact round already acknowledged by this guest.
+        internal static string ConfirmedKey(string submitted,string request,string picker)
+        {
+            string active=string.IsNullOrEmpty(request)?picker:request;
+            if (submitted==null||submitted!=active||submitted.Length<=33||submitted[32]!='|') return null;
+            return submitted.Substring(33);
+        }
+
         internal bool AcceptReport(string warning,bool confirmed)
         {
             if (confirmed) confirmedReport=warning;

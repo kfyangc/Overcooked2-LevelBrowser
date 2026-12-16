@@ -10,6 +10,7 @@ namespace LevelBrowser
         Level pending;
         readonly DiyDispatch diyDispatch=new DiyDispatch();
         bool guestAuto;
+        SelectSaveDialog guestDialog;
         bool invokingDiy, pickerShown;
         CanvasGroup masked;
 
@@ -128,14 +129,23 @@ namespace LevelBrowser
         [HarmonyPatch(typeof(T17FrontendFlow),"ShowClientSaveDialog")]
         static class GuestPicker
         {
-            static void Prefix(GameStateMessage.ClientSavePayload ___m_ClientSavePayload)
+            [HarmonyPriority(Priority.Last)]
+            static void Prefix(GameStateMessage.ClientSavePayload ___m_ClientSavePayload,
+                SelectSaveDialog ___m_OnlineClientSaveDialog)
             {
                 var b=instance;
                 if (!b || Host||___m_ClientSavePayload==null) return;
-                var key=b.HasLobby?SteamMatchmaking.GetLobbyMemberData(b.lobby,SteamMatchmaking.GetLobbyOwner(b.lobby),PickerKey):null;
+                var owner=b.HasLobby?SteamMatchmaking.GetLobbyOwner(b.lobby):default(CSteamID);
+                string request=b.HasLobby?SteamMatchmaking.GetLobbyMemberData(b.lobby,owner,RequestKey):null;
+                string picker=b.HasLobby?SteamMatchmaking.GetLobbyMemberData(b.lobby,owner,PickerRequestKey):null;
+                string confirmed=LaunchRequest.ConfirmedKey(b.submitted,request,picker);
+                string key=confirmed??(b.HasLobby?SteamMatchmaking.GetLobbyMemberData(b.lobby,owner,PickerKey):null);
+                b.guestDialog=___m_OnlineClientSaveDialog;
                 b.guestSelection=b.BrowserPickerActive(___m_ClientSavePayload.DLCID,key);
-                b.guestAuto=b.guestSelection&&LaunchRequest.Matches(b.submitted,key)&&
-                    SteamMatchmaking.GetLobbyMemberData(b.lobby,SteamMatchmaking.GetLobbyOwner(b.lobby),PickerRequestKey)==b.submitted;
+                b.guestAuto=b.guestSelection&&confirmed!=null&&b.guestDialog;
+                b.Logger.LogInfo("[Picker] Guest dlc="+___m_ClientSavePayload.DLCID+
+                    " submitted="+(b.submitted!=null)+" requestMatch="+(request!=null&&request==b.submitted)+
+                    " pickerMatch="+(picker!=null&&picker==b.submitted)+" auto="+b.guestAuto);
                 b.submitted=null;
                 b.guestPickerOpen=true;
                 if (b.GuestView) b.LeaveView();
@@ -157,7 +167,7 @@ namespace LevelBrowser
         {
             return dialog.Mode==SaveDialogMode.LoadGame && (Host
                 ? selecting==dialog && pending!=null && dialog.DLC==pending.StorageId
-                : guestAuto && dialog.name=="ClientSavePicker");
+                : guestAuto && dialog==guestDialog);
         }
 
         bool SlotUnchanged(int dlc,int slot,bool empty)
@@ -235,7 +245,7 @@ namespace LevelBrowser
                 var b=instance;
                 if (!b||!__instance.SaveGameReady||__instance.Slot<0||__instance.Slot>=3) return;
                 var picker=__instance.GetComponentInParent<SelectSaveDialog>();
-                if (picker&&(b.IsBrowserPicker(picker)||(!Host&&b.guestSelection&&picker.name=="ClientSavePicker")))
+                if (picker&&(b.IsBrowserPicker(picker)||(!Host&&b.guestSelection&&picker==b.guestDialog)))
                     b.plan.Loaded(__instance.DLC,__instance.Slot);
             }
         }
@@ -264,7 +274,11 @@ namespace LevelBrowser
                 var b = instance;
                 if (!b || !__result) return;
                 if (b.masked&&b.masked.gameObject==__instance.gameObject) b.RevealPicker();
-                if (__instance.name=="ClientSavePicker") b.guestPickerOpen=b.guestAuto=false;
+                if (__instance==b.guestDialog)
+                {
+                    b.guestPickerOpen=b.guestAuto=false;
+                    b.guestDialog=null;
+                }
                 if (b.selecting!=__instance) return;
                 if (b.pending!=null)
                 {
