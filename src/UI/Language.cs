@@ -27,7 +27,6 @@ internal enum Word
     Time,
     Empty,
     HostSlotStars,
-    HostSlotSharedDiy,
     ModePrefix,
     ChangeSave,
     MySave,
@@ -57,6 +56,11 @@ internal enum Word
     FavoriteHelp,
     NoMatchingLevelsLoaded,
     ModDependencies,
+    ModDiyLevel,
+    ModRuntime,
+    ModFastInit,
+    ModDisconnectFix,
+    ModLevelBrowser,
     VersionLegend,
     Missing,
     ConfirmAgain,
@@ -149,8 +153,6 @@ internal static class Words
         new[] { "Empty", "Vide", "Vuoto", "Leer", "Vacío", "Пусто", "Vazio", "Pusty", "空档", "空き", "비어 있음", "空檔" },
         // HostSlotStars
         new[] { "Host {0}    ★ {1}", "Hôte {0}    ★ {1}", "Host {0}    ★ {1}", "Host {0}    ★ {1}", "Host {0}    ★ {1}", "Хост {0}    ★ {1}", "Host {0}    ★ {1}", "Host {0}    ★ {1}", "房主档 {0}    ★ {1}", "ホスト {0}    ★ {1}", "호스트 {0}    ★ {1}", "房主檔 {0}    ★ {1}" },
-        // HostSlotSharedDiy
-        new[] { "Host {0}    ·    Shared DIY", "Hôte {0}    ·    DIY partagé", "Host {0}    ·    DIY condiviso", "Host {0}    ·    DIY geteilt", "Host {0}    ·    DIY común", "Хост {0}    ·    Общий DIY", "Host {0}    ·    DIY comum", "Host {0}    ·    Wspólny DIY", "房主档 {0}    ·    DIY 共用", "ホスト {0}    ·    DIY 共有", "호스트 {0}    ·    DIY 공유", "房主檔 {0}    ·    DIY 共用" },
         // ModePrefix
         new[] { "Mode  {0}", "Mode  {0}", "Modalità  {0}", "Modus  {0}", "Modo  {0}", "Режим  {0}", "Modo  {0}", "Tryb  {0}", "模式  {0}", "モード  {0}", "모드  {0}", "模式  {0}" },
         // ChangeSave
@@ -209,6 +211,17 @@ internal static class Words
         new[] { "No matching levels loaded", "Aucun niveau correspondant chargé", "Nessun livello corrispondente caricato", "Keine passenden Level geladen", "No hay niveles coincidentes cargados", "Подходящие уровни не загружены", "Nenhuma fase correspondente carregada", "Brak załadowanych pasujących poziomów", "没有匹配的已加载关卡", "一致する読み込み済みステージがありません", "일치하는 불러온 스테이지가 없습니다", "沒有符合的已載入關卡" },
         // ModDependencies
         new[] { "Dependencies", "Prérequis", "Requisiti", "Abhängigkeiten", "Requisitos", "Зависимости", "Requisitos", "Zależności", "依赖", "前提", "필수 모드", "依賴" },
+        // Compact forms of the manager's localized names for the version table.
+        // ModDiyLevel
+        new[] { "Custom Levels", "Niveaux perso.", "Livelli pers.", "Eigene Level", "Niveles personalizados", "Свои уровни", "Fases personalizadas", "Własne poziomy", "自定义关卡", "カスタムレベル", "커스텀 레벨", "自訂關卡" },
+        // ModRuntime
+        new[] { "Web Runtime", "Exécution Web", "Runtime Web", "Web-Laufzeit", "Entorno web", "Веб-среда", "Ambiente web", "Środowisko Web", "Web 前置", "Web ランタイム", "Web 런타임", "Web 前置" },
+        // ModFastInit
+        new[] { "Faster Loading", "Chargement accéléré", "Caricamento rapido", "Schnellladen", "Carga rápida", "Быстрая загрузка", "Carga rápida", "Szybsze ładowanie", "快速载入", "高速読み込み", "로딩 가속", "快速載入" },
+        // ModDisconnectFix
+        new[] { "Disconnect Fix", "Correctif déconnexion", "Fix disconnessione", "Abbruchfix", "Corrección de desconexión", "Исправление отключений", "Correção de desconexão", "Poprawka rozłączeń", "掉线修复", "切断修正", "연결 끊김 수정", "斷線修復" },
+        // ModLevelBrowser
+        new[] { "Level Browser", "Sélecteur", "Selettore", "Level-Auswahl", "Selector", "Выбор уровней", "Seletor", "Wybór poziomów", "厨房速选", "キッチン一覧", "주방 선택", "廚房速選" },
         // VersionLegend
         new[] { "Amber = different    Red = missing    ? = unknown", "Jaune = différent    Rouge = absent    ? = inconnu", "Giallo = diverso    Rosso = mancante    ? = ignoto", "Gelb = anders    Rot = fehlt    ? = unbekannt", "Ámbar = distinto    Rojo = falta    ? = desconocido", "Жёлт. = разная    Красн. = нет    ? = неизвестно", "Âmbar = diferente    Verm. = ausente    ? = desconhecido", "Żółty = inna    Czerw. = brak    ? = nieznana", "黄色  版本不同     红色  未安装     ?  未上报", "黄 = バージョン違い    赤 = 未導入    ? = 不明", "노랑 = 버전 다름    빨강 = 미설치    ? = 미확인", "黃色  版本不同     紅色  未安裝     ?  未回報" },
         // Missing

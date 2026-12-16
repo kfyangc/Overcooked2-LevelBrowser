@@ -43,7 +43,7 @@ namespace LevelBrowser
 
         void DestroyPanel()
         {
-            panel?.HideDiyWait();
+            panel?.HideLaunchWait();
             panel?.ReleaseLegend();
             panel?.CancelPreview();
             if (panel != null && panel.Menu && !panel.canvas) Destroy(panel.Menu.gameObject);
@@ -66,7 +66,7 @@ namespace LevelBrowser
 
         void LateUpdate()
         {
-            panel?.UpdateDiyWait(masked);
+            panel?.UpdateLaunchWait(mapLaunching || (masked && masked.gameObject.activeInHierarchy));
             if (!visible || panel == null) return;
             try { panel.Refresh(); }
             catch (Exception error) { PanelFailed("Refresh", error); }
@@ -378,6 +378,11 @@ namespace LevelBrowser
             }
 
             readonly T17Text[,] medalLabels=new T17Text[5,5];
+            int scoreColumns;
+
+            internal static float PlayerWidth(int players) => 300f/Math.Max(1,Math.Min(4,players));
+            internal static bool ScoreCellVisible(int col,int row,int players,bool diy) =>
+                col<=players && (!diy || row<4);
 
             void CreateDetails(Transform surface)
             {
@@ -457,6 +462,10 @@ namespace LevelBrowser
 
             void ShowScores(Level level)
             {
+                int columns=Players;
+                bool resize=columns!=scoreColumns;
+                scoreColumns=columns;
+                float width=PlayerWidth(columns);
                 bool diy=level?.IsDiy==true;
                 bool survival=browser.Survival(level);
                 int kind=level==null?0:diy?DiyModeIndex(level):(int)browser.EffectiveMode(level);
@@ -466,10 +475,17 @@ namespace LevelBrowser
                 for(int row=0;row<5;row++)
                 {
                     var tile=tiles[col,row];
-                    bool show=!diy||row<4;
+                    bool show=ScoreCellVisible(col,row,columns,diy);
                     if (tile.gameObject.activeSelf!=show) tile.gameObject.SetActive(show);
-                    if (!show) continue;
                     var text=cells[col,row];
+                    if (resize&&col>0&&col<=columns)
+                    {
+                        float h=row==0||row==4?38:68;
+                        Place(tile.transform,105+(col-1)*width,164+(row==0?0:42+(row-1)*72),width-4,h);
+                        Place(text.transform,2,0,width-8,h);
+                        if (medalLabels[col,row]) Place(medalLabels[col,row].transform,1,37,width-6,26);
+                    }
+                    if (!show) continue;
                     if (row==0||col==0)
                     {
                         tile.Fill(theme.Top,theme.Bottom);
@@ -490,10 +506,10 @@ namespace LevelBrowser
                         Label(text,empty?Words.Get(Word.Empty):score?.Points??"—");
                         var medals=medalLabels[col,row];
                         string stars=score?.Medals??"";
-                        if (stars!=medals.text || resetMedals)
+                        if (resize || stars!=medals.text || resetMedals)
                         {
                             Label(medals,stars);
-                            Place(text.transform,2,stars.Length==0?0:3,67,stars.Length==0?68:34);
+                            Place(text.transform,2,stars.Length==0?0:3,width-8,stars.Length==0?68:34);
                         }
                     }
                 }
@@ -750,11 +766,11 @@ namespace LevelBrowser
             void Rebind()
             {
                 Control = "ContentPC.Rebind";
-                var keep = keepPackFocus && !Diy && !browser.watching && browser.group > 0 && browser.group < packs.Count
+                var keep = FocusedSource ?? (keepPackFocus && !Diy && !browser.watching && browser.group > 0 && browser.group < packs.Count
                     ? packs[browser.group]
                     : keepFilterFocus && !Diy && !browser.watching && browser.group == 0 &&
                       browser.favoriteFilter >= 0 && browser.favoriteFilter < favoriteFilters.Length
-                        ? favoriteFilters[browser.favoriteFilter] : null;
+                        ? favoriteFilters[browser.favoriteFilter] : null);
                 keepPackFocus = keepFilterFocus = false;
                 kitchens.ClearContents();
                 levels.Clear();
@@ -774,6 +790,7 @@ namespace LevelBrowser
             internal void Refresh()
             {
                 if (!open||!SyncInput()) return;
+                if (scoreColumns!=Players && browser.Target!=null) nextCheck=checkScoresAt=0;
                 RefreshContent();
                 if (!open) return;
                 RefreshLevelControls();

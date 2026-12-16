@@ -128,9 +128,12 @@ try {
     Assert-BrowserCheck (($official -contains 'ClearDiySearch') -and
         ($clearDiySearch -contains 'libraryQuery') -and ($clearDiySearch -contains 'kitchenQuery') -and
         ($clearDiySearch -contains 'DeactivateInputField')) 'Leaving DIY clears the search field and cached filter queries'
-    foreach ($name in @('BepInEx','DIYLevel','Runtime','FastInit',"Multipart`nMessageFix",'LevelBrowser')) {
-        Assert-BrowserCheck ($versionTableInit.Operand -contains $name) "Version table preserves plugin name $name"
-    }
+    Assert-BrowserCheck (($versionTableInit.Operand -contains 'BepInEx') -and
+        ($versionTableInit.Operand -notcontains 'FastInit') -and
+        (@($versionTableInit.Operand.Name | Where-Object { $_ -eq 'Get' }).Count -ge 6)) 'Version table uses localized names except BepInEx'
+    $diyRebind=($panel.Methods | Where-Object Name -eq 'RebuildDiy').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($rebind -contains 'get_FocusedSource') -and ($diyRebind -contains 'get_FocusedSource') -and
+        (@($createGroups.Operand.Name | Where-Object { $_ -eq 'OnButtonSelect' }).Count -ge 2)) 'Preview sources and packs without forcing selection into the grid'
     Assert-BrowserCheck (($libraryBar.Operand.Name -notcontains 'Back') -and
         ($libraryBar.Operand.Name -notcontains 'Official')) 'Library header has no duplicate return action'
     $rawKeys = foreach ($method in ($browser.Methods + $panel.Methods | Where-Object HasBody)) {
@@ -164,6 +167,7 @@ try {
         ($details.Operand -notcontains 'ModeFill') -and ($details.Operand.Name -contains 'MakeButton')) 'Host slot is a plain label, mode uses a single face, and enter uses a focusable T17Button'
     $linkCols=($panel.Methods | Where-Object Name -eq 'LinkColumns').Body.Instructions.Operand.Name
     $linkEnter=($panel.Methods | Where-Object Name -eq 'LinkEnter').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($linkEnter -contains 'FavoriteNavigationTarget') -and ($linkEnter -notcontains 'modeButton')) 'Enter up returns to the secondary navigation row'
     Assert-BrowserCheck (($linkCols -contains 'enterButton') -and ($linkEnter -contains 'set_selectOnLeft') -and
         ($linkEnter -contains 'set_selectOnUp')) 'Card grid navigates right to the enter button and back to the current card'
     $showScores=($panel.Methods | Where-Object Name -eq 'ShowScores').Body.Instructions.Operand.Name
@@ -182,8 +186,8 @@ try {
     $endOps = ($browser.Methods | Where-Object Name -eq 'EndPicker').Body.Instructions.Operand.Name
     $maskOps = ($browser.Methods | Where-Object Name -eq 'MaskPicker').Body.Instructions.Operand.Name
     $revealOps = ($browser.Methods | Where-Object Name -eq 'RevealPicker').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($maskOps -contains 'ShowDiyWait') -and ($revealOps -contains 'HideDiyWait') -and
-        ($endOps -notcontains 'HideDiyWait')) 'Keep DIY wait visible through FastInit after the picker has reported success'
+    Assert-BrowserCheck (($maskOps -contains 'ShowLaunchWait') -and ($maskOps -notcontains 'get_DLC') -and
+        ($revealOps -contains 'HideLaunchWait') -and ($endOps -notcontains 'HideLaunchWait')) 'Share the wait panel across official and asynchronous DIY launches'
     $started = ($browser.NestedTypes | Where-Object Name -eq 'DiyStarted').Methods | Where-Object Name -eq 'Postfix'
     $endCall = $started.Body.Instructions | Where-Object { $_.Operand.Name -eq 'EndPicker' }
     $dispatchOps = ($diyModesType.Methods | Where-Object Name -eq 'PrepareDispatch').Body.Instructions.Operand.Name
@@ -760,6 +764,51 @@ Assert-BrowserCheck ($null -eq $plugin.GetType('LevelBrowser.DiyLibrary',$true).
 
 $diy = $plugin.GetType('LevelBrowser.DiyLibrary',$true)
 $browserRow = $diy.GetField('BrowserRow',$flags).GetValue($null)
+$widthMethod=$wall.GetMethod('PlayerWidth',$flags)
+$cellVisible=$wall.GetMethod('ScoreCellVisible',$flags)
+foreach ($count in 1..4) {
+    $width=$widthMethod.Invoke($null,@($count))
+    Assert-BrowserCheck ($width*$count -eq 300) "Score and time columns fill the table for $count players"
+    foreach ($custom in @($false,$true)) {
+        foreach ($row in 0..4) {
+            $visibleCols=@(foreach ($column in 1..4) {
+                if ($cellVisible.Invoke($null,@($column,$row,$count,$custom))) { $column }
+            })
+            $expected=if ($custom -and $row -eq 4) { '' } else { (1..$count) -join ',' }
+            Assert-BrowserCheck (($visibleCols -join ',') -eq $expected) "Visible score columns follow $count players for DIY=$custom row=$row"
+        }
+    }
+}
+$testLibrary=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($diy)
+foreach ($fieldName in @('localResults','Sets')) {
+    $field=$diy.GetField($fieldName,$flags)
+    $field.SetValue($testLibrary,[Activator]::CreateInstance($field.FieldType))
+}
+$diy.GetField('missing',$flags).SetValue($testLibrary,[bool[]]@($false,$false,$true))
+$diy.GetField('unreadable',$flags).SetValue($testLibrary,[bool[]]@($false,$false,$false))
+$diy.GetField('checkedSlots',$flags).SetValue($testLibrary,$true)
+$sets=$diy.GetField('Sets',$flags).GetValue($testLibrary)
+$scores=$diy.GetField('localResults',$flags).GetValue($testLibrary)
+foreach ($groupScenes in @('A,B','B,C')) {
+    $testSet=[Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Collection'),$true)
+    $sets.Add($testSet)
+    foreach ($scene in $groupScenes.Split(',')) {
+        $testItem=[Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Kitchen'),$true)
+        $testItem.GetType().GetField('Scene',$flags).SetValue($testItem,$scene)
+        $testSet.GetType().GetField('Items',$flags).GetValue($testSet).Add($testItem)
+        $results=[Array]::CreateInstance($scoreType,3)
+        $results[0]=$formatScore.Invoke($null,@(500,4))
+        $results[1]=$formatScore.Invoke($null,@(100,1))
+        $scores[$scene]=$results
+    }
+}
+$total=$diy.GetMethod('StarTotal',$flags)
+Assert-BrowserCheck ($total.Invoke($testLibrary,@($null,0)) -eq 12 -and
+    $total.Invoke($testLibrary,@($sets[0],0)) -eq 8) 'Library and collection totals count each installed scene once'
+Assert-BrowserCheck ($total.Invoke($testLibrary,@($null,1)) -eq 3 -and
+    $total.Invoke($testLibrary,@($sets[1],2)) -eq 0) 'DIY star totals follow the active slot including empty saves'
+Assert-BrowserCheck ($getWord.Invoke($null,@(8,[Enum]::Parse($wordType,'ModFastInit'))) -eq '快速载入') 'Chinese version table uses a localized FastInit label'
+Assert-BrowserCheck (($view.Operand.Name -contains 'StarTotal') -and ($header -contains 'hostDiyStars')) 'Share the host star total even when guest catalogs differ'
 Assert-BrowserCheck ($browserRow -eq 5) 'Mod version table has 6 rows without Experience Optimization'
 Assert-BrowserCheck (!([Enum]::GetNames($wordType) -contains 'ModExperience') -and
     !([Enum]::GetNames($wordType) -contains 'ModesRequireExperience')) 'Experience Optimization labels removed from language enum'

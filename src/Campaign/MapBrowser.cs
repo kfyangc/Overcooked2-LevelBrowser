@@ -175,6 +175,7 @@ namespace LevelBrowser
             if (!Slots.CanPlay(level,save) || GameUtils.RequireManager<SaveManager>().IsSaving) return;
             if (mapLaunching) return;
             mapLaunching=true;
+            panel?.ShowLaunchWait(level);
             var activeMode=EffectiveMode(level);
             if (session.GameModeKind!=activeMode)
             {

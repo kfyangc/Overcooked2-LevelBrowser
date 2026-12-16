@@ -99,12 +99,8 @@ namespace LevelBrowser
             {
                 for(int i=0;i<favoriteFilters.Length;i++)
                 {
-                    var tab=sources[i];
-                    var nav=tab.navigation;
-                    nav.selectOnDown=favoriteFilters[i];
-                    tab.navigation=nav;
                     favoriteFilters[i].navigation=new Navigation {mode=Navigation.Mode.Explicit,
-                        selectOnUp=tab,selectOnLeft=i==0?null:favoriteFilters[i-1],
+                        selectOnUp=sources[0],selectOnLeft=i==0?null:favoriteFilters[i-1],
                         selectOnRight=i+1==favoriteFilters.Length?null:favoriteFilters[i+1],
                         selectOnDown=levels.Count==0?null:levels[browser.index]};
                 }

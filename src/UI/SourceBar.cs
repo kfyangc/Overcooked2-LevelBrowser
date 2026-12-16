@@ -21,6 +21,7 @@ namespace LevelBrowser
             T17Text favoriteTitle;
             T17Button diyButton => sources.Count==3?sources[2]:null;
             int Source => Diy?2:browser.group==0?0:1;
+            T17Button FocusedSource => !browser.watching && Selected==sources[Source].gameObject ? sources[Source] : null;
             int lastOfficial=1;
 
             bool headerFocused;
@@ -91,8 +92,10 @@ namespace LevelBrowser
                 for(int i=0;i<count;i++)
                 {
                     int n=i;
-                    sources.Add(Tab(board,"Source_"+n,labels[n],596+(width+12)*n,77,width,true,
-                        ()=>Source==n,()=>SwitchSource(n)));
+                    var source=Tab(board,"Source_"+n,labels[n],596+(width+12)*n,77,width,true,
+                        ()=>Source==n,()=>ConfirmSource(n));
+                    source.OnButtonSelect+=_=>Guard(()=>SwitchSource(n));
+                    sources.Add(source);
                 }
                 favoriteTitle=Require<T17Text>(sources[0].transform,"Title");
                 packs.Add(sources[0]);
@@ -117,9 +120,16 @@ namespace LevelBrowser
             void SwitchSource(int next)
             {
                 if (Source==next) return;
+                keepPackFocus=keepFilterFocus=false;
                 if (Source==1) lastOfficial=browser.group;
                 if (next==2) OpenLibrary();
                 else Official(next==0?0:lastOfficial);
+            }
+
+            void ConfirmSource(int next)
+            {
+                if (Source!=next) SwitchSource(next);
+                else if (Diy ? !dirtyGrid : bound==browser.rows) FocusCard();
             }
 
             void LinkEnter()
@@ -130,7 +140,7 @@ namespace LevelBrowser
                     enterButton.navigation=new Navigation { mode=Navigation.Mode.None };
                     return;
                 }
-                var up=Diy?searchButton:modeEnabled?modeButton:FavoriteNavigationTarget();
+                var up=Diy?searchButton:FavoriteNavigationTarget();
                 enterButton.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,
                     selectOnLeft=CurrentCard,
@@ -140,7 +150,7 @@ namespace LevelBrowser
 
             void LinkSources()
             {
-                var down=Diy?DiyNavigationTarget():packs[browser.group];
+                var down=Diy?DiyNavigationTarget():FavoriteNavigationTarget();
                 for(int i=0;i<sources.Count;i++)
                     sources[i].navigation=new Navigation {
                         mode=Navigation.Mode.Explicit,

@@ -29,17 +29,18 @@ namespace LevelBrowser
                 {
                     Words.Get(Word.ModDependencies),
                     "BepInEx",
-                    "DIYLevel",
-                    "Runtime",
-                    "FastInit",
-                    "Multipart\nMessageFix",
-                    "LevelBrowser"
+                    Words.Get(Word.ModDiyLevel),
+                    Words.Get(Word.ModRuntime),
+                    Words.Get(Word.ModFastInit),
+                    Words.Get(Word.ModDisconnectFix),
+                    Words.Get(Word.ModLevelBrowser)
                 };
                 var t = versionTable.transform;
                 for (int row = 0; row < titles.Length; row++)
                 {
                     var label = versionRowHeaders[row] = Box(t, "Mod", 0, row * VersionRowStep, 112, VersionRowHeight, 8, Deep);
                     var text = versionRowTexts[row] = TextAt(label.transform, 4, 0, 104, VersionRowHeight, 19, titles[row]);
+                    text.horizontalOverflow = HorizontalWrapMode.Wrap;
                     text.color = Color.white;
                     for (int col = 0; col < 4; col++)
                     {

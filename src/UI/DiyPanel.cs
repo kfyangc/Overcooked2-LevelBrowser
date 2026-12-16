@@ -403,6 +403,7 @@ namespace LevelBrowser
 
             void RebuildDiy()
             {
+                var source=FocusedSource;
                 CancelPreview();
                 bool keepFilter=Selected==ButtonOf(filterTitle);
                 bool editing=search.isFocused||Selected==search.gameObject;
@@ -476,13 +477,17 @@ namespace LevelBrowser
                 for(int i=count;i<cardPool.Count;i++) cardPool[i].button.gameObject.SetActive(false);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(kitchens.m_ContentParent);
                 kitchens.ResetPosition();
-                if (!editing&&count>0) kitchens.ResetSelection(true);
+                if (!editing&&!source&&count>0) kitchens.ResetSelection(true);
                 dirtyGrid=false;
                 HighlightDiy();
                 LinkColumns();
                 var focus=keepFilter&&ButtonOf(filterTitle).activeSelf?ButtonOf(filterTitle):
                     count>0?levels[diyIndex].gameObject:DiyGridUp().gameObject;
-                if (!editing) Owner.CachedEventSystem.SetSelectedGameObject(focus);
+                if (!editing)
+                {
+                    var target=source?source.gameObject:focus;
+                    if (Selected!=target) Owner.CachedEventSystem.SetSelectedGameObject(target);
+                }
                 RevealCard(diyIndex,diyIndex/Columns*Pitch);
                 if (count==0)
                 {

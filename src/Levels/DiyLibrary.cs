@@ -27,6 +27,7 @@ namespace LevelBrowser
             internal DiyMapIdentity Identity;
             internal string Name, Author, Version, PinKey;
             internal int Completed = -1;
+            internal int[] Totals;
             internal Report Availability;
             internal readonly List<Kitchen> Items = new List<Kitchen>();
             internal string Chinese, English;
@@ -187,6 +188,7 @@ namespace LevelBrowser
             if (!changed) return false;
             lastChinese = Words.IsChinese;
             Sets.Clear();
+            libraryTotals=null;
             foreach (var set in next)
             {
                 var group = ReadCollection(set);

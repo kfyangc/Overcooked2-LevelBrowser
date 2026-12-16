@@ -128,7 +128,9 @@ namespace LevelBrowser
                 if (Diy||level.IsDiy)
                 {
                     int slot=b.watching?b.hostDiySlot:b.LocalSlot(15);
-                    Label(slotTitle,Words.Format(Word.HostSlotSharedDiy,slot<0?"—":(slot+1).ToString()));
+                    int stars=b.watching?b.hostDiyStars:library.StarTotal(Diy?openedSet:level.DiySet,slot);
+                    Label(slotTitle,Words.Format(Word.HostSlotStars,slot<0?"—":(slot+1).ToString(),
+                        stars<0?"—":stars.ToString()));
                     kind=DiyModeIndex(level);
                     canCycle=diySelectable;
                 }
@@ -155,8 +157,13 @@ namespace LevelBrowser
                 var tab=last.navigation;
                 tab.selectOnRight=enabled?modeButton:null;
                 last.navigation=tab;
+                // Up reaches mode without previewing a different source on the way.
+                var source=sources[Source];
+                var active=source.navigation;
+                active.selectOnUp=enabled?modeButton:null;
+                source.navigation=active;
                 modeButton.navigation=new Navigation {
-                    mode=Navigation.Mode.Explicit,selectOnLeft=last,
+                    mode=Navigation.Mode.Explicit,selectOnLeft=source,
                     selectOnDown=Diy?searchButton:FavoriteNavigationTarget()
                 };
                 if (!enabled&&Selected==modeButton.gameObject) FocusCard();
