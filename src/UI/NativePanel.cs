@@ -631,8 +631,7 @@ namespace LevelBrowser
                     levels.Add(button);
                     var card=CreateKitchenCard(button,level,()=>browser.Pin(level));
                     cards.Add(card);
-                    if (boundGroup==0 || (boundGroup>0 && boundGroup<browser.packs.Count && browser.packs[boundGroup].IsThroneCollection))
-                        OriginBadge(button.transform,level);
+                    if (boundGroup==0) OriginBadge(button.transform,level);
                     if (level.IsDiy)
                     {
                         card.availability=Box(button.transform,"Availability",15,133,178,36,10,Ice);

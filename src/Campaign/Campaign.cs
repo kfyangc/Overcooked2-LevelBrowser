@@ -34,10 +34,12 @@ namespace LevelBrowser
 
                 b.plan.Loaded(level.Pack.Id,session.SaveSlot);
                 var save = session.Progress.SaveData;
-                var variant = level.Scene.GetSceneVarient(Players);
+                int targetIndex = level.ResolveIndex(save);
+                var targetScene = level.Pack.Directory.Scenes[targetIndex];
+                var variant = targetScene.GetSceneVarient(Players);
                 var activeMode = b.EffectiveMode(level);
                 if (variant == null || string.IsNullOrEmpty(variant.SceneName) ||
-                    !Slots.CanPlay(level, save) || !MaskUtils.HasFlag(level.Scene.m_supportedGameModes, activeMode))
+                    !Slots.CanPlayIndex(level.Pack, targetIndex, save) || !MaskUtils.HasFlag(targetScene.m_supportedGameModes, activeMode))
                 {
                     b.Logger.LogWarning("[Launch] Level or mode unavailable after loading "+level.Key);
                     return true;
@@ -47,7 +49,7 @@ namespace LevelBrowser
                 if (session.Progress.LoadFirstScene && !save.IsLevelComplete(session.Progress.FirstSceneIndex))
                 {
                     b.Logger.LogInfo("[Launch] Native first-scene sequence for "+level.Key);
-                    b.BeginRound(level);
+                    b.BeginRound(level, session.Progress.FirstSceneIndex);
                     return true;
                 }
                 var config = new SessionConfig();
@@ -61,10 +63,10 @@ namespace LevelBrowser
                 }
                 ServerGameSetup.Mode = GameMode.Campaign;
                 session.LevelSettings = new GameSession.GameLevelSettings { SceneDirectoryVarientEntry = variant };
-                session.Progress.SetLastLevelEntered(level.Index);
-                GameUtils.GetMetaGameProgress().SetLastPlayedTheme(level.Scene.Theme);
-                b.BeginRound(level);
-                Load.Invoke(null, new object[] { (uint)level.Index, (uint)Players, GameState.LoadKitchen, GameState.RunKitchen });
+                session.Progress.SetLastLevelEntered(targetIndex);
+                GameUtils.GetMetaGameProgress().SetLastPlayedTheme(targetScene.Theme);
+                b.BeginRound(level, targetIndex);
+                Load.Invoke(null, new object[] { (uint)targetIndex, (uint)Players, GameState.LoadKitchen, GameState.RunKitchen });
                 if (T17FrontendFlow.Instance) T17FrontendFlow.Instance.HideWaitingForPlayers();
                 ___m_bTriggeredLoad = true;
                 return false;
@@ -86,15 +88,20 @@ namespace LevelBrowser
                 if (!b || b.returnKey == null || b.round == null) return;
                 if (__0==GameState.LoadKitchen)
                 {
-                    if (b.CampaignLevel!=null) b.BeginRound(b.CampaignLevel);
+                    if (b.CampaignLevel!=null)
+                    {
+                        var currentSession = GameUtils.GetGameSession();
+                        int actual = currentSession ? b.CampaignLevel.ResolveIndex(currentSession.Progress.SaveData) : b.CampaignLevel.Index;
+                        b.BeginRound(b.CampaignLevel, actual);
+                    }
                     return;
                 }
                 var session = GameUtils.GetGameSession();
-                if (!session || session.DLC + ":" + session.Progress.SaveData.LastLevelEntered != b.returnKey ||
+                if (!session || b.ActiveRound(session) == null ||
                     __0 != GameState.CampaignMap || __result != session.TypeSettings.WorldMapScene)
                 {
                     b.Logger.LogInfo("[Return] Preserving native transition to "+__result);
-                    if (!session || session.DLC+":"+session.Progress.SaveData.LastLevelEntered!=b.returnKey)
+                    if (!session || b.ActiveRound(session) == null)
                         b.returnKey=null;
                     return;
                 }

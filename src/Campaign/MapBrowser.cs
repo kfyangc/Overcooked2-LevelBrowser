@@ -169,10 +169,13 @@ namespace LevelBrowser
         void SelectFromMap(Level level)
         {
             var session=GameUtils.GetGameSession();
-            var variant=level.Scene.GetSceneVarient(Players);
-            if (!session || variant==null || string.IsNullOrEmpty(variant.SceneName)) return;
+            if (!session) return;
             var save=session.Progress.SaveData;
-            if (!Slots.CanPlay(level,save) || GameUtils.RequireManager<SaveManager>().IsSaving) return;
+            int targetIndex=level.ResolveIndex(save);
+            var targetScene=level.Pack.Directory.Scenes[targetIndex];
+            var variant=targetScene.GetSceneVarient(Players);
+            if (variant==null || string.IsNullOrEmpty(variant.SceneName)) return;
+            if (!Slots.CanPlayIndex(level.Pack,targetIndex,save) || GameUtils.RequireManager<SaveManager>().IsSaving) return;
             if (mapLaunching) return;
             mapLaunching=true;
             panel?.ShowLaunchWait(level);
@@ -183,13 +186,13 @@ namespace LevelBrowser
                 session.CommitGameModeSessionConfig();
             }
             session.LevelSettings=new GameSession.GameLevelSettings { SceneDirectoryVarientEntry=variant };
-            session.Progress.SetLastLevelEntered(level.Index);
-            GameUtils.GetMetaGameProgress().SetLastPlayedTheme(level.Scene.Theme);
-            BeginRound(level);
-            StartCoroutine(SaveBeforeMapLaunch(session,level,variant.PlayerCount));
+            session.Progress.SetLastLevelEntered(targetIndex);
+            GameUtils.GetMetaGameProgress().SetLastPlayedTheme(targetScene.Theme);
+            BeginRound(level,targetIndex);
+            StartCoroutine(SaveBeforeMapLaunch(session,targetIndex,variant.PlayerCount));
         }
 
-        System.Collections.IEnumerator SaveBeforeMapLaunch(GameSession session,Level level,int players)
+        System.Collections.IEnumerator SaveBeforeMapLaunch(GameSession session,int levelIndex,int players)
         {
             var manager=GameUtils.RequireManager<SaveManager>();
             while (manager.IsSaving) yield return null;
@@ -208,7 +211,7 @@ namespace LevelBrowser
                 yield break;
             }
             Close();
-            Load.Invoke(null,new object[]{(uint)level.Index,(uint)(players>0?players:Players),GameState.LoadKitchen,GameState.RunKitchen});
+            Load.Invoke(null,new object[]{(uint)levelIndex,(uint)(players>0?players:Players),GameState.LoadKitchen,GameState.RunKitchen});
         }
     }
 }

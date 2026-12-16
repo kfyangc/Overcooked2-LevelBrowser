@@ -19,7 +19,10 @@ namespace LevelBrowser
         bool guestSelection;
         bool HasLobby => lobby.IsValid() && lobby.IsLobby();
 
-        void BeginRound(Level level)
+        internal static bool MatchesRoundToken(string token, string key) =>
+            token!=null && key!=null && token.Length==key.Length+33 && token.StartsWith(key+"|",StringComparison.Ordinal);
+
+        void BeginRound(Level level, int actualIndex = -1)
         {
             RememberTarget(level);
             if (level.IsDiy)
@@ -28,7 +31,8 @@ namespace LevelBrowser
                 round=savedRound=null;
                 return;
             }
-            round=returnKey+"|"+Guid.NewGuid().ToString("N");
+            int sceneIndex = actualIndex >= 0 ? actualIndex : level.Index;
+            round=level.Pack.Id+":"+sceneIndex+"|"+Guid.NewGuid().ToString("N");
             savedRound=null;
             if (HasLobby) SteamMatchmaking.SetLobbyMemberData(lobby,RoundKey,round);
         }
@@ -37,10 +41,10 @@ namespace LevelBrowser
         {
             if (!session || session.TypeSettings.Type!=GameSession.GameType.Cooperative) return null;
             string key=session.DLC+":"+session.Progress.SaveData.LastLevelEntered;
-            if (Host) return returnKey==key ? round : null;
+            if (Host) return MatchesRoundToken(round,key) ? round : null;
             if (!HasLobby || !guestSelection) return null;
             var token=SteamMatchmaking.GetLobbyMemberData(lobby,SteamMatchmaking.GetLobbyOwner(lobby),RoundKey);
-            return token!=null && token.Length==key.Length+33 && token.StartsWith(key+"|",StringComparison.Ordinal) ? token : null;
+            return MatchesRoundToken(token,key) ? token : null;
         }
 
         bool AllSaved()

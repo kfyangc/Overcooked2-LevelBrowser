@@ -43,7 +43,8 @@ namespace LevelBrowser
             try
             {
                 var van=FindObjectOfType<ServerMapAvatarControls>();
-                if (!van||!MoveVan(van,l.Index))
+                int targetIndex=l.ResolveIndex(session.Progress.SaveData);
+                if (!van||!MoveVan(van,targetIndex))
                     Logger.LogWarning("[Map] No verified landing for "+l.Key+"; keeping previous location.");
                 else Logger.LogInfo("[Map] Preview "+l.Key);
             }

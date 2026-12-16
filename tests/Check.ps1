@@ -170,13 +170,13 @@ try {
     Assert-BrowserCheck (($linkEnter -contains 'FavoriteNavigationTarget') -and ($linkEnter -notcontains 'modeButton')) 'Enter up returns to the secondary navigation row'
     Assert-BrowserCheck (($linkCols -contains 'enterButton') -and ($linkCols -contains 'NextRowIndex') -and ($linkEnter -contains 'set_selectOnLeft') -and
         ($linkEnter -contains 'set_selectOnUp')) 'Card grid navigates down across partial rows, right to the enter button, and back to the current card'
-    $slotsType = $module.GetType('LevelBrowser.Slots')
-    $slotsCtor = ($slotsType.Methods | Where-Object Name -eq '.ctor').Body.Instructions.Operand.Name
-    Assert-BrowserCheck ($slotsCtor -contains 'ThroneRooms') 'Slots indexes separated Throne Rooms on their owning pack'
-    $pickerActive = ($browser.Methods | Where-Object Name -eq 'BrowserPickerActive').Body.Instructions.Operand.Name
-    Assert-BrowserCheck ($pickerActive -contains 'HasOfficialLevel') 'Guest picker validates levels by owning storage ID including the Throne Room section'
-    $createLevelsOps = ($panel.Methods | Where-Object Name -eq 'CreateLevels').Body.Instructions.Operand.Name
-    Assert-BrowserCheck ($createLevelsOps -contains 'get_IsThroneCollection') 'Throne Room section renders pack origin badges on its cards'
+    $launchPrefix = ($browser.NestedTypes | Where-Object Name -eq 'Launch').Methods | Where-Object Name -eq 'Prefix'
+    Assert-BrowserCheck ($launchPrefix.Body.Instructions.Operand.Name -contains 'ResolveIndex') 'Campaign launch resolves the latest unlocked Throne Room for the loaded save'
+    $finishPostfix = ($browser.NestedTypes | Where-Object Name -eq 'Finish').Methods | Where-Object Name -eq 'Postfix'
+    Assert-BrowserCheck ($finishPostfix.Body.Instructions.Operand.Name -contains 'ActiveRound') 'Campaign return matches the actual Throne Room scene entered'
+    $selectFromMap = ($browser.Methods | Where-Object Name -eq 'SelectFromMap').Body.Instructions.Operand.Name
+    $previewMap = ($browser.Methods | Where-Object Name -eq 'PreviewMap').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($selectFromMap -contains 'ResolveIndex') -and ($previewMap -contains 'ResolveIndex')) 'World map launch and van preview resolve the latest unlocked Throne Room'
     $showScores=($panel.Methods | Where-Object Name -eq 'ShowScores').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($showScores -contains 'ThemeForMode') 'Score table headers and current row follow the active mode theme'
     $refreshSlots=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
@@ -1044,16 +1044,44 @@ Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::
 Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::DLC4_One,'1-1',$mockLoc)) -eq '1-1') 'Fall back to bare label if native theme lookup is empty'
 Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::One,'1-1',$mockLoc)) -eq '1-1') 'Keep official campaign level label unchanged'
 
-$hasOfficial = $browserType.GetMethod('HasOfficialLevel',$flags)
+$resolveThrone = $levelType.GetMethod('ResolveThroneIndex',$flags)
+$storyThrones = [int[]]@(45,46,47,48,49,50,51)
+$noneUnlocked = [Func[int,bool]]{ param($i) $false }
+$midUnlocked = [Func[int,bool]]{ param($i) $i -eq 45 -or $i -eq 46 -or $i -eq 48 }
+$allUnlocked = [Func[int,bool]]{ param($i) $true }
+Assert-BrowserCheck ($resolveThrone.Invoke($null,@($storyThrones,$noneUnlocked)) -eq 45) 'Throne Room falls back to the first entry when none is unlocked'
+Assert-BrowserCheck ($resolveThrone.Invoke($null,@($storyThrones,$midUnlocked)) -eq 48) 'Throne Room resolves to the highest unlocked progress entry'
+Assert-BrowserCheck ($resolveThrone.Invoke($null,@($storyThrones,$allUnlocked)) -eq 51) 'Throne Room resolves to the final entry when all are unlocked'
+
+$insertIndex = $packType.GetMethod('ThroneInsertIndex',$flags)
+$dirType = $asm.GetType('SceneDirectoryData',$true)
+$storyDir = [Runtime.Serialization.FormatterServices]::GetUninitializedObject($dirType)
+$tutScene = [Activator]::CreateInstance($sceneEntryType); $tutScene.World = [SceneDirectoryData+World]::Tutorial
+$oneOneScene = [Activator]::CreateInstance($sceneEntryType); $oneOneScene.World = [SceneDirectoryData+World]::One
+$dlcOneOne = [Activator]::CreateInstance($sceneEntryType); $dlcOneOne.World = [SceneDirectoryData+World]::DLC5_One
+$storyDir.Scenes = [SceneDirectoryData+SceneDirectoryEntry[]]@($tutScene,$oneOneScene)
 $storyPack = [Activator]::CreateInstance($packType,$true)
-$packType.GetField('Id',$flags).SetValue($storyPack,-1)
-$thronePack = [Activator]::CreateInstance($packType,$true)
-$packType.GetField('Id',$flags).SetValue($thronePack,-3)
-$throneLevel = [Activator]::CreateInstance($levelType,$true)
-$levelType.GetField('Pack',$flags).SetValue($throneLevel,$storyPack)
-$levelType.GetField('Key',$flags).SetValue($throneLevel,'-1:45')
-$packType.GetField('Levels',$flags).GetValue($thronePack).Add($throneLevel)
-$catalog = [Activator]::CreateInstance($hasOfficial.GetParameters()[0].ParameterType)
-$catalog.Add($storyPack); $catalog.Add($thronePack)
-Assert-BrowserCheck ($hasOfficial.Invoke($null,@($catalog,-1,'-1:45'))) 'Guest picker resolves Throne Room in virtual section against its owning DLC ID'
-Assert-BrowserCheck (!$hasOfficial.Invoke($null,@($catalog,-3,'-1:45')) -and !$hasOfficial.Invoke($null,@($catalog,2,'-1:45'))) 'Guest picker rejects mismatched DLC IDs for Throne Rooms'
+$packType.GetField('Directory',$flags).SetValue($storyPack,$storyDir)
+$storyList = [Activator]::CreateInstance($insertIndex.GetParameters()[0].ParameterType)
+foreach ($idx in 0,1) {
+    $lv = [Activator]::CreateInstance($levelType,$true)
+    $levelType.GetField('Pack',$flags).SetValue($lv,$storyPack)
+    $levelType.GetField('Index',$flags).SetValue($lv,$idx)
+    $storyList.Add($lv)
+}
+Assert-BrowserCheck ($insertIndex.Invoke($null,[object[]]@(,$storyList)) -eq 1) 'Story places the unified Throne Room entry after Tutorial and before 1-1'
+
+$dlcDir = [Runtime.Serialization.FormatterServices]::GetUninitializedObject($dirType)
+$dlcDir.Scenes = [SceneDirectoryData+SceneDirectoryEntry[]]@($dlcOneOne)
+$dlcPack = [Activator]::CreateInstance($packType,$true)
+$packType.GetField('Directory',$flags).SetValue($dlcPack,$dlcDir)
+$dlcList = [Activator]::CreateInstance($insertIndex.GetParameters()[0].ParameterType)
+$dlcLv = [Activator]::CreateInstance($levelType,$true)
+$levelType.GetField('Pack',$flags).SetValue($dlcLv,$dlcPack)
+$levelType.GetField('Index',$flags).SetValue($dlcLv,0)
+$dlcList.Add($dlcLv)
+Assert-BrowserCheck ($insertIndex.Invoke($null,[object[]]@(,$dlcList)) -eq 0) 'DLC packs place the unified Throne Room entry before 1-1'
+
+$matchesRound = $browserType.GetMethod('MatchesRoundToken',$flags)
+$tok = '-1:48|' + ('a' * 32)
+Assert-BrowserCheck ($matchesRound.Invoke($null,@($tok,'-1:48')) -and !$matchesRound.Invoke($null,@($tok,'-1:45'))) 'Round token matches the actual resolved Throne Room index'

@@ -100,34 +100,35 @@ namespace LevelBrowser
                     warn("Cannot read DLC " + pack.Id + ", slot " + (slot + 1) + ": " + error);
                 }
             }
-            foreach (var level in pack.Levels) IndexLevel(pack, level);
-            foreach (var level in pack.ThroneRooms) IndexLevel(pack, level);
-        }
-
-        void IndexLevel(Pack pack, Level level)
-        {
-            var allowed = access[level.Index] = new bool[3];
-            var labels = scores[level.Index] = new LevelScore[3];
-            var best = times[level.Index] = new LevelScore[3];
-            for (int i = 0; i < 3; i++)
+            foreach (var level in pack.Levels)
             {
-                var save = Saves[i];
-                labels[i] = FormatScore(level,i);
-                best[i] = LevelScore.TimeRecord(save?.GetLevelProgress(level.Index)?.SurvivalModeTime??0);
-                allowed[i] = pack.Owned && (save == null
-                    ? Missing[i] && level.Index == pack.First
-                    : CanPlay(level, save));
+                var allowed = access[level.Index] = new bool[3];
+                var labels = scores[level.Index] = new LevelScore[3];
+                var best = times[level.Index] = new LevelScore[3];
+                for (int i = 0; i < 3; i++)
+                {
+                    var save = Saves[i];
+                    labels[i] = FormatScore(level,i);
+                    best[i] = LevelScore.TimeRecord(save?.GetLevelProgress(level.Index)?.SurvivalModeTime??0);
+                    allowed[i] = pack.Owned && (save == null
+                        ? Missing[i] && level.MatchesSceneIndex(pack.First)
+                        : CanPlay(level, save));
+                }
             }
         }
 
         // The native check consults the active session, which may belong to a different DLC.
-        internal static bool CanPlay(Level level, Data save)
+        internal static bool CanPlay(Level level, Data save) =>
+            CanPlayIndex(level.Pack, level.ResolveIndex(save), save);
+
+        internal static bool CanPlayIndex(Pack pack, int index, Data save)
         {
-            var progress = save.GetLevelProgress(level.Index);
+            var progress = save.GetLevelProgress(index);
             if (progress.Completed) return true;
-            if (level.Index == level.Pack.First) return true;
-            if (!progress.Purchased && save.GetStarTotal() < level.Scene.StarCost) return false;
-            return Chain(level.Pack.Directory, save, level.Index, new HashSet<int>());
+            if (index == pack.First) return true;
+            var scene = pack.Directory.Scenes[index];
+            if (!progress.Purchased && save.GetStarTotal() < scene.StarCost) return false;
+            return Chain(pack.Directory, save, index, new HashSet<int>());
         }
 
         static bool Chain(SceneDirectoryData directory, Data save, int index, HashSet<int> seen)

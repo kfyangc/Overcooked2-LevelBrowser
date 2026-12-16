@@ -8,21 +8,22 @@ namespace LevelBrowser
     internal sealed class Pack
     {
         internal const int FavoritesPackId = -2;
-        internal const int ThroneRoomsPackId = -3;
 
         internal int Id, First;
         internal string Name;
         internal bool Owned;
         internal SceneDirectoryData Directory;
         internal readonly List<Level> Levels = new List<Level>();
-        internal readonly List<Level> ThroneRooms = new List<Level>();
-        internal bool IsThroneCollection => Id == ThroneRoomsPackId;
-
-        internal Level FindLevel(int index) =>
-            Levels.Find(l => l.Index == index) ?? ThroneRooms.Find(l => l.Index == index);
 
         internal static bool IsThroneRoom(SceneDirectoryData.SceneDirectoryEntry scene) =>
             scene != null && !scene.UseKitchenLoadingScreen && !scene.HasScoreBoundaries;
+
+        internal static int ThroneInsertIndex(List<Level> levels)
+        {
+            if (levels == null) return 0;
+            int idx = levels.FindIndex(l => l.Scene != null && l.Scene.World != SceneDirectoryData.World.Tutorial);
+            return idx < 0 ? levels.Count : idx;
+        }
 
         internal static string SeasonalBranchKey(SceneDirectoryData.World world)
         {
@@ -48,14 +49,6 @@ namespace LevelBrowser
             return branch.Length == 0 ? label : branch + " " + label;
         }
 
-        internal static string ThroneSectionName()
-        {
-            string localized;
-            return Localization.Get("Text.Menu.ThroneRoom01", out localized) && !string.IsNullOrEmpty(localized)
-                ? localized.Trim()
-                : "Throne Room";
-        }
-
         static string LookupNative(string key)
         {
             string localized;
@@ -68,7 +61,6 @@ namespace LevelBrowser
             var field = AccessTools.Field(typeof(T17FrontendFlow), "m_CoopGameSessionPrefabs");
             var data = (DLCSerializedData<GameSession>)field.GetValue(flow);
             var packs = new List<Pack>();
-            var throneRooms = new List<Level>();
             foreach (var prefab in data.AllData)
             {
                 if (!prefab || prefab.DLC == 15 || packs.Exists(p => p.Id == prefab.DLC)) continue;
@@ -84,7 +76,8 @@ namespace LevelBrowser
                     Directory = progress.GetSceneDirectory()
                 };
                 var scenes = pack.Directory.Scenes;
-                int throneNumber = 0;
+                var throneIndices = new List<int>();
+                string throneLabel = null;
                 for (int i = 0; i < scenes.Length; i++)
                 {
                     var scene = scenes[i];
@@ -97,22 +90,26 @@ namespace LevelBrowser
                     if (label.StartsWith("Text.") && Localization.Get(label, out localized)) label = localized;
                     if (IsThroneRoom(scene))
                     {
-                        throneNumber++;
-                        var throne = new Level { Pack = pack, Index = i, Name = label + " " + throneNumber, Key = pack.Id + ":" + i };
-                        pack.ThroneRooms.Add(throne);
-                        throneRooms.Add(throne);
+                        if (throneLabel == null) throneLabel = label;
+                        throneIndices.Add(i);
                         continue;
                     }
                     label = FormatSeasonalLabel(scene.World, label, LookupNative);
                     pack.Levels.Add(new Level { Pack = pack, Index = i, Name = label, Key = pack.Id + ":" + i });
                 }
+                if (throneIndices.Count != 0)
+                {
+                    int firstThrone = throneIndices[0];
+                    var throne = new Level {
+                        Pack = pack,
+                        Index = firstThrone,
+                        Name = throneLabel,
+                        Key = pack.Id + ":" + firstThrone,
+                        ThroneIndices = throneIndices.ToArray()
+                    };
+                    pack.Levels.Insert(ThroneInsertIndex(pack.Levels), throne);
+                }
                 if (pack.Levels.Count != 0) packs.Add(pack);
-            }
-            if (throneRooms.Count != 0)
-            {
-                var thronePack = new Pack { Id = ThroneRoomsPackId, Name = ThroneSectionName(), Owned = true };
-                thronePack.Levels.AddRange(throneRooms);
-                packs.Add(thronePack);
             }
             return packs;
         }
@@ -128,8 +125,39 @@ namespace LevelBrowser
         internal static Level FromKitchen(DiyLibrary.Collection set, DiyLibrary.Kitchen item) =>
             new Level { Key=item.Key, Name=item.Name, DiySet=set, Kitchen=item };
         internal int Index;
+        internal int[] ThroneIndices;
+        internal bool IsThroneGroup => ThroneIndices != null && ThroneIndices.Length > 0;
         internal SceneDirectoryData.SceneDirectoryEntry Scene => Pack.Directory.Scenes[Index];
         internal string Key, Name;
+
+        // Matches MultiLevelMiniPortalMapNode: pick the highest unlocked Throne Room
+        // for the active save, falling back to the first entry when none is unlocked.
+        internal static int ResolveThroneIndex(int[] indices, Func<int, bool> isUnlocked)
+        {
+            if (indices == null || indices.Length == 0) return -1;
+            int best = indices[0];
+            if (isUnlocked == null) return best;
+            for (int i = 0; i < indices.Length; i++)
+            {
+                int candidate = indices[i];
+                if (isUnlocked(candidate) && candidate > best) best = candidate;
+            }
+            return best;
+        }
+
+        internal int ResolveIndex(GameProgress.GameProgressData save)
+        {
+            if (!IsThroneGroup) return Index;
+            if (save == null) return ThroneIndices[0];
+            return ResolveThroneIndex(ThroneIndices, i => Slots.CanPlayIndex(Pack, i, save));
+        }
+
+        internal SceneDirectoryData.SceneDirectoryEntry SceneAt(GameProgress.GameProgressData save) =>
+            Pack.Directory.Scenes[ResolveIndex(save)];
+
+        internal bool MatchesSceneIndex(int sceneIndex) =>
+            IsThroneGroup ? Array.IndexOf(ThroneIndices, sceneIndex) >= 0 : Index == sceneIndex;
+
         internal Sprite Preview(int players)
         {
             var variant = Scene.GetSceneVarient(players);

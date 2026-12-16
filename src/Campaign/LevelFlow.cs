@@ -74,12 +74,8 @@ namespace LevelBrowser
                 if (packs.Count==0) throw new InvalidOperationException("No campaign directories found");
                 packs.Insert(0,new Pack { Id=Pack.FavoritesPackId, Name=Words.Get(Word.Favorites) });
             }
-            else if (packs!=null && packs.Count>0)
-            {
-                if (packs[0].Id==Pack.FavoritesPackId) packs[0].Name=Words.Get(Word.Favorites);
-                var last=packs[packs.Count-1];
-                if (last.IsThroneCollection) last.Name=Pack.ThroneSectionName();
-            }
+            else if (packs!=null && packs.Count>0 && packs[0].Id==Pack.FavoritesPackId)
+                packs[0].Name=Words.Get(Word.Favorites);
             progress.Clear();
         }
 
@@ -87,10 +83,12 @@ namespace LevelBrowser
         {
             if (level.IsDiy) return panel.CheckCollection(level,launch,confirming);
             if (Card(level).Locked) return false;
+            var save=GetSlots(level.Pack).Saves[PreviewSlot(level.Pack)];
+            var scene=level.SceneAt(save);
             var activeMode=EffectiveMode(level);
-            var variant=level.Scene.GetSceneVarient(Players);
+            var variant=scene.GetSceneVarient(Players);
             return variant!=null && !string.IsNullOrEmpty(variant.SceneName) &&
-                MaskUtils.HasFlag(level.Scene.m_supportedGameModes,activeMode);
+                MaskUtils.HasFlag(scene.m_supportedGameModes,activeMode);
         }
 
         void LaunchPrepared(LaunchRequest launch)
