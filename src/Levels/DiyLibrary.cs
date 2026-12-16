@@ -62,7 +62,7 @@ namespace LevelBrowser
 
         static FieldInfo cachedCatalogField;
         static PropertyInfo cachedInitializedProp;
-        static FieldInfo cachedFastInitLoadingField;
+        static FieldInfo cachedFastInitLoadingField, cachedFastInitPreparingField, cachedCatalogReadyField;
         static bool staticBindingsLookedUp;
 
         internal static bool Installed => Chainloader.PluginInfos.ContainsKey("dev.gua.overcooked.diylevel");
@@ -76,9 +76,9 @@ namespace LevelBrowser
         static void EnsureStaticBindings()
         {
             if (staticBindingsLookedUp || !Installed) return;
-            staticBindingsLookedUp = true;
             var plugin = Chainloader.PluginInfos["dev.gua.overcooked.diylevel"].Instance;
             if (!plugin) return;
+            staticBindingsLookedUp = true;
             var manager = plugin.GetType().Assembly.GetType("OC2DIYLevel.DIYLevelAssetBundleManager", false);
             if (manager != null)
             {
@@ -86,15 +86,27 @@ namespace LevelBrowser
                 cachedInitializedProp = AccessTools.Property(manager, "IsInitialized");
             }
             var fastInit = AccessTools.TypeByName("DIYLevelFastInit.FastInitPlugin");
-            if (fastInit != null) cachedFastInitLoadingField = AccessTools.Field(fastInit, "Loading");
+            if (fastInit != null)
+            {
+                cachedFastInitLoadingField = AccessTools.Field(fastInit, "Loading");
+                cachedFastInitPreparingField = AccessTools.Field(fastInit, "InfoFilesPreparing");
+            }
+            var onDemand = AccessTools.TypeByName("DIYLevelFastInit.OnDemandResources");
+            if (onDemand != null)
+                cachedCatalogReadyField = AccessTools.Field(onDemand, "CatalogReady");
         }
 
         internal static bool IsCatalogLoading()
         {
             if (!Installed) return false;
             EnsureStaticBindings();
+            if (cachedCatalogField == null) return true;
             if (cachedInitializedProp != null && !(bool)cachedInitializedProp.GetValue(null, null)) return true;
             if (cachedFastInitLoadingField != null && cachedFastInitLoadingField.GetValue(null) is bool loading && loading)
+                return true;
+            if (cachedFastInitPreparingField != null && cachedFastInitPreparingField.GetValue(null) is bool preparing && preparing)
+                return true;
+            if (cachedCatalogReadyField != null && cachedCatalogReadyField.GetValue(null) is bool ready && !ready)
                 return true;
             return false;
         }

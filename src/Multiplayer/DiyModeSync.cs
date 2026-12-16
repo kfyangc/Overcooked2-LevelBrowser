@@ -13,7 +13,7 @@ namespace LevelBrowser
 {
     // Synchronizes a DIY round's Practice/Survival mode with remote clients
     // via native SessionConfigSync messages and restores Campaign on exit.
-    internal sealed class DiyModeSync
+    public sealed class DiyModeSync
     {
         static readonly FieldInfo RemoteConnections = AccessTools.Field(typeof(Server), "m_RemoteClientConnections");
         static readonly FieldInfo LocalConnection = AccessTools.Field(typeof(Server), "m_LocalClientConnection");
@@ -169,7 +169,7 @@ namespace LevelBrowser
             if (!found) throw new InvalidOperationException("Native SessionConfigSync broadcast was not found.");
         }
 
-        static void BroadcastSettings(Server server, MessageType type, Serialisable message, bool reliable)
+        public static void BroadcastSettings(Server server, MessageType type, Serialisable message, bool reliable)
         {
             try
             {

@@ -13,7 +13,7 @@ namespace LevelBrowser
 {
     // Owns Practice / Survival mode injection for DIY kitchens without requiring
     // any external helper mod. Reads the browser's unified mode selection.
-    internal sealed class DiyModes
+    public sealed class DiyModes
     {
         const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         static readonly MethodInfo NativeKind = AccessTools.PropertyGetter(typeof(GameSession), "GameModeKind");
@@ -237,7 +237,7 @@ namespace LevelBrowser
             }
         }
 
-        internal static Kind ReadActiveMode(GameSession session)
+        public static Kind ReadActiveMode(GameSession session)
         {
             try
             {
