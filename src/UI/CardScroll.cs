@@ -8,6 +8,15 @@ namespace LevelBrowser
         {
             float wallOffset,wallHeight,wallLimit;
 
+            // T17Scrollbar multiplies each wheel unit by Lerp(1, 10, thumbSize)
+            // in normalized coordinates. Cancel that gain for a sixth of a viewport.
+            static float WheelSensitivity(float height,float limit)
+            {
+                if (height<=0||limit<=0) return 0;
+                float thumbSize=height/(height+limit);
+                return height/(6f*limit*(1f+9f*thumbSize));
+            }
+
             static float CardOffset(int index,float offset,float height,float limit)
             {
                 float start=index/Columns*Pitch;
@@ -35,6 +44,7 @@ namespace LevelBrowser
                 if (index<0||index>=levels.Count) return;
                 wallHeight=kitchens.m_ViewPort.rect.height;
                 wallLimit=kitchens.m_ContentParent.rect.height-wallHeight;
+                kitchens.m_VerticalScrollBar.m_ScrollSensitivity=WheelSensitivity(wallHeight,wallLimit);
                 if (wallLimit<=0) { wallOffset=0; return; }
                 float offset=preferred>=0?preferred:(1-kitchens.verticalNormalizedPosition)*wallLimit;
                 wallOffset=CardOffset(index,offset,wallHeight,wallLimit);

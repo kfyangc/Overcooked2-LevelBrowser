@@ -473,9 +473,14 @@ foreach ($button in $buttons) {
 }
 $offset=$wall.GetMethod('CardOffset',$flags)
 $follow=$wall.GetMethod('VisibleCard',$flags)
+$wheel=$wall.GetMethod('WheelSensitivity',$flags)
 foreach ($count in 1,12,13,16,45,403) {
     $height=[single]($layout.WallHeight+$layout.CardDepth)
     $limit=[single][Math]::Max(0.0,([Math]::Ceiling($count/4)*$layout.Pitch-16+$layout.CardDepth-$height))
+    $sensitivity=$wheel.Invoke($null,@($height,$limit))
+    $step=$sensitivity*(1+9*$height/($height+$limit))*$limit
+    $expectedStep=if ($limit -gt 0) { $height/6 } else { 0 }
+    Assert-BrowserCheck ([Math]::Abs($step-$expectedStep) -lt 0.01) "Wheel step for $count cards is one sixth of the viewport or zero without overflow"
     $y=[single]0
     foreach ($n in @(0,($count-1),0)+@(0..($count-1))+@(($count-1)..0)) {
         $y=$offset.Invoke($null,@([int]$n,$y,$height,$limit))
