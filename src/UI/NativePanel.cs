@@ -24,7 +24,7 @@ namespace LevelBrowser
         }
 
 
-        void ShowPanel()
+        void ShowPanel(int initialSource)
         {
             try
             {
@@ -32,7 +32,7 @@ namespace LevelBrowser
                 DestroyPanel();
                 panel = new NativePanel(this);
                 panel.Build();
-                panel.Activate();
+                panel.Activate(initialSource);
                 panel.Refresh();
                 panelError = null;
                 Logger.LogInfo("[NativePanel] Opened " + Info.Metadata.Version +
@@ -766,7 +766,7 @@ namespace LevelBrowser
                 }
             }
 
-            internal void Activate()
+            internal void Activate(int initialSource)
             {
                 Control = "FrontendOptionsMenu.Show";
                 var user = Owner.CurrentGamepadUser;
@@ -777,7 +777,12 @@ namespace LevelBrowser
                 if (browser.group==0) PrepareFavorites();
                 UpdateTeam();
                 LinkColumns();
-                Focus();
+                if (initialSource<0) Focus();
+                else
+                {
+                    SwitchSource(initialSource);
+                    Owner.CachedEventSystem.SetSelectedGameObject(sources[initialSource].gameObject);
+                }
             }
 
             void Focus()

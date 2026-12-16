@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BepInEx;
+using BepInEx.Configuration;
 using HarmonyLib;
 using Team17.Online;
 using UnityEngine;
@@ -16,11 +17,23 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.62")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.63")]
     [BepInIncompatibility("com.ch3ngyz.plugin.diylevel.sorting")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;
+        internal enum EntryFocus { Official, Favorites, DIY, FirstCard }
+        ConfigEntry<EntryFocus> initialFocus;
+
+        // Only a fresh menu entry chooses a tab. Restores and guest views own their selection.
+        internal static int InitialSource(EntryFocus focus,bool hasDiy,bool restoring)
+        {
+            if (restoring||focus==EntryFocus.FirstCard) return -1;
+            if (focus==EntryFocus.Favorites) return 0;
+            if (focus==EntryFocus.DIY&&hasDiy) return 2;
+            return 1;
+        }
+
         readonly Harmony hooks = new Harmony("oc2.levelbrowser");
         FrontendRootMenu root;
         StoryEntry storyEntry;
@@ -54,6 +67,8 @@ namespace LevelBrowser
         void Awake()
         {
             instance = this;
+            initialFocus=Config.Bind("Browser","InitialFocus",EntryFocus.Official,
+                "Initial focus when opening from the main menu. DIY falls back to Official without DIYLevel. FirstCard focuses the first story card.");
             InitFavorites();
             hooks.PatchAll(typeof(Browser).Assembly);
             DiyModes.Install(hooks, diyDispatch, msg => Logger.LogInfo(msg), (context, error) => Logger.LogWarning("[" + context + "] " + error));
@@ -180,16 +195,16 @@ namespace LevelBrowser
                     top = previousTop;
                 }
                 KeepVisible();
-                Show();
+                Show(InitialSource(initialFocus.Value,DiyLibrary.Installed,restoreKey!=null));
             }
             catch (Exception error) { PanelFailed("Catalog",error); }
         }
 
-        void Show()
+        void Show(int initialSource=-1)
         {
             opened = Time.frameCount;
             visible = true;
-            ShowPanel();
+            ShowPanel(initialSource);
         }
 
         void Close()

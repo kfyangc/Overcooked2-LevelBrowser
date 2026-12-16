@@ -430,6 +430,15 @@ Assert-BrowserCheck (!$finish.Invoke($lease,@(2))) 'Repeated menu show cannot re
 Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return restores ordinary scene cleanup'
 [void]$defer.Invoke($lease,@('startscreen',1,$true))
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
+$entryFocus=$plugin.GetType('LevelBrowser.Browser+EntryFocus',$true)
+$initialSource=$plugin.GetType('LevelBrowser.Browser',$true).GetMethod('InitialSource',$flags)
+foreach ($case in @(@('Official',1),@('Favorites',0),@('DIY',2),@('FirstCard',-1))) {
+    $choice=[Enum]::Parse($entryFocus,$case[0])
+    Assert-BrowserCheck ($initialSource.Invoke($null,@($choice,$true,$false)) -eq $case[1]) "Menu entry focuses $choice"
+    Assert-BrowserCheck ($initialSource.Invoke($null,@($choice,$true,$true)) -eq -1) "Restoring a kitchen bypasses $choice"
+}
+Assert-BrowserCheck ($initialSource.Invoke($null,@([Enum]::Parse($entryFocus,'DIY'),$false,$false)) -eq 1) 'Missing DIYLevel selects the official tab'
+
 $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',$flags)
 $stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
 $tabState=$plugin.GetType('LevelBrowser.Browser').GetMethod('ResolveTab',$flags)
