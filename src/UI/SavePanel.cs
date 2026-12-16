@@ -53,6 +53,28 @@ namespace LevelBrowser
                 Owner.CachedEventSystem.SetSelectedGameObject(button.gameObject);
             }
 
+            T17EventSystem followEvents;
+            PointerEventData followPointer;
+
+            void RestoreFollowFocus(T17Button target)
+            {
+                if (Selected==target.gameObject) return;
+                // Mouse motion clears native selection. The queued setter would
+                // replay T17Button's navigation sound on every LateUpdate.
+                var events=Owner.CachedEventSystem;
+                if (events.alreadySelecting) return;
+                if (followEvents!=events)
+                {
+                    followEvents=events;
+                    followPointer=new PointerEventData(events);
+                }
+                followPointer.Reset();
+                events.SetSelectedGameObject(target.gameObject,followPointer);
+                // Mirror T17EventSystem.LateUpdate for the next keyboard/pad submit.
+                var input=events.currentInputModule as T17StandaloneInputModule;
+                if (input) input.SetLastSelected(target.gameObject);
+            }
+
             internal void Back()
             {
                 if (PromptOpen) { DismissPrompt(); return; }
@@ -129,14 +151,13 @@ namespace LevelBrowser
                 saveStrip.SetActive(level!=null);
                 if (b.watching&&b.canBrowse&&(!CurrentCard||Diy&&level==null))
                 {
-                    var focus=CurrentCard??modeButton;
-                    if (Selected!=focus.gameObject) Owner.CachedEventSystem.SetSelectedGameObject(focus.gameObject);
+                    RestoreFollowFocus(CurrentCard??modeButton);
                     Label(enterTitle,Words.Get(Word.BrowseFree));
                 }
                 if (level==null) { Label(status,""); return; }
                 saveBar.Fill(theme.Strip,theme.Strip);
                 int dlc=level.StorageId,slot=b.LocalSlot(dlc);
-                if (b.watching&&CurrentCard&&Selected!=CurrentCard.gameObject) FocusCard();
+                if (b.watching&&CurrentCard) RestoreFollowFocus(CurrentCard);
                 bool approved=b.Approved(level);
                 Label(mine,Words.Format(Word.MySave,slot+1));
                 string summary="";

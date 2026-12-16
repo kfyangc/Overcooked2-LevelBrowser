@@ -236,8 +236,13 @@ try {
         ($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and
         ($searchNav -contains 'set_selectOnUp') -and ($searchNav -contains 'set_selectOnDown')) 'Collection grid navigates through search to the DIY tab'
     $slotRefresh=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($slotRefresh -contains 'RefreshPrompt') -and ($slotRefresh -contains 'FocusCard') -and
+    Assert-BrowserCheck (($slotRefresh -contains 'RefreshPrompt') -and ($slotRefresh -contains 'RestoreFollowFocus') -and
         ($slotRefresh -notcontains 'ButtonOf')) 'Guest and exit focus stay outside the details panel'
+    $repair=($panel.Methods | Where-Object Name -eq 'RestoreFollowFocus').Body.Instructions
+    $setter=$repair | Where-Object { $_.Operand.Name -eq 'SetSelectedGameObject' }
+    Assert-BrowserCheck (($repair.Operand.Name -contains 'followPointer') -and ($setter.Operand.Parameters.Count -eq 2) -and
+        ($repair.Operand.Name -contains 'SetLastSelected') -and ($slotRefresh -notcontains 'FocusCard') -and
+        ($slotRefresh -notcontains 'SetSelectedGameObject')) 'Repair follow focus with silent pointer selection and preserve keyboard submit'
     $back=($panel.Methods | Where-Object Name -eq 'Back').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($back -contains 'OpenLibrary') -and ($hintCalls -contains 'openedSet')) 'Cancel returns to collections with a contextual legend'
     Assert-BrowserCheck (($back -contains 'DismissPrompt') -and ($back -contains 'ShowPrompt') -and
