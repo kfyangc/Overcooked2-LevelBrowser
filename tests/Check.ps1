@@ -160,7 +160,10 @@ try {
     Assert-BrowserCheck ($pointer.BaseType.Name -eq 'MonoBehaviour' -and
         $pointer.Interfaces.InterfaceType.Name -contains 'IPointerClickHandler') 'Mouse-only actions cannot become Unity Selectables'
     $details=($panel.Methods | Where-Object Name -eq 'CreateDetails').Body.Instructions
-    Assert-BrowserCheck (($details.Operand -notcontains 'HostSlot') -and ($details.Operand.Name -contains 'slotTitle')) 'Host slot is a plain label on the board'
+    Assert-BrowserCheck (($details.Operand -notcontains 'HostSlot') -and ($details.Operand.Name -contains 'slotTitle') -and
+        ($details.Operand -contains 'ModeFill')) 'Host slot is a plain label and mode uses an inset focus fill'
+    $showScores=($panel.Methods | Where-Object Name -eq 'ShowScores').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($showScores -contains 'ModePalette') 'Score table headers follow the active mode color'
     $saves=($panel.Methods | Where-Object Name -in @('CreateSaveStrip','PersonalButton')).Body.Instructions
     Assert-BrowserCheck (($saves.Operand.Name -notcontains 'SetSelectedGameObject') -and
         ($saves.Operand.Name -notcontains 'set_navigation')) 'Mouse actions in the details panel have no navigation links'

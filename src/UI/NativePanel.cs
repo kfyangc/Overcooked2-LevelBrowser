@@ -414,15 +414,19 @@ namespace LevelBrowser
                 slotTitle=TextAt(surface,1120,77,424,57,25);
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode,()=>modeEnabled);
                 modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
-                modeRing=Box(modeButton.transform,"Focus",-5,-5,284,67,33,Rgb(0xffb745),Rgb(0xff8628));
-                modeRing.transform.SetAsFirstSibling();
-                modeRing.enabled=false;
+                modeFill=Box(modeButton.transform,"ModeFill",4,4,266,49,24,Deep);
+                modeFill.transform.SetSiblingIndex(2);
+                modeFill.enabled=false;
             }
 
             void ShowScores(Level level)
             {
                 bool diy=level?.IsDiy==true;
                 bool survival=browser.Survival(level);
+                int kind=level==null?0:diy?DiyModeIndex(level):(int)browser.mode;
+                if (kind<0) kind=0;
+                Color modeTop,modeBottom,modeDepth,modeText;
+                ModePalette(kind,out modeTop,out modeBottom,out modeDepth,out modeText);
                 var shared=diy&&!survival?library.SharedScores(level.DiySet,level.Kitchen):null;
                 for(int col=0;col<5;col++)
                 for(int row=0;row<5;row++)
@@ -431,12 +435,17 @@ namespace LevelBrowser
                     bool show=!diy||row<4;
                     if (tile.gameObject.activeSelf!=show) tile.gameObject.SetActive(show);
                     if (!show) continue;
-                    if (row==0||col==0||row==4||level==null)
+                    var text=cells[col,row];
+                    if (row==0||col==0)
                     {
-                        var fill=row==0||col==0?Deep:row==4?Rgb(0xc9f1e6):Rgb(0xdceff9);
+                        tile.Fill(modeTop,modeBottom);
+                        text.color=modeText;
+                    }
+                    else if (row==4||level==null)
+                    {
+                        var fill=row==4?Rgb(0xc9f1e6):Rgb(0xdceff9);
                         tile.Fill(fill,fill);
                     }
-                    var text=cells[col,row];
                     if (row==0) Label(text,col>0?col+"P":survival?Words.Get(Word.Time):Words.Get(Word.Score));
                     else if (col==0) Label(text,row==4?Words.Get(Word.Current):Words.Get(Word.Save)+" "+row);
                     else if (row==4) Label(text,level==null?"—":CurrentScore(level,col-1,survival));
