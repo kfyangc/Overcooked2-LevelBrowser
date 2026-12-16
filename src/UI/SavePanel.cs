@@ -95,6 +95,7 @@ namespace LevelBrowser
                 else if (Selected==modeButton.gameObject||Selected==enterButton.gameObject) FocusCard();
                 else if (Diy&&openedSet!=null) OpenLibrary();
                 else if (browser.freeBrowse) browser.ToggleFollow();
+                else if (browser.skipExitConfirmation.Value) browser.ExitBrowser();
                 else ShowPrompt(exitPrompt,exitCancel);
             }
 

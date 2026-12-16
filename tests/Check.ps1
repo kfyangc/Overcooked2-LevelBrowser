@@ -280,8 +280,11 @@ try {
         ($slotRefresh -notcontains 'SetSelectedGameObject')) 'Repair follow focus with silent pointer selection and preserve keyboard submit'
     $back=($panel.Methods | Where-Object Name -eq 'Back').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($back -contains 'OpenLibrary') -and ($hintCalls -contains 'openedSet')) 'Cancel returns to collections with a contextual legend'
-    Assert-BrowserCheck (($back -contains 'DismissPrompt') -and ($back -contains 'ShowPrompt') -and
-        ($back -contains 'exitCancel') -and ($back -notcontains 'ExitBrowser')) 'Back opens exit on Cancel and dismisses a visible prompt'
+    $awakeStrings = ($browser.Methods | Where-Object Name -eq 'Awake').Body.Instructions.Operand
+    Assert-BrowserCheck (($awakeStrings -contains 'SkipExitConfirmation') -and
+        ($back -contains 'DismissPrompt') -and ($back -contains 'ShowPrompt') -and
+        ($back -contains 'exitCancel') -and ($back -contains 'skipExitConfirmation') -and
+        ($back -contains 'ExitBrowser')) 'Back dismisses prompts, defaults exit to Cancel, and exits immediately when SkipExitConfirmation is enabled'
     $prompts=($panel.Methods | Where-Object Name -eq 'CreatePrompts').Body.Instructions
     Assert-BrowserCheck ((@($prompts | Where-Object { $_.Operand.Name -eq 'CreatePrompt' }).Count -eq 2) -and
         ($prompts.Operand.Name -contains 'ExitBrowser') -and ($prompts.Operand.Name -contains 'DismissPrompt')) 'Exit and slot dialogs share a layout with separate submit and cancel actions'

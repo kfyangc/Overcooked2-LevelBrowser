@@ -75,6 +75,8 @@ Edit `[Browser]` in `BepInEx/config/oc2.levelbrowser.cfg`. The `InitialFocus` se
 
 In co-op, the host's save determines the star rating available for the round. Guests who want early four-star credit on their own saves must also enable the option and choose a save slot. DIY levels, practice and survival do not trigger this setting.
 
+`SkipExitConfirmation` defaults to `false`. Set it to `true` to exit the level browser immediately when pressing Back at the top level instead of showing the exit confirmation prompt.
+
 ## Known Limits & Troubleshooting
 
 This is a beta. Cross-platform play is unverified. Retries, mandatory opening levels and special story sequences may follow the game's original flow. If a save changes after confirmation, the game may ask you to select it again.
