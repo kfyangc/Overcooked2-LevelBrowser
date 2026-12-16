@@ -1,83 +1,88 @@
-# Overcooked2-LevelBrowser
+# LevelBrowser
 
-独立 BepInEx 插件，面向 Windows Steam 版 Overcooked! 2。当前版本为 `0.9.0-beta.1`，已完成离线检查，游戏内操作和双机联机尚待验证。
+Browse the campaign, DLC and custom kitchens in *Overcooked! 2*, compare progress across three save slots and launch a level from the same screen.
 
-## 安装和使用
+[中文说明](README_CN.md) · [Release Notes](docs/releases/) · [Downloads](https://github.com/kfyangc/Overcooked2-LevelBrowser/releases)
 
-**请先停用「体验优化」再安装 LevelBrowser。** 两者都会修改游戏读取模式和同步设置的代码，同时安装会使 BepInEx 跳过 LevelBrowser。DIY 练习、生存、目录检测和版本表已内置。使用自制关卡仍需安装 DIYLevel 和对应关卡集。
+## Requirements
 
-关闭游戏后，将 `bin/Release/LevelBrowser.dll` 放入游戏目录的 `BepInEx/plugins/`，无需安装 DIYLevel。移除该 DLL 即可卸载。收藏记录由 BepInEx 保存在 `BepInEx/config/oc2.levelbrowser.cfg`。
+- *Overcooked! 2* on Steam for Windows with **BepInEx 5**.
+- For custom levels only, install [OC2DIYLevel](https://github.com/gua248/Overcooked2-LevelEditor) and the level sets you want to play.
 
-在同一配置文件的 `[Browser]` 段修改 `InitialFocus`，可设置从主菜单打开「厨房速选」时的焦点。默认 `Official` 聚焦顶部「官方关卡」，`Favorites` 聚焦收藏，`DIY` 聚焦 DIY 关卡（未安装 DIYLevel 时使用官方关卡），`FirstCard` 聚焦故事模式第一张卡片。关卡返回和客机跟随不受此项影响。
+**Disable OC2DIYLevel-ExperienceOptimization (体验优化) before installing LevelBrowser.** Both plugins change how the game selects and synchronizes modes. BepInEx skips LevelBrowser if it detects the other plugin.
 
-- 在主菜单故事模式下，选择「官方关卡」。安装 DIYLevel 后入口名为「厨房速选」。
-- 卡片墙使用自绘圆角面板、渐变背景、星级和收藏心形。按钮、方向导航和滚动条沿用原版控件。移动焦点或从关卡返回时，卡片墙立即显示选中的卡片。滚轮或拖动滚动条使焦点移出视野时，焦点跟随到最近的完整可见行，尽量保持原列。
-- 若面板出错，插件关闭面板并恢复菜单输入。屏幕会显示出错阶段，完整异常可在 `BepInEx/LogOutput.log` 中搜索 `[NativePanel]`。
-- 方向键、十字键或左摇杆移动焦点，空格 / A 确认，Esc / B 返回。第一排卡片向上可进入分组和顶部分类，横向移动焦点时，顶部分类、官方 DLC 和收藏筛选会直接切换，焦点留在原行。官方关卡右侧按钮按上回到当前 DLC。浅蓝表示未选中，深蓝表示当前选择，橙色表示焦点。
-- 在关卡卡片上按 E / Y 打开选档弹窗。默认选中本机当前存档，上下选择，空格 / A 确认换档，Esc / B 或「取消」保留原选择。鼠标也可以点击自己的成绩格打开弹窗。主动换档后回到当前卡片。
-- 首次直接确认关卡时也会打开选档弹窗，房主确认存档后继续开局。已确认的存档可直接进关。客人跟随房主，只能确认本机存档。空档到真正进关时才创建。选档时文件状态发生变化或原版无法完成自动加载时会提示重新选档。
-- 等待队友时按返回可取消准备。退出弹窗默认聚焦右侧「取消」，向左选中「退出」再确认即可返回餐车并保留房间。
-- 每台机器在当前房间内首次游玩每个内容包时确认一次，切换存档后单独重新确认。主菜单重新打开选关保留确认状态，离开 Steam 房间后清除确认。确认是进关意愿，实际读写仍由原版或 DIYLevel 负责。
-- F 或手柄 X 收藏当前关卡。收藏分组跨内容包汇总，其他分组保持原顺序。卡片优先显示对应人数的厨房截图，缺失时尝试其他人数或加载画面。
-- 收藏和切换存档跟随本机 1P 当前绑定的设备。街机 MOD 切换设备的提示框关闭后，速选会恢复原版底栏、卡片和弹窗的方向导航。切换时已经按住的 X、Y 需要松开后再按。
-- 星数达到门槛不会扣星，仍需满足前置条件。隐藏关卡解锁前显示问号，右侧按关卡配置提示前置关及连击、分数或订单要求。
-- 从插件进入的普通厨房结算后，插件等待保存确认，再经主菜单恢复卡片墙。房主中途退出普通厨房也会尝试恢复选关。重试、强制首关及特殊剧情保留原版流程。
+## Features
 
-## 选档与返回
+- **Pick a kitchen by its preview.** Browse official campaigns and DIY sets, check star requirements and see what unlocks a hidden kitchen. Reaching a star threshold never spends stars.
+- **Keep favorite levels together.** Mix official and DIY levels in one list. Pin whole DIY sets to the top of the DIY library without adding them to favorites. Search by level, set or author.
+- **Compare saves.** See each participating player's scores and stars across three slots. In Survival, compare best times instead. The DIY library shows the host's total stars across installed sets, then the selected set's total when you open it.
+- **Play together.** Follow the host, browse independently or suggest a level. Check which DIY sets and mod versions your teammates have before starting.
+- **Resume browsing.** After a regular round, LevelBrowser tries to return to the card you launched, including inside favorites and DIY sets.
+- **Use the game's language.** The interface and button prompts follow the game’s language and active input device. All 12 game languages are supported.
 
-官方、DIY 和收藏中的单关共用开局请求、选档、等待页、成绩表和返回流程。分数和生存时间表只显示已加入的玩家，列宽随人数调整。从收藏进关会回到收藏中选中的卡片，从 DIY 关卡集进关会回到该集。若返回时关卡已不可用，界面会提示重新选择。官方关卡仍由原版管理进度和解锁，DIYLevel 负责自制关卡的会话、存档与结算。
+## Installation, Upgrade & Rollback
 
-自动选档前会复核档位是否仍与确认时一致。状态变化或原版拒绝加载时，插件会提示手动确认。要使用跟随选关、分享成绩和独立选档，请让所有参与这些功能的玩家更新到同一版本。不支持当前同步协议的旧测试版按未安装插件的队友处理。客机无法核对本次开局请求时，保留原版选档窗口。
+1. Close the game. If upgrading, back up the previous `LevelBrowser.dll` outside `BepInEx/plugins/`.
+2. Download `LevelBrowser.dll` from [GitHub Releases](https://github.com/kfyangc/Overcooked2-LevelBrowser/releases) and put it in the game's `BepInEx/plugins/` directory.
+3. Open **Story Mode → Official levels**. With DIYLevel installed, the entry is **Story Mode → Kitchens**.
 
-返回主菜单时，插件会等待原版加载结束、玩家和输入系统就绪，再从当前菜单注册表获取控件。排查返回失败时可在 `BepInEx/LogOutput.log` 搜索 `[Return]` 和 `[NativePanel]`。如果等待超过五秒，日志会记录仍未满足的条件。
+To uninstall, close the game and remove `LevelBrowser.dll`. To roll back, restore the previous DLL. Keep your configuration and DIY survival files if you want to retain favorites, pinned sets and personal bests.
 
-## DIY 关卡预览
+## Controls
 
-在「DIY 关卡」移动到搜索框后确认或直接点击，输入关卡名、关卡集名或作者，按回车筛选。按关卡名搜索后，打开关卡集会只列出匹配关卡。点击 × 可查看整集，返回后保留外层搜索词。DIY 关卡集使用叠放卡片，固定显示第一关的缩略图。从关卡集内按返回键回到关卡集列表。在任一一级分类按返回键都会弹出退出确认。DIY 关卡集共享三个存档。确认开局后沿用 DIYLevel 的原生加载和结算逻辑。从此入口开局，返回主菜单时插件尝试恢复原选中关卡。
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Move focus | Arrow keys | D-pad or left stick |
+| Confirm | Space | A |
+| Back | Esc | B |
+| Favorite a level or pin a DIY set | F | X |
+| Change save slot | E | Y |
 
-在官方关卡、DIY 单关及收藏里，在当前一级分类按上移到模式按钮，按空格 / A 或点击按钮切换正常、练习和生存。官方模式遵循关卡配置。官方和 DIY 共用模式偏好，客机跟随房主。LevelBrowser 仅对速选发起的 DIY 开局和本局重试应用该模式。FastInit 的精简目录可能缺少关卡类型，加载时会再次核验厨房配置，不支持的厨房按正常模式运行。
+Move up from the first row to reach the filters and tabs. Moving between tabs switches views immediately. Orange marks the current focus, dark blue the active selection and light blue the other options.
 
-关卡集列表右侧按玩家展示 BepInEx、DIYLevel、Runtime、FastInit、MultipartMessageFix 和 LevelBrowser 的版本。插件名称按游戏语言显示短名。进入关卡集后切换为成绩表。绿色表示与本机一致，黄色表示版本不同，红色表示明确未安装，问号表示未收到有效报告。版本表仅供核对，选档能力单独上报。同机玩家共用本机版本。
+To search, select the DIY search field or click it, type a query and press Enter. Open a matching set to see the matching levels. Click **×** to see the entire set. Going back restores the outer search.
 
-右上角显示房主当前存档的星级。关卡集列表汇总全部已安装关卡，进入关卡集后只统计该集，搜索和筛选不影响总数。同一场景只计一次。
+## Saves & Game Modes
 
-关卡集进度统计本地三个存档中有成绩的关卡数，同一关只计一次。多人时将焦点移到筛选按钮，反复确认可切换兼容性筛选。队友独有的关卡集只展示目录信息。关卡集优先用 baseUID 匹配，其次用 UID，两者均为空时使用英文名、中文名和作者。目录只包含关卡集标识、名称、作者、版本和有效场景名，不传输地图文件。
+Each device confirms its own save slot the first time it plays a campaign in a lobby. Local players share a save. Each official campaign has its own slots, while all DIY sets share three slots. Changing slots requires a new confirmation. An empty slot is created only when the game starts loading the level.
 
-整包缺关时，仍可进入关卡集选择双方都有的关卡。开局前会复核目标场景，明确缺包、缺目标关卡或正在同步时无法开局。版本异常或未上报时需要在五秒内再次确认。目录超过 64 个分片时显示待确认，旧目录失效。
+The host chooses Normal, Practice or Survival. Unsupported DIY kitchens use Normal. Official progression stays in the game's saves. DIYLevel handles custom levels and their regular scores.
 
-### 我的收藏
+LevelBrowser stores DIY survival times alongside the regular DIY saves in `DIYLevel_SaveFile_Survival_0.save` through `DIYLevel_SaveFile_Survival_2.save`. These correspond to slots 1–3. Include them when backing up or moving your saves.
 
-进入 DIY 关卡集后，点击单关右上角的爱心，或选中关卡按 F / 手柄 X。再次操作可取消收藏。在「我的收藏」中，官方与 DIY 单关按加入顺序混排，可按全部、官方、DIY 筛选。DIY 收藏卡显示房主预览存档中的星级。确认时仍然检查联机兼容性。
+## Multiplayer
 
-暂时卸载的 DIY 关卡会隐藏，保留收藏记录。重新加载且关卡集标识和场景名不变时会恢复。客机按关卡集标识和场景名匹配房主选中的 DIY 厨房。缺少对应关卡集时无法跟随该厨房。
+Use the same LevelBrowser version for shared browsing, recommendations and independent save selection. The game host must also own the Steam lobby.
 
-正常和练习模式显示最高分和星级。生存模式的成绩表和选档窗口显示最佳生存时间（分:秒），没有记录时显示 `—`。关卡卡片上的星星保留通关进度。
+- **Guests** follow the host by default. Press **Space / A** to browse independently, then press it on a level to suggest it. Press **Esc / B** to back out and resume following. Only the host can start a level.
+- **Hosts** can review suggestions under **Favorites & picks → Team picks**. Each guest can suggest a level every two seconds. The lobby keeps up to 40 distinct levels and groups teammates’ votes for the same level.
+- **DIY compatibility** is checked for the selected kitchen. A known missing level or an ongoing catalog sync blocks launch. If versions differ or a report is missing, confirm again within five seconds to proceed. LevelBrowser shares catalog details and scores for viewed levels through Steam, without transferring level files or complete saves.
+- **Players without LevelBrowser** use the game's save selection. Their current scores appear only after the game synchronizes them. Mixed lobbies retain the world map. Solo and fully modded sessions can skip it after a regular round once saving is confirmed.
 
-官方关卡直接读取原版存档。DIYLevel 0.11.1 没有保存生存时间，LevelBrowser 在原存档旁边单独写入 `DIYLevel_SaveFile_Survival_0.save`、`DIYLevel_SaveFile_Survival_1.save` 和 `DIYLevel_SaveFile_Survival_2.save`，对应界面中的存档 1 至 3。
+## Configuration
 
-生存存档沿用 DIYLevel 的 UTF-8 双层 JSON。外层保存 DIYLevel 版本 `version`、单关 JSON 字符串数组 `levelDataJson` 和最近结算的场景名 `lastLevelEntered`。每条记录包含 `sceneName`、`levelName` 和最佳生存秒数 `survivalModeTime`。按档号和场景名匹配。备份或重置进度时，请一并处理同档号的生存文件。
+Edit `[Browser]` in `BepInEx/config/oc2.levelbrowser.cfg`. The `InitialFocus` setting applies when opening the browser from the main menu. Returning from a level or following a host preserves the relevant selection.
 
-## 联机
+| Value | Starting focus |
+| --- | --- |
+| `Official` (default) | Official levels tab |
+| `Favorites` | Favorites tab |
+| `DIY` | DIY tab, or Official levels if DIYLevel is unavailable |
+| `FirstCard` | First card in the story campaign |
 
-房主决定关卡。支持独立选档和准备，客机可以提前确认本机存档，客机进度不限制房主。安装兼容版本的玩家通过 Steam 房间成员数据同步房主当前分组、卡片星级、门槛、预览档、收藏、选择位置和模式。每台设备分享自己和队友正在查看的关卡三个存档的最高分与星级，生存模式分享最佳时长，不传输完整存档。同机玩家共享成绩。房主需与 Steam 房主一致，跨平台未验证。
+## Known Limits & Troubleshooting
 
-### 自由浏览与推荐
+This is a beta. Cross-platform play is unverified. Retries, mandatory opening levels and special story sequences may follow the game's original flow. If a save changes after confirmation, the game may ask you to select it again.
 
-房主和客机都使用当前版本时，客机默认跟随房主。按空格 / A 或点击右上角「跟随房主」可独立浏览自己的关卡库、收藏和存档进度。模式仍由房主控制。Esc / B 逐级返回，最后恢复跟随。选档用 E / Y，收藏用 F / X。
+If the browser fails to open or return, check `BepInEx/LogOutput.log` for `[NativePanel]` and `[Return]`. For loading or save selection issues, look for `[Launch]`, `[Picker]` and `[Map]`.
 
-客机自由浏览时，在关卡上按空格 / A 推荐。每台客机间隔 2 秒，房主缺少的 DIY 关卡无法推荐。官方关卡可以推荐未解锁的关卡，开局仍检查房主存档。推荐列表位于「收藏与推荐」的「队友推荐」，按最近推荐排序，同一关合并推荐人，最多 40 关。队友缺少的 DIY 关卡在该队友本地隐藏。未读推荐会显示红点和右下角通知。
+## Build & Offline Checks
 
-记录仅在房间内保留，打完关卡仍可查看。推荐人离开时移除其推荐，其他人也推荐过的关卡会保留。房主可以在推荐页确认清空全部记录。
-
-「当前」行读取原版当前内容包的联机成绩。未安装插件的玩家只能在原版同步后显示分数，未知成绩显示 `—`，不推断档号或星级。原版队友仍通过游戏自己的选档界面操作。
-
-单机或所有设备均确认本局保存成功时，普通结算跳过世界地图。如果有原版队友或缺少本局保存确认，保留原版地图保存流程，等待地图展开和提示结束后尝试恢复卡片墙。使用同一存档可以继续选关，切换内容包或任一已安装插件的设备换档时需经主菜单重新建立会话，选档后直接进厨房。混装时，房主在当前官方地图已解锁关卡停留一秒后，插件尝试将餐车移至目标关卡。无法核验落点的入口保留原位置。只浏览其他内容包不会切图。日志中搜索 `[Launch]`、`[Picker]`、`[Map]` 和 `[Return]` 查看分支原因。
-
-## 构建与离线检查
+With the .NET SDK, BepInEx 5 and the local game assemblies installed, run the following from the repository root. Adjust the game path for your installation.
 
 ```powershell
 dotnet build -c Release -p:GameDir="D:/Games/Steam Games/steamapps/common/Overcooked! 2"
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./tests/Check.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./tests/Check.ps1 -Configuration Release -GameDir "D:/Games/Steam Games/steamapps/common/Overcooked! 2"
 ```
 
-需要本机游戏程序集、BepInEx 5 和 .NET SDK。检查脚本可接收 `-GameDir`，使用内存构造的进度数据，不启动游戏。检查范围包括程序集接口、解锁条件、共享卡片解析和翻译表，不涵盖 Unity 场景加载、手柄、联机通信或存档写入。
+The plugin is built at `bin/Release/LevelBrowser.dll`. Offline checks cover game interfaces, unlock rules, card data and translations. They do not launch the game or test scene transitions, controller input, network play or save writes.
