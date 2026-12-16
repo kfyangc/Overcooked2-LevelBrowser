@@ -334,6 +334,30 @@ try {
     }
 } finally { $module.Dispose() }
 
+$historyType=$plugin.GetType('LevelBrowser.Recommendations',$true)
+$history=[Activator]::CreateInstance($historyType,$true)
+$addPick=$historyType.GetMethod('Add',$flags)
+$prunePicks=$historyType.GetMethod('Prune',$flags)
+$encodePicks=$historyType.GetMethod('Encode',$flags)
+$keys=$historyType.GetField('Keys',$flags).GetValue($history)
+$seats=[System.Collections.Generic.Dictionary[UInt64,Int32]]::new()
+$seats.Add(10,1)
+$seats.Add(20,2)
+Assert-BrowserCheck ($addPick.Invoke($history,@('-1:1',[uint64]10,[single]0))) 'First recommendation succeeds immediately'
+Assert-BrowserCheck (!$addPick.Invoke($history,@('-1:2',[uint64]10,[single]1.99))) 'Host rejects another suggestion within two seconds'
+Assert-BrowserCheck ($addPick.Invoke($history,@('diy:YQ==:Yg==',[uint64]20,[single]0))) 'Cooldown is independent per machine'
+Assert-BrowserCheck ($addPick.Invoke($history,@('-1:1',[uint64]20,[single]2))) 'Same kitchen can be suggested again after two seconds'
+Assert-BrowserCheck ($encodePicks.Invoke($history,@($seats)) -eq '6|-1:1,4|diy:YQ==:Yg==') 'Merge senders and bring repeated kitchen to front without losing history'
+$seats.Remove(20) | Out-Null
+$seats[[uint64]10]=3
+$prunePicks.Invoke($history,@($seats))
+Assert-BrowserCheck ($encodePicks.Invoke($history,@($seats)) -eq '8|-1:1') 'Departure removes only the departing player and reassigns remaining seats'
+foreach ($i in 1..41) { $null=$addPick.Invoke($history,@("0:$i",[uint64]10,[single]($i*2))) }
+Assert-BrowserCheck ($keys.Count -eq 40 -and $keys[0] -eq '0:41' -and $keys[39] -eq '0:2') 'Retain only the latest 40 distinct kitchens'
+$seats.Clear()
+$prunePicks.Invoke($history,@($seats))
+Assert-BrowserCheck ($keys.Count -eq 0) 'Empty room retains no recommendations'
+
 $ready = $plugin.GetType('LevelBrowser.FrontendLoad',$true).GetMethod('Ready',$flags)
 # Both recorded returns failed on the StartScreen frame, before Finish.
 # Replay those frames with input already available, then simulate the

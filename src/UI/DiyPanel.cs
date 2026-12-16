@@ -227,7 +227,7 @@ namespace LevelBrowser
 
             void OpenSelectedCollection()
             {
-                if (dirtyGrid||!Host||SelectedSet==null||SelectedSet.Items.Count==0) return;
+                if (dirtyGrid||browser.watching||SelectedSet==null||SelectedSet.Items.Count==0) return;
                 setIndex=diyIndex;
                 openedSet=SelectedSet;
                 kitchenQuery=openedSet.MatchesMetadata(libraryQuery)?"":libraryQuery;
@@ -471,7 +471,7 @@ namespace LevelBrowser
                     else
                     {
                         Label(c.tile.title,c.level.Name);
-                        PaintHeart(c.tile.heart,browser.ActivePins.Contains(c.item.Key));
+                        PaintHeart(c.tile.heart,browser.pins.Contains(c.item.Key));
                     }
                 }
                 for(int i=count;i<cardPool.Count;i++) cardPool[i].button.gameObject.SetActive(false);

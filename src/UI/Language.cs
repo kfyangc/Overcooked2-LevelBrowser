@@ -95,6 +95,14 @@ internal enum Word
     ErrorSlotUnavailable,
     ErrorSaveAckMissing,
     ErrorPreviousUnavailable,
+    LocalStars,
+    BrowseFree,
+    PicksAndFavorites,
+    TeamPicks,
+    Suggest,
+    Sent,
+    SuggestedBy,
+    ClearTeam,
     Count
 }
 
@@ -289,7 +297,23 @@ internal static class Words
         // ErrorSaveAckMissing
         new[] { "Save acknowledgement missing. Returned to the map for native saving.", "Confirmation de sauvegarde manquante. Retour sur la carte pour sauvegarder.", "Conferma salvataggio mancante. Ritorno alla mappa per il salvataggio nativo.", "Speicherbestätigung fehlt. Zurück zur Karte zum regulären Speichern.", "Falta confirmación de guardado. Vuelta al mapa para guardar normalmente.", "Нет подтверждения сохранения. Возврат на карту для обычного сохранения.", "Confirmação de save ausente. Retorno ao mapa para salvamento nativo.", "Brak potwierdzenia zapisu. Powrót na mapę w celu zapisania gry.", "未收齐存档确认，已返回原版地图保存。", "セーブ確認が揃わなかったため、マップに戻って通常保存します。", "저장 확인이 완료되지 않아 기본 저장을 위해 맵으로 돌아갔습니다.", "未收齊存檔確認，已返回原版地圖儲存。" },
         // ErrorPreviousUnavailable
-        new[] { "Previous kitchen unavailable. Select another kitchen.", "Cuisine précédente indisponible. Choisissez une autre cuisine.", "Cucina precedente non disponibile. Seleziona un'altra cucina.", "Vorherige Küche nicht verfügbar. Wähle eine andere Küche.", "Cocina anterior no disponible. Elige otra cocina.", "Предыдущая кухня недоступна. Выберите другую кухню.", "Cozinha anterior indisponível. Selecione outra cozinha.", "Poprzednia kuchnia niedostępna. Wybierz inną kuchnię.", "找不到上次选择的关卡，请重新选择。", "前回のステージが見つかりません。別のステージを選んでください。", "이전에 선택한 스테이지를 찾을 수 없습니다. 다른 스테이지를 선택하세요.", "找不到上次選擇的關卡，請重新選擇。" }
+        new[] { "Previous kitchen unavailable. Select another kitchen.", "Cuisine précédente indisponible. Choisissez une autre cuisine.", "Cucina precedente non disponibile. Seleziona un'altra cucina.", "Vorherige Küche nicht verfügbar. Wähle eine andere Küche.", "Cocina anterior no disponible. Elige otra cocina.", "Предыдущая кухня недоступна. Выберите другую кухню.", "Cozinha anterior indisponível. Selecione outra cozinha.", "Poprzednia kuchnia niedostępna. Wybierz inną kuchnię.", "找不到上次选择的关卡，请重新选择。", "前回のステージが見つかりません。別のステージを選んでください。", "이전에 선택한 스테이지를 찾을 수 없습니다. 다른 스테이지를 선택하세요.", "找不到上次選擇的關卡，請重新選擇。" },
+        // LocalStars
+        new[] { "Save {0} ★ {1}", "Sauve. {0} ★ {1}", "Slot {0} ★ {1}", "Slot {0} ★ {1}", "Part. {0} ★ {1}", "Слот {0} ★ {1}", "Save {0} ★ {1}", "Zapis {0} ★ {1}", "本机档 {0} ★ {1}", "セーブ {0} ★ {1}", "저장 {0} ★ {1}", "本機檔 {0} ★ {1}" },
+        // BrowseFree
+        new[] { "Browse freely", "Explorer librement", "Esplora liberamente", "Frei stöbern", "Explorar libremente", "Свободный просмотр", "Explorar livremente", "Przeglądaj swobodnie", "自由浏览", "自由に見る", "자유 탐색", "自由瀏覽" },
+        // PicksAndFavorites
+        new[] { "Favorites & picks", "Favoris et suggestions", "Preferiti e proposte", "Favoriten & Tipps", "Favoritos y sugerencias", "Избранное и советы", "Favoritos e sugestões", "Ulubione i propozycje", "收藏与推荐", "お気に入りと提案", "즐겨찾기와 추천", "收藏與推薦" },
+        // TeamPicks
+        new[] { "Team picks", "Suggestions de l’équipe", "Proposte del gruppo", "Teamvorschläge", "Sugerencias del equipo", "Советы команды", "Sugestões da equipe", "Propozycje drużyny", "队友推荐", "仲間のおすすめ", "팀원 추천", "隊友推薦" },
+        // Suggest
+        new[] { "Suggest to host", "Proposer à l’hôte", "Proponi all’host", "Host vorschlagen", "Sugerir al anfitrión", "Предложить хосту", "Sugerir ao anfitrião", "Zaproponuj gospodarzowi", "推荐给房主", "ホストに提案", "호스트에게 추천", "推薦給房主" },
+        // Sent
+        new[] { "Sent", "Envoyé", "Inviato", "Gesendet", "Enviado", "Отправлено", "Enviado", "Wysłano", "已推荐", "提案済み", "추천 완료", "已推薦" },
+        // SuggestedBy
+        new[] { "Suggested by {0}", "Proposé par {0}", "Proposta di {0}", "Tipp von {0}", "Sugerencia de {0}", "Совет от {0}", "Sugestão de {0}", "Proponuje {0}", "{0} 推荐", "{0} のおすすめ", "{0} 추천", "{0} 推薦" },
+        // ClearTeam
+        new[] { "Clear all picks", "Effacer les suggestions", "Cancella proposte", "Alle Tipps löschen", "Borrar sugerencias", "Очистить предложения", "Limpar sugestões", "Wyczyść propozycje", "清空推荐", "提案をすべて削除", "추천 모두 지우기", "清空推薦" }
     };
 
     static int language;

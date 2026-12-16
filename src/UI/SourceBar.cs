@@ -122,6 +122,7 @@ namespace LevelBrowser
                 if (Source==next) return;
                 keepPackFocus=keepFilterFocus=false;
                 if (Source==1) lastOfficial=browser.group;
+                if (next==0&&browser.unread&&HasTeam) browser.favoriteFilter=TeamFilter;
                 if (next==2) OpenLibrary();
                 else Official(next==0?0:lastOfficial);
             }
@@ -206,8 +207,20 @@ namespace LevelBrowser
                     return;
                 }
                 var selected=Selected;
-                if (browser.watching||(selected?selected!=CurrentCard?.gameObject:headerFocused)) return;
-                if (keyboard?Input.GetKeyDown(KeyCode.F):padFavorite)
+                bool favorite=keyboard?Input.GetKeyDown(KeyCode.F):padFavorite;
+                if (browser.watching)
+                {
+                    if (browser.Target?.CanFavorite==true&&favorite)
+                    {
+                        browser.TogglePin(browser.Target.Key);
+                        browser.revision++;
+                        if (Diy) PaintHeart(diyCards[diyIndex].tile.heart,browser.pins.Contains(browser.Target.Key));
+                        UpdateFavoriteCount();
+                    }
+                    return;
+                }
+                if (selected?selected!=CurrentCard?.gameObject:headerFocused) return;
+                if (favorite)
                 {
                     if (CanPinCollection) ToggleCollection(diyCards[diyIndex]);
                     else if (Diy) ToggleKitchen(diyCards[diyIndex]);

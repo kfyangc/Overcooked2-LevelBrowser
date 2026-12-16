@@ -69,7 +69,8 @@ namespace LevelBrowser
 
         void LeaveView()
         {
-            if (watching) Close();
+            if (GuestView) Close();
+            freeBrowse=canBrowse=false;
             watching = false;
             guestRequest=null;
             seenView = remoteKey = null;
@@ -96,6 +97,8 @@ namespace LevelBrowser
                     lobby = id;
                     sentView = sentScore = sentPrereq = sentCapability = null;
                     ResetDiyCatalogSync();
+                    ResetTeam();
+                    sentBrowse=null;
                 }
                 if (!HasLobby) { if (preparing) SyncPlan(); return; }
                 Publish(CapabilityKey, PlanCapability, ref sentCapability);
@@ -105,26 +108,22 @@ namespace LevelBrowser
                 var owner = SteamMatchmaking.GetLobbyOwner(id);
                 if (Host)
                 {
-                    if (watching) LeaveView();
+                    if (GuestView) LeaveView();
+                    Publish(BrowseKey,visible&&Owner&&panel!=null?((int)EffectiveMode(Target)).ToString():"",ref sentBrowse);
                     string view = "";
                     if (visible&&Owner&&panel!=null&&(InDiy||Target?.IsDiy==true)) view=panel.DiyView();
                     else if (visible && Owner && packs!=null)
                     {
-                        var selectedPins = rows.FindAll(l => !l.IsDiy && pins.Contains(l.Key)).ConvertAll(l => l.Key);
+                        var selectedPins = rows.FindAll(l => !l.IsDiy && (TeamPage||pins.Contains(l.Key))).ConvertAll(l => l.Key);
                         view = (Target?.Key ?? "") + "|" + (int)EffectiveMode(Target) + "|" + packs[group].Id + "|" +
                             string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + EncodeCards();
                     }
                     Publish(ViewKey,view,ref sentView);
                 }
-                else
-                {
-                    string view = SteamMatchmaking.GetLobbyMemberData(id,owner,ViewKey);
-                    if (guestPickerOpen || !Owner || !Owner.isActiveAndEnabled || (!mapRoot && !FrontendReady) ||
-                        string.IsNullOrEmpty(view) || view.Length > 8000)
-                        LeaveView();
-                    else if (view != seenView && !Follow(view)) LeaveView();
-                }
+                else ReceiveView(owner);
+                SyncTeam(owner);
                 SyncPlan();
+                SyncLookups();
                 if (!visible || Target == null)
                 {
                     Publish(ScoreKey,"",ref sentScore);
@@ -141,9 +140,19 @@ namespace LevelBrowser
                 remoteKey = level.Key;
                 for (int i = 0; i < Math.Min(4, users.Count); i++)
                 {
-                    var user = users._items[i];
-                    if (user.IsLocal || user.PlatformID == null) continue;
-                    string payload = SteamMatchmaking.GetLobbyMemberData(id,user.PlatformID.m_steamId,ScoreKey);
+                    var peer=PeerSteamId(i);
+                    if (!peer.IsValid()) continue;
+                    var answer=SteamMatchmaking.GetLobbyMemberData(id,peer,AnswerKey+SteamUser.GetSteamID().m_SteamID);
+                    if (!string.IsNullOrEmpty(answer)&&answer.Length<=2400&&answer.StartsWith(sentLookup+"|",StringComparison.Ordinal))
+                    {
+                        var values=answer.Split('|');
+                        if (values.Length==4)
+                        {
+                            for(int slot=0;slot<3;slot++) remote[i,slot]=LevelScore.Decode(values[slot+1]);
+                            continue;
+                        }
+                    }
+                    string payload = SteamMatchmaking.GetLobbyMemberData(id,peer,ScoreKey);
                     if (string.IsNullOrEmpty(payload) || payload.Length > 1024) continue;
                     var fields = payload.Split('|');
                     if (fields.Length != 4 || fields[0] != remoteKey) continue;
@@ -203,7 +212,7 @@ namespace LevelBrowser
             int kind, id, scroll;
             if (parts.Length != 6 || !int.TryParse(parts[1],out kind) || kind < 0 || kind > 2 ||
                 !int.TryParse(parts[2],out id) || !int.TryParse(parts[4],out scroll)) return false;
-            if (!watching) ReadCatalog();
+            if (!watching||!visible) ReadCatalog();
             int selected = packs.FindIndex(p => p.Id == id);
             if (selected < 0) return false;
             sharedPins = new HashSet<string>(parts[3].Split(','));
@@ -213,6 +222,7 @@ namespace LevelBrowser
             foreach (var pair in incoming) hostCards.Add(pair.Key,pair.Value);
             revision++;
             watching = true;
+            favoriteFilter=0;
             SelectGroup(selected);
             index = rows.FindIndex(l => l.Key == parts[0]);
             if (index < 0 && rows.Count==0 && parts[0].Length==0) index=0;

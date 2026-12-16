@@ -71,6 +71,7 @@ namespace LevelBrowser
                 }
                 else if (Selected==modeButton.gameObject||Selected==enterButton.gameObject) FocusCard();
                 else if (Diy&&openedSet!=null) OpenLibrary();
+                else if (browser.freeBrowse) browser.ToggleFollow();
                 else ShowPrompt(exitPrompt,exitCancel);
             }
 
@@ -79,6 +80,7 @@ namespace LevelBrowser
                 if (Diy&&openedSet==null) { OpenSelectedCollection(); return; }
                 var level=browser.Target;
                 if (level==null) return;
+                if (browser.freeBrowse) { browser.Suggest(level); return; }
                 if (browser.Approved(level)) browser.BeginPreparation();
                 else OpenSlots(true);
             }
@@ -125,6 +127,12 @@ namespace LevelBrowser
                 scoreDivider.Fill(theme.Divider,theme.Divider);
                 if (versionTable&&versionTable.activeSelf) PaintVersionTableTheme(theme);
                 saveStrip.SetActive(level!=null);
+                if (b.watching&&b.canBrowse&&(!CurrentCard||Diy&&level==null))
+                {
+                    var focus=CurrentCard??modeButton;
+                    if (Selected!=focus.gameObject) Owner.CachedEventSystem.SetSelectedGameObject(focus.gameObject);
+                    Label(enterTitle,Words.Get(Word.BrowseFree));
+                }
                 if (level==null) { Label(status,""); return; }
                 saveBar.Fill(theme.Strip,theme.Strip);
                 int dlc=level.StorageId,slot=b.LocalSlot(dlc);
@@ -148,9 +156,17 @@ namespace LevelBrowser
                 }
                 Label(status,summary.TrimEnd());
                 string unavailable=level.IsDiy?diyBlock:b.Card(level).Locked?Words.Get(Word.Locked):null;
+                if (b.freeBrowse)
+                {
+                    var reason=b.SuggestBlock(level);
+                    Label(enterTitle,reason??Words.Get(Word.Suggest));
+                    PaintEnter(reason!=null);
+                    return;
+                }
                 if (b.preparing) Label(enterTitle,b.waitingFor==0?Words.Get(Word.Preparing):
                     Words.Format(Word.WaitingForPlayer,b.waitingFor));
                 else if (b.watching) Label(enterTitle,b.SlotSubmitted?Words.Get(Word.ReadyWaiting):
+                    b.canBrowse&&b.guestRequest==null?Words.Get(Word.BrowseFree):
                     !approved?Words.Get(Word.ConfirmYourSlot):Words.Get(Word.FollowingHost));
                 else Label(enterTitle,!approved?Words.Get(Word.ChooseSave):unavailable??Words.Get(Word.Select));
                 PaintEnter(b.preparing||b.watching||(approved&&unavailable!=null));

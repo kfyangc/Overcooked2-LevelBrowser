@@ -58,7 +58,7 @@ namespace LevelBrowser
             panelError = "LevelBrowser " + Info.Metadata.Version + "  " + context + "\n" +
                 error.GetType().Name + ": " + error.Message + "\nBepInEx/LogOutput.log";
             errorUntil = Time.unscaledTime + 12;
-            watching = false;
+            freeBrowse=canBrowse=watching=false;
             try { Close(); }
             catch (Exception cleanup) { Logger.LogError("[NativePanel] Close\n" + cleanup); }
             finally { DestroyPanel(); }
@@ -317,6 +317,7 @@ namespace LevelBrowser
                 CreateDetails(board);
                 CreateFavoriteFilters(board);
                 if (HasDiy) CreateLibraryBar(board);
+                CreateTeam(board);
                 CreatePrompts(board);
             }
 
@@ -434,7 +435,7 @@ namespace LevelBrowser
                     PaintEnterButton(enterHover);
                 });
                 slotTitle=TextAt(surface,1120,77,424,57,25);
-                modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode,()=>modeEnabled);
+                modeTitle=ActionButton(surface,"Mode",1562,77,274,()=>{if (browser.GuestView) browser.ToggleFollow(); else browser.CycleMode();},()=>modeEnabled);
                 modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
             }
 
@@ -546,7 +547,11 @@ namespace LevelBrowser
                         if (button.transform.IsChildOf(activePrompt.transform)) Guard(click,true);
                         return;
                     }
-                    if (browser.watching&&button==CurrentCard) PersonalAction(()=>OpenSlots(false));
+                    if (browser.watching&&(button==CurrentCard||button==modeButton||!CurrentCard))
+                        PersonalAction(()=>{
+                            if (browser.guestRequest!=null||!browser.canBrowse) OpenSlots(false);
+                            else browser.ToggleFollow();
+                        });
                     else Guard(click);
                 });
                 button.SetEventSystem(Owner.CachedEventSystem);
@@ -648,7 +653,16 @@ namespace LevelBrowser
                     levels.Add(button);
                     var card=CreateKitchenCard(button,level,()=>browser.Pin(level));
                     cards.Add(card);
-                    if (boundGroup==0) OriginBadge(button.transform,level);
+                    if (boundGroup==0)
+                    {
+                        OriginBadge(button.transform,level);
+                        int mask;
+                        if (browser.TeamPage&&browser.authors.TryGetValue(level.Key,out mask))
+                        {
+                            var name=Box(button.transform,"By",15,57,184,32,10,Deep);
+                            TextAt(name.transform,4,0,176,32,20,Words.Format(Word.SuggestedBy,SeatNames(mask))).color=Color.white;
+                        }
+                    }
                     if (level.IsDiy)
                     {
                         card.availability=Box(button.transform,"Availability",15,137,154,34,12,Ice);
@@ -669,7 +683,7 @@ namespace LevelBrowser
                 {
                     var level=bound[i];
                     var card=cards[i];
-                    if (card.heart) PaintHeart(card.heart,browser.ActivePins.Contains(level.Key));
+                    if (card.heart) PaintHeart(card.heart,browser.pins.Contains(level.Key));
                     if (level.IsDiy)
                     {
                         card.rating=Rating(level.Kitchen);
@@ -738,7 +752,7 @@ namespace LevelBrowser
             {
                 LinkSources();
                 var up=Diy?DiyGridUp():FavoriteNavigationTarget();
-                var right=enterFocusable?enterButton:null;
+                var right=enterFocusable?enterButton:browser.TeamPage?clearTeam:null;
                 for(int i=0;i<levels.Count;i++)
                 {
                     int down=NextRowIndex(i,levels.Count,Columns);
@@ -760,6 +774,8 @@ namespace LevelBrowser
                 if (!Menu.Show(user,Owner,Owner.gameObject,false))
                     throw new InvalidOperationException("FrontendOptionsMenu.Show failed");
                 open = true;
+                if (browser.group==0) PrepareFavorites();
+                UpdateTeam();
                 LinkColumns();
                 Focus();
             }
@@ -804,8 +820,8 @@ namespace LevelBrowser
                 var keep = FocusedSource ?? (keepPackFocus && !Diy && !browser.watching && browser.group > 0 && browser.group < packs.Count
                     ? packs[browser.group]
                     : keepFilterFocus && !Diy && !browser.watching && browser.group == 0 &&
-                      browser.favoriteFilter >= 0 && browser.favoriteFilter < favoriteFilters.Length
-                        ? favoriteFilters[browser.favoriteFilter] : null);
+                      browser.favoriteFilter >= 0
+                        ? ActiveFilter : null);
                 keepPackFocus = keepFilterFocus = false;
                 kitchens.ClearContents();
                 levels.Clear();
@@ -830,10 +846,12 @@ namespace LevelBrowser
                 if (!open) return;
                 RefreshLevelControls();
                 RefreshSlots();
+                UpdateTeam();
                 headerFocused=PromptOpen||Typing;
                 foreach (var paint in paintTabs) paint();
                 PaintCurrentCard();
                 RefreshShortcuts();
+                PaintToast();
                 var selected=Selected;
                 if (selected&&selected.transform.IsChildOf(Menu.transform)) lastFocus=selected;
             }

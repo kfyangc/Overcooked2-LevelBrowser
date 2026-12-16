@@ -138,7 +138,7 @@ namespace LevelBrowser
                     SteamMatchmaking.GetLobbyMemberData(b.lobby,SteamMatchmaking.GetLobbyOwner(b.lobby),PickerRequestKey)==b.submitted;
                 b.submitted=null;
                 b.guestPickerOpen=true;
-                if (b.watching) b.LeaveView();
+                if (b.GuestView) b.LeaveView();
             }
         }
 

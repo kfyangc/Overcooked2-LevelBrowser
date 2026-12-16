@@ -49,7 +49,7 @@ namespace LevelBrowser
                 int n=entry[pos+1]-'0';
                 if (n>=0&&n<=4) diyStars[entry.Substring(0,pos)]=n;
             }
-            if (!watching)
+            if (!watching||!visible)
             {
                 ReadCatalog();
                 watching=true;

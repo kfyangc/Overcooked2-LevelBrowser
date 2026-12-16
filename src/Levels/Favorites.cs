@@ -69,9 +69,18 @@ namespace LevelBrowser
             var list = new List<Level>();
             if (n == 0)
             {
+                if (!watching&&favoriteFilter==TeamFilter)
+                {
+                    foreach(string key in suggestions)
+                    {
+                        var level=FindKitchen(key);
+                        if (level!=null) list.Add(level);
+                    }
+                    return list;
+                }
                 foreach (var pack in packs)
                     foreach (var level in pack.Levels)
-                        if (level.CanFavorite && ActivePins.Contains(level.Key)) list.Add(level);
+                        if ((watching||level.CanFavorite) && ActivePins.Contains(level.Key)) list.Add(level);
                 if (watching) return list;
                 if (DiyLibrary.Installed&&favoriteFilter!=1&&pinOrder.Exists(k=>k.StartsWith("diy:",StringComparison.Ordinal)))
                 {

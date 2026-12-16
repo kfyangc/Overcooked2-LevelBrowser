@@ -231,7 +231,6 @@ namespace LevelBrowser
         LevelScore ScoreAt(Level level,int player,int slot,bool survival)
         {
             if (LocalColumn(player)) return LocalScore(level,slot,survival);
-            if (peerSlots[player]<0) return null;
             var record=remoteKey==level.Key?remote[player,slot]:null;
             return record!=null&&(record.Seconds>0)==survival&&(survival||(record.HealthPercent>=0)==level.IsHorde)?record:null;
         }

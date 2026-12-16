@@ -30,7 +30,7 @@ namespace LevelBrowser
         void CycleMode()
         {
             var level=Target;
-            if (watching||Frozen) return;
+            if (GuestView||Frozen) return;
             if (InDiy||level?.IsDiy==true)
             {
                 if (!DiyModes.CanChoose()||(level!=null&&!DiyModes.AllowsVariants(level.Kitchen.Info,Players))) return;
@@ -118,31 +118,47 @@ namespace LevelBrowser
             {
                 var b=browser;
                 var level=b.Target;
-                bool active=level!=null||Diy;
+                bool active=level!=null||Diy||b.canBrowse;
                 if (slotTitle.gameObject.activeSelf!=active) slotTitle.gameObject.SetActive(active);
                 if (ButtonOf(modeTitle).activeSelf!=active) ButtonOf(modeTitle).SetActive(active);
                 if (!active) { modeKind=-1; LinkMode(false); return; }
 
                 bool canCycle;
+                string slotCaption;
                 int kind;
-                if (Diy||level.IsDiy)
+                if (level==null&&!Diy)
+                {
+                    slotCaption="";
+                    kind=b.guestMode;
+                    canCycle=false;
+                }
+                else if (Diy||level.IsDiy)
                 {
                     int slot=b.watching?b.hostDiySlot:b.LocalSlot(15);
                     int stars=b.watching?b.hostDiyStars:library.StarTotal(Diy?openedSet:level.DiySet,slot);
-                    Label(slotTitle,Words.Format(Word.HostSlotStars,slot<0?"—":(slot+1).ToString(),
-                        stars<0?"—":stars.ToString()));
+                    slotCaption=Words.Format(b.freeBrowse?Word.LocalStars:Word.HostSlotStars,slot<0?"—":(slot+1).ToString(),
+                        stars<0?"—":stars.ToString());
                     kind=DiyModeIndex(level);
                     canCycle=diySelectable;
                 }
                 else
                 {
                     var state=b.Card(level);
-                    Label(slotTitle,Words.Format(Word.HostSlotStars,state.Slot+1,state.Total));
+                    slotCaption=Words.Format(b.freeBrowse?Word.LocalStars:Word.HostSlotStars,state.Slot+1,state.Total);
                     var activeMode=b.EffectiveMode(level);
                     kind=(int)activeMode;
                     canCycle=NextMode(level.Scene.m_supportedGameModes,activeMode)!=activeMode;
                 }
-                canCycle&=!b.watching&&!b.Frozen;
+                if (b.GuestView&&b.canBrowse)
+                {
+                    modeKind=b.guestMode;
+                    Label(slotTitle,slotCaption+"    "+Words.Get(Word.ModeNormal+b.guestMode));
+                    Label(modeTitle,Words.Get(Word.FollowingHost)+(b.watching?"  ✓":"  ○"));
+                    LinkMode(!b.Frozen&&b.guestRequest==null);
+                    return;
+                }
+                Label(slotTitle,slotCaption);
+                canCycle&=!b.GuestView&&!b.Frozen;
                 modeKind=kind;
                 var caption=kind<0?"—":Words.Get(Word.ModeNormal+kind);
                 Label(modeTitle,canCycle?Words.Format(Word.ModePrefix,caption):caption);
@@ -158,7 +174,7 @@ namespace LevelBrowser
                 tab.selectOnRight=enabled?modeButton:null;
                 last.navigation=tab;
                 var source=sources[Source];
-                modeButton.navigation=new Navigation {
+                modeButton.navigation=browser.watching?new Navigation { mode=Navigation.Mode.None }:new Navigation {
                     mode=Navigation.Mode.Explicit,selectOnLeft=source,
                     selectOnDown=Diy?searchButton:FavoriteNavigationTarget()
                 };

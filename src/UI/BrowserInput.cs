@@ -56,6 +56,7 @@ namespace LevelBrowser
                 if (!rebuilding) LinkColumns();
                 LinkOptions(new[]{leave,exitCancel},true);
                 LinkOptions(slotOptions,false);
+                LinkOptions(clearOptions,true);
                 if (PromptOpen) events.SetSelectedGameObject(promptFocus.gameObject);
                 else if (!rebuilding)
                 {

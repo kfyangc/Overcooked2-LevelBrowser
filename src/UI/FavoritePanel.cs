@@ -89,18 +89,29 @@ namespace LevelBrowser
 
             void UpdateFavoriteCount()
             {
-                Label(favoriteTitle,Words.Get(Word.MyFavorites)+" "+browser.pins.Count);
+                Label(favoriteTitle,HasTeam?Words.Get(Word.PicksAndFavorites):Words.Get(Word.MyFavorites)+" "+browser.pins.Count);
+                if (favoriteFilters==null) return;
+                int diy=browser.pinOrder.FindAll(key=>key.StartsWith("diy:",StringComparison.Ordinal)).Count;
+                for(int i=0;i<favoriteFilters.Length;i++)
+                {
+                    var word=i==0?(HasTeam?Word.MyFavorites:Word.All):i==1?Word.OfficialLevels:Word.DiyLevels;
+                    int count=i==0?browser.pins.Count:i==1?browser.pins.Count-diy:diy;
+                    Label(Require<T17Text>(favoriteFilters[i].transform,"Title"),Words.Get(word)+(HasTeam?" "+count:""));
+                }
             }
 
             T17Button FavoriteNavigationTarget() => browser.group==0?
-                favoriteFilters[browser.favoriteFilter]:packs[browser.group];
+                ActiveFilter:packs[browser.group];
 
             void LinkFavoriteFilters()
             {
+                teamTab.navigation=new Navigation {mode=Navigation.Mode.Explicit,
+                    selectOnUp=sources[0],selectOnRight=favoriteFilters[0],
+                    selectOnDown=levels.Count==0?null:levels[browser.index]};
                 for(int i=0;i<favoriteFilters.Length;i++)
                 {
                     favoriteFilters[i].navigation=new Navigation {mode=Navigation.Mode.Explicit,
-                        selectOnUp=sources[0],selectOnLeft=i==0?null:favoriteFilters[i-1],
+                        selectOnUp=sources[0],selectOnLeft=i==0?(HasTeam?teamTab:null):favoriteFilters[i-1],
                         selectOnRight=i+1==favoriteFilters.Length?null:favoriteFilters[i+1],
                         selectOnDown=levels.Count==0?null:levels[browser.index]};
                 }
@@ -113,9 +124,9 @@ namespace LevelBrowser
                 if (emptyFavorites.gameObject.activeSelf!=empty) emptyFavorites.gameObject.SetActive(empty);
                 if (empty)
                 {
-                    bool help=browser.pins.Count==0&&!TextFavorite;
+                    bool help=!browser.watching&&!browser.TeamPage&&browser.pins.Count==0&&!TextFavorite;
                     if (favoriteHelp.gameObject.activeSelf!=help) favoriteHelp.gameObject.SetActive(help);
-                    Label(emptyFavorites,help?"":browser.pins.Count==0?
+                    Label(emptyFavorites,browser.watching?Words.Get(Word.FollowingHost):help?"":!browser.TeamPage&&browser.pins.Count==0?
                         Words.Format(Word.FavoriteHelp,"[F]"):
                         Words.Get(Word.NoMatchingLevelsLoaded));
                 }

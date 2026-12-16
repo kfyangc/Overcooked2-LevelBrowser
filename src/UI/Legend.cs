@@ -22,7 +22,7 @@ namespace LevelBrowser
             Texture2D keyTexture;
             bool keyFailed;
             bool TextFavorite => keyboard&&keyFailed;
-            enum Hint { None, Waiting, Host, HostSaveOnly, Guest, Pin, Unpin }
+            enum Hint { None, Waiting, Host, HostSaveOnly, Guest, Browse, BrowseOnly, Pin, Unpin }
             Hint lastHint;
             bool lastKeyboard,lastCollectionBack;
             RectTransform legendBackground;
@@ -186,8 +186,8 @@ namespace LevelBrowser
                 float width=0;
                 foreach(Hint hint in Enum.GetValues(typeof(Hint)))
                 {
-                    if (browser.watching&&hint!=Hint.None&&hint!=Hint.Waiting&&hint!=Hint.Guest) continue;
-                    if (!browser.watching&&(hint==Hint.Waiting||hint==Hint.Guest)) continue;
+                    bool guestHint=hint==Hint.Waiting||hint==Hint.Guest||hint==Hint.Browse||hint==Hint.BrowseOnly;
+                    if (hint!=Hint.None&&browser.watching!=guestHint) continue;
                     if (!HasDiy&&(hint==Hint.Pin||hint==Hint.Unpin)) continue;
                     width=Math.Max(width,generator.GetPreferredWidth(LegendLine(hint,false),settings));
                     if (HasDiy&&!browser.watching&&(hint==Hint.None||hint==Hint.Host))
@@ -208,7 +208,7 @@ namespace LevelBrowser
                     float right=bg.InverseTransformPoint(root.TransformPoint(new Vector3(root.rect.xMax,0,0))).x;
                     float existing=bg.offsetMax.x-originalRight;
                     available=bg.rect.xMax-existing-left-32;
-                    limit=right-left-32-48;
+                    limit=right-left-32-48-(browser.HasLobby?430:0);
                 }
                 var fit=LegendFit(widestLegend,available,limit);
                 SizeLegend(fit.x,fit.y);
@@ -222,6 +222,8 @@ namespace LevelBrowser
                 if (legend.m_LocalizationTag!=legendTag) { RestoreLegendSize(); return; }
                 var state=browser.Frozen||Typing?Hint.None:
                     browser.SlotSubmitted?Hint.Waiting:
+                    browser.watching&&browser.canBrowse&&browser.guestRequest==null?
+                        (browser.Target==null?Hint.BrowseOnly:Hint.Browse):
                     Selected==modeButton.gameObject?Hint.None:
                     headerFocused?Hint.None:
                     CanPinCollection?(browser.collectionPins.Contains(SelectedSet.PinKey)?Hint.Unpin:Hint.Pin):
@@ -268,13 +270,18 @@ namespace LevelBrowser
                         Words.Get(Word.PinCollection):Words.Get(Word.Unpin));
                 else if (state==Hint.HostSaveOnly)
                     hint=saveIcon+" "+Words.Get(Word.ChangeSave);
-                else if (state==Hint.Host||state==Hint.Guest)
+                else if (state==Hint.Host||state==Hint.Guest||state==Hint.Browse)
                 {
-                    string first=state==Hint.Guest?Words.Get(Word.FollowingHost):
+                    string first=state==Hint.Guest&&!browser.canBrowse?Words.Get(Word.FollowingHost):
                         (TextFavorite?"[F]":favoriteIcon)+" "+Words.Get(Word.FavoriteAction);
                     hint=first+"  "+saveIcon+" "+Words.Get(Word.ChangeSave);
                 }
                 var actions=collectionBack?ReplaceCancelLabel(originalLegend,Words.Get(Word.BackToCollections)):originalLegend;
+                if (state==Hint.Browse||state==Hint.BrowseOnly)
+                    actions=Key(ControlPadInput.Button.A,35)+" "+Words.Get(Word.BrowseFree);
+                if (browser.freeBrowse&&!collectionBack&&!browser.Frozen&&!Typing&&
+                    Selected!=modeButton.gameObject&&Selected!=enterButton.gameObject)
+                    actions=ReplaceCancelLabel(originalLegend,Words.Get(Word.FollowingHost));
                 return hint.Length==0?actions:actions+"  "+hint;
             }
 
