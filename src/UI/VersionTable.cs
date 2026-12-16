@@ -89,8 +89,6 @@ namespace LevelBrowser
                 {
                     bool local = count == 0 || users._items[col] != null && users._items[col].IsLocal;
                     var values = local ? localVersions : reports[col] ?? new string[BrowserRow + 1];
-                    if (!local && users._items[col] != null && values[BrowserRow] == null)
-                        values[BrowserRow] = browser.RemoteBrowserVersion(col);
                     for (int row = 0; row <= BrowserRow; row++)
                     {
                         string value = values[row];

@@ -86,12 +86,11 @@ namespace LevelBrowser
                     submitted=null;
                     for (int p=0;p<4;p++) peerSlots[p]=-1;
                     lobby = id;
-                    sentView = sentScore = sentVersion = sentPrereq = null;
+                    sentView = sentScore = sentPrereq = null;
                     ResetDiyCatalogSync();
                 }
                 if (!HasLobby) { if (preparing) SyncPlan(); return; }
                 string browserVer = Info.Metadata.Version.ToString();
-                Publish(VersionKey, browserVer, ref sentVersion);
                 Publish(PrereqKey, DiyLibrary.EncodeLocalVersions(DiyLibrary.LocalVersions(browserVer)), ref sentPrereq);
                 SyncDiyCatalog();
                 var owner = SteamMatchmaking.GetLobbyOwner(id);

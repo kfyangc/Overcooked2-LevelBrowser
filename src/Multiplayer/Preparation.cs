@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Steamworks;
 using Team17.Online;
-using Version=System.Version;
 using UnityEngine;
 using static LevelBrowser.DiyLibrary;
 
@@ -126,13 +125,7 @@ namespace LevelBrowser
             return fields[3]==(token??"+");
         }
 
-        bool SupportsPlan(CSteamID id)
-        {
-            var ver=SteamMatchmaking.GetLobbyMemberData(lobby,id,VersionKey);
-            if (string.IsNullOrEmpty(ver)||ver.Length>32) return false;
-            try { return new Version(ver).CompareTo(new Version(0,1,0,18))>=0; }
-            catch (Exception) { return false; }
-        }
+        bool SupportsPlan(CSteamID id) => !string.IsNullOrEmpty(RemoteBrowserVersion(id));
 
         void SyncPlan()
         {

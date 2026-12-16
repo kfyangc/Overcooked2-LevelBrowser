@@ -73,16 +73,20 @@ namespace LevelBrowser
 
     public sealed partial class Browser
     {
-        const string VersionKey = "oc2.lb.version.1";
         const string PrereqKey = "oc2.lb.prereq.1";
-        string sentVersion, sentPrereq;
+        string sentPrereq;
 
-        string RemoteBrowserVersion(int slot)
+        string[] RemotePrereqVersions(CSteamID id)
         {
-            if (!HasLobby) return null;
-            var id = PeerSteamId(slot);
-            if (!id.IsValid()) return null;
-            return DiyLibrary.DecodeVersion("Present", SteamMatchmaking.GetLobbyMemberData(lobby, id, VersionKey));
+            if (!HasLobby || !id.IsValid()) return null;
+            return DiyLibrary.DecodeRemoteVersions(SteamMatchmaking.GetLobbyMemberData(lobby, id, PrereqKey));
+        }
+
+        string RemoteBrowserVersion(CSteamID id)
+        {
+            var decoded = RemotePrereqVersions(id);
+            return decoded != null && !string.IsNullOrEmpty(decoded[DiyLibrary.BrowserRow])
+                ? decoded[DiyLibrary.BrowserRow] : null;
         }
 
         internal string[][] RemoteVersionReports()
@@ -94,10 +98,7 @@ namespace LevelBrowser
             for (int p = 0; p < count; p++)
             {
                 if (LocalColumn(p)) continue;
-                var id = PeerSteamId(p);
-                if (!id.IsValid()) continue;
-                string raw = SteamMatchmaking.GetLobbyMemberData(lobby, id, PrereqKey);
-                var decoded = DiyLibrary.DecodeRemoteVersions(raw);
+                var decoded = RemotePrereqVersions(PeerSteamId(p));
                 if (decoded != null) result[p] = decoded;
             }
             return result;
