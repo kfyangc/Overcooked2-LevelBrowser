@@ -33,13 +33,19 @@ namespace LevelBrowser
             SteamMatchmaking.SetLobbyMemberData(lobby,PickerKey,launch?.Key??"");
         }
 
+        internal static bool HasOfficialLevel(List<Pack> catalog,int dlc,string key)
+        {
+            if (catalog==null) return false;
+            return catalog.Exists(pack=>pack.Levels.Exists(level=>level.StorageId==dlc&&level.Key==key));
+        }
+
         bool BrowserPickerActive(int dlc,string key)
         {
             if (!HasLobby) return false;
             if (string.IsNullOrEmpty(key) || !root) return false;
             if (key.StartsWith("diy:",StringComparison.Ordinal)) return dlc==15&&DiyLibrary.Installed;
             if (packs==null) ReadCatalog();
-            if (!packs.Exists(pack=>pack.Id==dlc&&pack.Levels.Exists(level=>level.Key==key))) return false;
+            if (!HasOfficialLevel(packs,dlc,key)) return false;
             if (!mapTemplate)
             {
                 try { FrontendOptions(); }

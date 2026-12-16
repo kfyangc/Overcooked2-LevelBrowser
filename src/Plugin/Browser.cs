@@ -16,7 +16,7 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.56")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.57")]
     [BepInIncompatibility("com.ch3ngyz.plugin.diylevel.sorting")]
     public sealed partial class Browser : BaseUnityPlugin
     {

@@ -72,10 +72,14 @@ namespace LevelBrowser
             {
                 packs=Pack.Read(T17FrontendFlow.Instance);
                 if (packs.Count==0) throw new InvalidOperationException("No campaign directories found");
-                packs.Insert(0,new Pack { Id=-2, Name=Words.Get(Word.Favorites) });
+                packs.Insert(0,new Pack { Id=Pack.FavoritesPackId, Name=Words.Get(Word.Favorites) });
             }
-            else if (packs!=null && packs.Count>0 && packs[0].Id==-2)
-                packs[0].Name=Words.Get(Word.Favorites);
+            else if (packs!=null && packs.Count>0)
+            {
+                if (packs[0].Id==Pack.FavoritesPackId) packs[0].Name=Words.Get(Word.Favorites);
+                var last=packs[packs.Count-1];
+                if (last.IsThroneCollection) last.Name=Pack.ThroneSectionName();
+            }
             progress.Clear();
         }
 

@@ -631,7 +631,8 @@ namespace LevelBrowser
                     levels.Add(button);
                     var card=CreateKitchenCard(button,level,()=>browser.Pin(level));
                     cards.Add(card);
-                    if (boundGroup==0) OriginBadge(button.transform,level);
+                    if (boundGroup==0 || (boundGroup>0 && boundGroup<browser.packs.Count && browser.packs[boundGroup].IsThroneCollection))
+                        OriginBadge(button.transform,level);
                     if (level.IsDiy)
                     {
                         card.availability=Box(button.transform,"Availability",15,133,178,36,10,Ice);
@@ -702,19 +703,31 @@ namespace LevelBrowser
                 LinkSources();
             }
 
+            internal static int NextRowIndex(int index,int count,int columns)
+            {
+                if (index<0 || index>=count || columns<=0) return -1;
+                int next=index+columns;
+                if (next<count) return next;
+                int nextRowStart=(index/columns+1)*columns;
+                return nextRowStart<count ? count-1 : -1;
+            }
+
             void LinkColumns()
             {
                 LinkSources();
                 var up=Diy?DiyGridUp():FavoriteNavigationTarget();
                 var right=enterFocusable?enterButton:null;
                 for(int i=0;i<levels.Count;i++)
+                {
+                    int down=NextRowIndex(i,levels.Count,Columns);
                     levels[i].navigation=browser.watching?new Navigation {mode=Navigation.Mode.None}:new Navigation {
                         mode=Navigation.Mode.Explicit,
                         selectOnUp=i>=Columns?levels[i-Columns]:up,
-                        selectOnDown=i+Columns<levels.Count?levels[i+Columns]:null,
+                        selectOnDown=down>=0?levels[down]:null,
                         selectOnLeft=i%Columns>0?levels[i-1]:null,
                         selectOnRight=i%Columns<Columns-1 && i+1<levels.Count?levels[i+1]:right
                     };
+                }
             }
 
             internal void Activate()

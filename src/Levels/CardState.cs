@@ -45,7 +45,7 @@ namespace LevelBrowser
             var hints = new List<string>();
             foreach (int parent in level.Scene.PreviousEntriesToUnlock)
             {
-                var prerequisite = level.Pack.Levels.Find(l => l.Index == parent);
+                var prerequisite = level.Pack.FindLevel(parent);
                 if (prerequisite == null) continue;
                 var config = prerequisite.Scene.GetSceneVarient(Players)?.LevelConfig;
                 string text = prerequisite.Name;

@@ -168,8 +168,15 @@ try {
     $linkCols=($panel.Methods | Where-Object Name -eq 'LinkColumns').Body.Instructions.Operand.Name
     $linkEnter=($panel.Methods | Where-Object Name -eq 'LinkEnter').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($linkEnter -contains 'FavoriteNavigationTarget') -and ($linkEnter -notcontains 'modeButton')) 'Enter up returns to the secondary navigation row'
-    Assert-BrowserCheck (($linkCols -contains 'enterButton') -and ($linkEnter -contains 'set_selectOnLeft') -and
-        ($linkEnter -contains 'set_selectOnUp')) 'Card grid navigates right to the enter button and back to the current card'
+    Assert-BrowserCheck (($linkCols -contains 'enterButton') -and ($linkCols -contains 'NextRowIndex') -and ($linkEnter -contains 'set_selectOnLeft') -and
+        ($linkEnter -contains 'set_selectOnUp')) 'Card grid navigates down across partial rows, right to the enter button, and back to the current card'
+    $slotsType = $module.GetType('LevelBrowser.Slots')
+    $slotsCtor = ($slotsType.Methods | Where-Object Name -eq '.ctor').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($slotsCtor -contains 'ThroneRooms') 'Slots indexes separated Throne Rooms on their owning pack'
+    $pickerActive = ($browser.Methods | Where-Object Name -eq 'BrowserPickerActive').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($pickerActive -contains 'HasOfficialLevel') 'Guest picker validates levels by owning storage ID including the Throne Room section'
+    $createLevelsOps = ($panel.Methods | Where-Object Name -eq 'CreateLevels').Body.Instructions.Operand.Name
+    Assert-BrowserCheck ($createLevelsOps -contains 'get_IsThroneCollection') 'Throne Room section renders pack origin badges on its cards'
     $showScores=($panel.Methods | Where-Object Name -eq 'ShowScores').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($showScores -contains 'ThemeForMode') 'Score table headers and current row follow the active mode theme'
     $refreshSlots=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
@@ -999,3 +1006,54 @@ $available.Insert(0,$entry)
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,0))[0] -eq $entry) 'Restore reinstalled kitchen after catalog reorder'
 $remaining = [string[]]@('-1:1',$k1)
 Assert-BrowserCheck ($lookup.Invoke($null,@($remaining,$available,2)).Count -eq 1) 'Removing a favorite leaves the other pack intact'
+
+$nextRow = $wall.GetMethod('NextRowIndex',$flags)
+Assert-BrowserCheck ($nextRow.Invoke($null,@(7,11,4)) -eq 10) 'Partial last row: rightmost column moves down to the last card'
+Assert-BrowserCheck ($nextRow.Invoke($null,@(6,11,4)) -eq 10) 'Partial last row: occupied column moves straight down'
+Assert-BrowserCheck ($nextRow.Invoke($null,@(5,9,4)) -eq 8 -and $nextRow.Invoke($null,@(7,9,4)) -eq 8) 'Single-card last row: every trailing column on the row above lands on the last card'
+Assert-BrowserCheck ($nextRow.Invoke($null,@(8,11,4)) -eq -1 -and $nextRow.Invoke($null,@(10,11,4)) -eq -1) 'Last row cards do not move further down'
+Assert-BrowserCheck ($nextRow.Invoke($null,@(4,8,4)) -eq -1 -and $nextRow.Invoke($null,@(3,8,4)) -eq 7) 'Full last row keeps normal column navigation'
+
+$packType = $plugin.GetType('LevelBrowser.Pack',$true)
+$isThrone = $packType.GetMethod('IsThroneRoom',$flags)
+$sceneEntryType = $asm.GetType('SceneDirectoryData+SceneDirectoryEntry',$true)
+$throneEntry = [Activator]::CreateInstance($sceneEntryType)
+$throneEntry.UseKitchenLoadingScreen = $false
+$throneEntry.HasScoreBoundaries = $false
+$kitchenEntry = [Activator]::CreateInstance($sceneEntryType)
+$kitchenEntry.UseKitchenLoadingScreen = $true
+$kitchenEntry.HasScoreBoundaries = $true
+Assert-BrowserCheck ($isThrone.Invoke($null,[object[]]@($throneEntry)) -and !$isThrone.Invoke($null,[object[]]@($kitchenEntry)) -and !$isThrone.Invoke($null,[object[]]@($null))) 'Identify Throne Rooms solely by non-kitchen, scoreless scene entries'
+
+$seasonalKey = $packType.GetMethod('SeasonalBranchKey',$flags)
+$formatSeasonal = $packType.GetMethod('FormatSeasonalLabel',$flags)
+$expectedBranches = @{
+    ([SceneDirectoryData+World]::DLC3_One)  = 'Text.Theme.Wonderland'
+    ([SceneDirectoryData+World]::DLC4_One)  = 'Text.Theme.Lunar'
+    ([SceneDirectoryData+World]::DLC9_One)  = 'Text.Theme.DLC09Theme01'
+    ([SceneDirectoryData+World]::DLC10_One) = 'Text.Theme.Lunar2'
+    ([SceneDirectoryData+World]::DLC11_One) = 'Text.Theme.Summer'
+    ([SceneDirectoryData+World]::DLC13_One) = 'Text.Theme.MoonFestival'
+}
+foreach ($world in $expectedBranches.Keys) {
+    Assert-BrowserCheck ($seasonalKey.Invoke($null,@($world)) -eq $expectedBranches[$world]) "Seasonal branch $world maps to native key $($expectedBranches[$world])"
+}
+Assert-BrowserCheck ($null -eq $seasonalKey.Invoke($null,@([SceneDirectoryData+World]::One))) 'Non-seasonal worlds keep bare level labels'
+$mockLoc = [Func[string,string]]{ param($k) if ($k -eq 'Text.Theme.Wonderland') { '  Festive Feast  ' } else { '' } }
+Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::DLC3_One,'1-1',$mockLoc)) -eq 'Festive Feast 1-1') 'Prefix seasonal level label with trimmed native theme name'
+Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::DLC4_One,'1-1',$mockLoc)) -eq '1-1') 'Fall back to bare label if native theme lookup is empty'
+Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::One,'1-1',$mockLoc)) -eq '1-1') 'Keep official campaign level label unchanged'
+
+$hasOfficial = $browserType.GetMethod('HasOfficialLevel',$flags)
+$storyPack = [Activator]::CreateInstance($packType,$true)
+$packType.GetField('Id',$flags).SetValue($storyPack,-1)
+$thronePack = [Activator]::CreateInstance($packType,$true)
+$packType.GetField('Id',$flags).SetValue($thronePack,-3)
+$throneLevel = [Activator]::CreateInstance($levelType,$true)
+$levelType.GetField('Pack',$flags).SetValue($throneLevel,$storyPack)
+$levelType.GetField('Key',$flags).SetValue($throneLevel,'-1:45')
+$packType.GetField('Levels',$flags).GetValue($thronePack).Add($throneLevel)
+$catalog = [Activator]::CreateInstance($hasOfficial.GetParameters()[0].ParameterType)
+$catalog.Add($storyPack); $catalog.Add($thronePack)
+Assert-BrowserCheck ($hasOfficial.Invoke($null,@($catalog,-1,'-1:45'))) 'Guest picker resolves Throne Room in virtual section against its owning DLC ID'
+Assert-BrowserCheck (!$hasOfficial.Invoke($null,@($catalog,-3,'-1:45')) -and !$hasOfficial.Invoke($null,@($catalog,2,'-1:45'))) 'Guest picker rejects mismatched DLC IDs for Throne Rooms'
