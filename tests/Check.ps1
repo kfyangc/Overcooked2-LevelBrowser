@@ -178,6 +178,9 @@ try {
     $eoRefs = $module.Types | ForEach-Object { $_.Methods } | Where-Object HasBody | ForEach-Object { $_.Body.Instructions } |
         Where-Object { $_.OpCode.Name -eq 'ldstr' -and $_.Operand -like '*OC2DIYLevelSorting*' }
     Assert-BrowserCheck (!$eoRefs) 'No runtime dependency on OC2DIYLevelSorting remains'
+    $diyModesType = $module.GetType('LevelBrowser.DiyModes')
+    $diyModesInstall = ($diyModesType.Methods | Where-Object Name -eq 'Install').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($diyModesInstall -contains 'add_activeSceneChanged') -and ($diyModesInstall -notcontains 'add_sceneLoaded')) 'DIY round mode tracks active scene changes so additive InGameMenu loads do not clear activeMode'
     $saves=($panel.Methods | Where-Object Name -in @('CreateSaveStrip','PersonalButton')).Body.Instructions
     Assert-BrowserCheck (($saves.Operand.Name -notcontains 'SetSelectedGameObject') -and
         ($saves.Operand.Name -notcontains 'set_navigation')) 'Mouse actions in the details panel have no navigation links'

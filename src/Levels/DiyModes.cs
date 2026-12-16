@@ -27,6 +27,7 @@ namespace LevelBrowser
 
         static DiyModes current;
         static Func<Kind> readSelection;
+        static Action<string> logInfo;
         static Action<string, Exception> reportError;
         static FieldInfo customArcadeHosting;
         static bool customArcadeLookedUp;
@@ -53,9 +54,10 @@ namespace LevelBrowser
             return customArcadeHosting != null && customArcadeHosting.GetValue(null) is bool hosting && hosting;
         }
 
-        internal static void Install(Harmony harmony, Func<Kind> selectionProvider, Action<string, Exception> onError)
+        internal static void Install(Harmony harmony, Func<Kind> selectionProvider, Action<string> onInfo, Action<string, Exception> onError)
         {
             readSelection = selectionProvider;
+            logInfo = onInfo;
             reportError = onError;
             current = new DiyModes();
             Available = false;
@@ -79,7 +81,7 @@ namespace LevelBrowser
                 });
                 Available = true;
                 DiyModeSync.Install(harmony, MessengerType);
-                SceneManager.sceneLoaded += OnSceneLoaded;
+                SceneManager.activeSceneChanged += OnActiveSceneChanged;
             }
             catch (Exception error)
             {
@@ -90,18 +92,19 @@ namespace LevelBrowser
 
         internal static void Shutdown()
         {
-            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
             current?.EndRound(false);
             current = null;
             readSelection = null;
+            logInfo = null;
             reportError = null;
             Available = false;
             DiyModeSync.ResetAvailability();
         }
 
-        static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        static void OnActiveSceneChanged(Scene previous, Scene next)
         {
-            current?.SceneEntered(scene.name);
+            current?.SceneEntered(next.name);
         }
 
         static void PatchReader(Harmony harmony, HarmonyMethod transpiler, Type type, string name)
@@ -232,6 +235,11 @@ namespace LevelBrowser
                     activeScene = scene;
                     activeMode = selected;
                     if (server != null) remoteRound = new DiyModeSync(server);
+                    logInfo?.Invoke("[DiyModes] Activated mode=" + selected + " scene=" + scene + " online=" + (server != null));
+                }
+                else
+                {
+                    logInfo?.Invoke("[DiyModes] Kitchen config does not support mode=" + selected + " scene=" + scene);
                 }
                 break;
             }
