@@ -78,11 +78,14 @@ If the browser fails to open or return, check `BepInEx/LogOutput.log` for `[Nati
 
 ## Build & Offline Checks
 
-With the .NET SDK, BepInEx 5 and the local game assemblies installed, run the following from the repository root. Adjust the game path for your installation.
+With the .NET SDK and BepInEx 5 installed, run these commands in PowerShell from the repository root. When prompted, enter the game directory containing `Overcooked2_Data` and `BepInEx`.
 
 ```powershell
-dotnet build -c Release -p:GameDir="D:/Games/Steam Games/steamapps/common/Overcooked! 2"
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./tests/Check.ps1 -Configuration Release -GameDir "D:/Games/Steam Games/steamapps/common/Overcooked! 2"
+$gameDir = Read-Host 'Overcooked! 2 installation directory'
+dotnet build -c Release "-p:GameDir=$gameDir"
+if ($LASTEXITCODE -eq 0) {
+    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./tests/Check.ps1 -Configuration Release -GameDir $gameDir
+}
 ```
 
 The plugin is built at `bin/Release/LevelBrowser.dll`. Offline checks cover game interfaces, unlock rules, card data and translations. They do not launch the game or test scene transitions, controller input, network play or save writes.

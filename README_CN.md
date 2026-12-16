@@ -82,9 +82,14 @@
 
 ## 构建与离线检查
 
+安装 .NET SDK 和 BepInEx 5 后，在仓库根目录用 PowerShell 执行以下命令。按提示输入包含 `Overcooked2_Data` 和 `BepInEx` 的游戏安装目录。
+
 ```powershell
-dotnet build -c Release -p:GameDir="D:/Games/Steam Games/steamapps/common/Overcooked! 2"
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./tests/Check.ps1 -Configuration Release -GameDir "D:/Games/Steam Games/steamapps/common/Overcooked! 2"
+$gameDir = Read-Host 'Overcooked! 2 安装目录'
+dotnet build -c Release "-p:GameDir=$gameDir"
+if ($LASTEXITCODE -eq 0) {
+    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File ./tests/Check.ps1 -Configuration Release -GameDir $gameDir
+}
 ```
 
-需要本机游戏程序集、BepInEx 5 和 .NET SDK。检查脚本可接收 `-GameDir`，使用内存构造的进度数据，不启动游戏。检查范围包括程序集接口、解锁条件、共享卡片解析和翻译表，不涵盖 Unity 场景加载、手柄、联机通信或存档写入。
+构建产物为 `bin/Release/LevelBrowser.dll`。检查脚本使用内存构造的进度数据，不启动游戏。检查范围包括程序集接口、解锁条件、共享卡片解析和翻译表，不涵盖 Unity 场景加载、手柄、联机通信或存档写入。
