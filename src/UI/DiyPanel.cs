@@ -147,17 +147,38 @@ namespace LevelBrowser
                 versionTable.SetActive(show);
             }
 
+            void ClearDiySearch()
+            {
+                searchAt=float.PositiveInfinity;
+                if (libraryQuery.Length!=0) setIndex=0;
+                libraryQuery=kitchenQuery="";
+                if (search)
+                {
+                    if (search.isFocused) search.DeactivateInputField();
+                    search.text="";
+                }
+                if (searchCaption&&searchHint) Label(searchCaption,searchHint.text);
+                filterSignature=null;
+            }
+
             void Official(int group)
             {
+                keepPackFocus=false;
                 if (Diy)
                 {
                     CancelPreview();
                     DisplayDiy(false);
+                    ClearDiySearch();
                     diyCards.Clear();
                     cardPool.Clear();
                     shownRevision=-1;
                     resetMedals=true;
                     bound=null;
+                }
+                else if (browser.group==group)
+                {
+                    Focus();
+                    return;
                 }
                 browser.SelectGroup(group);
             }

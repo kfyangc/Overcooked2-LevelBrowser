@@ -35,11 +35,38 @@ namespace LevelBrowser
         sealed partial class NativePanel
         {
             T17Button modeButton;
+            PanelGraphic modeRing;
             Level lastModeTarget;
             int lastModePlayers;
             float refreshModeAt;
             bool diySelectable;
             bool modeEnabled;
+            int modeKind=-1;
+
+            internal static void ModePalette(int kind,out Color top,out Color bottom,out Color depth,out Color text)
+            {
+                if (kind==(int)Kind.Practice)
+                {
+                    top=Rgb(0xff6977);
+                    bottom=Rgb(0xe3394e);
+                    depth=Rgb(0xb32034);
+                    text=Color.white;
+                }
+                else if (kind==(int)Kind.Survival)
+                {
+                    top=Rgb(0xffed6a);
+                    bottom=Rgb(0xffb119);
+                    depth=Rgb(0xc7800d);
+                    text=Ink;
+                }
+                else
+                {
+                    top=Rgb(0x3284ad);
+                    bottom=Deep;
+                    depth=Rgb(0x17557d);
+                    text=Color.white;
+                }
+            }
 
             internal void RefreshModeScores()
             {
@@ -67,7 +94,7 @@ namespace LevelBrowser
                 bool active=level!=null||Diy;
                 if (slotTitle.gameObject.activeSelf!=active) slotTitle.gameObject.SetActive(active);
                 if (ButtonOf(modeTitle).activeSelf!=active) ButtonOf(modeTitle).SetActive(active);
-                if (!active) { LinkMode(false); return; }
+                if (!active) { modeKind=-1; LinkMode(false); return; }
 
                 bool canCycle;
                 int kind;
@@ -86,6 +113,7 @@ namespace LevelBrowser
                     canCycle=NextMode(level.Scene.m_supportedGameModes,b.mode)!=b.mode;
                 }
                 canCycle&=!b.watching&&!b.Frozen;
+                modeKind=kind;
                 var caption=kind<0?"—":Words.Get(Word.ModeNormal+kind);
                 Label(modeTitle,canCycle?Words.Format(Word.ModePrefix,caption):caption);
                 LinkMode(canCycle);

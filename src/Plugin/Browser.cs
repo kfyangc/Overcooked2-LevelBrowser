@@ -16,7 +16,7 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.41")]
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.42")]
     public sealed partial class Browser : BaseUnityPlugin
     {
         static Browser instance;

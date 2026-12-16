@@ -116,9 +116,21 @@ try {
             ($draw.Operand.Name -contains 'AddNewObject')) "$renderer uses shared kitchen cards in the native grid"
     }
     $createGroups=($panel.Methods | Where-Object Name -eq 'CreateGroups').Body.Instructions
+    $rebind=($panel.Methods | Where-Object Name -eq 'Rebind').Body.Instructions.Operand.Name
+    $official=($panel.Methods | Where-Object Name -eq 'Official').Body.Instructions.Operand.Name
+    $clearDiySearch=($panel.Methods | Where-Object Name -eq 'ClearDiySearch').Body.Instructions.Operand.Name
+    $versionTableInit=($panel.Methods | Where-Object Name -eq 'CreateVersionTable').Body.Instructions
     $libraryBar=($panel.Methods | Where-Object Name -eq 'CreateLibraryBar').Body.Instructions
     Assert-BrowserCheck (($createGroups.Operand.Name -contains 'Tab') -and
         ($createGroups.Operand.Name -notcontains 'ActionButton')) 'Categories share one tab renderer'
+    Assert-BrowserCheck (($createGroups.Operand.Name -contains 'OnButtonSelect') -and
+        ($rebind -contains 'keepPackFocus') -and ($rebind -contains 'RevealCard')) 'Moving focus across official packs updates the grid while keeping pack focus'
+    Assert-BrowserCheck (($official -contains 'ClearDiySearch') -and
+        ($clearDiySearch -contains 'libraryQuery') -and ($clearDiySearch -contains 'kitchenQuery') -and
+        ($clearDiySearch -contains 'DeactivateInputField')) 'Leaving DIY clears the search field and cached filter queries'
+    Assert-BrowserCheck (($versionTableInit.Operand -notcontains 'DIYLevel') -and
+        ($versionTableInit.Operand -notcontains 'Runtime') -and ($versionTableInit.Operand -notcontains 'FastInit') -and
+        ($versionTableInit.Operand -notcontains 'LevelBrowser') -and ($versionTableInit.Operand -contains 'BepInEx')) 'Version table localizes mod names except BepInEx'
     Assert-BrowserCheck (($libraryBar.Operand.Name -notcontains 'Back') -and
         ($libraryBar.Operand.Name -notcontains 'Official')) 'Library header has no duplicate return action'
     $rawKeys = foreach ($method in ($browser.Methods + $panel.Methods | Where-Object HasBody)) {
@@ -689,6 +701,21 @@ Assert-BrowserCheck ($replaceCancel.Invoke($null,@('<quad material=0 size=35 /> 
 Assert-BrowserCheck ($null -eq $plugin.GetType('LevelBrowser.DiyLibrary',$true).GetMethod('Local',$flags)) 'Legacy bilingual DiyLibrary.Local helper removed'
 
 $diy = $plugin.GetType('LevelBrowser.DiyLibrary',$true)
+$prereqs = $diy.GetField('Prerequisites',$flags).GetValue($null)
+$browserRow = $diy.GetField('BrowserRow',$flags).GetValue($null)
+Assert-BrowserCheck (($prereqs -notcontains 'ExperienceOptimization') -and ($prereqs.Count -eq 5) -and ($browserRow -eq 5)) 'Experience Optimization removed from mod version checks'
+Assert-BrowserCheck (!([Enum]::GetNames($wordType) -contains 'ModExperience')) 'ModExperience removed from language enum'
+$modePalette = $wall.GetMethod('ModePalette',$flags)
+$hexColor = { param([UnityEngine.Color]$c) ('{0:x2}{1:x2}{2:x2}' -f [int][Math]::Round($c.r*255),[int][Math]::Round($c.g*255),[int][Math]::Round($c.b*255)) }
+foreach ($spec in @(
+    @(0,'3284ad','216e98','ffffff','Normal blue'),
+    @(1,'ff6977','e3394e','ffffff','Practice favorite red'),
+    @(2,'ffed6a','ffb119','144565','Survival star yellow')
+)) {
+    $args = [object[]]@([int]$spec[0],[UnityEngine.Color]::clear,[UnityEngine.Color]::clear,[UnityEngine.Color]::clear,[UnityEngine.Color]::clear)
+    [void]$modePalette.Invoke($null,$args)
+    Assert-BrowserCheck ((& $hexColor $args[1]) -eq $spec[1] -and (& $hexColor $args[2]) -eq $spec[2] -and (& $hexColor $args[4]) -eq $spec[3]) "Mode color $($spec[4])"
+}
 $decodeVersion = $diy.GetMethod('DecodeVersion',$flags)
 Assert-BrowserCheck ($decodeVersion.Invoke($null,@('Present','5.4.23.4')) -eq '5.4.23.4') 'Runtime version preserved'
 Assert-BrowserCheck ($decodeVersion.Invoke($null,@('Present','0.1.0.12')) -eq '0.1.0.12') 'Four-part browser version'

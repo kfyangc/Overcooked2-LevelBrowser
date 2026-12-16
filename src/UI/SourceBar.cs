@@ -44,8 +44,20 @@ namespace LevelBrowser
                     if (!button.gameObject.activeInHierarchy) { hover=false; return; }
                     if (button==modeButton)
                     {
-                        face.enabled=shadow.enabled=modeEnabled;
-                        if (!modeEnabled) { title.color=Ink; hover=false; return; }
+                        bool show=modeKind>=0;
+                        var selectedTarget=Selected;
+                        bool focusMode=modeEnabled&&(selectedTarget==button.gameObject||(!selectedTarget&&hover));
+                        headerFocused|=focusMode;
+                        if (modeRing) modeRing.enabled=focusMode;
+                        face.enabled=show;
+                        shadow.enabled=show&&modeEnabled;
+                        if (!show) { title.color=Ink; hover=false; return; }
+                        Color top,bottom,modeDepth,ink;
+                        ModePalette(modeKind,out top,out bottom,out modeDepth,out ink);
+                        face.Fill(top,bottom);
+                        shadow.Fill(modeDepth,modeDepth);
+                        title.color=ink;
+                        return;
                     }
                     var target=Selected;
                     bool focus=target==button.gameObject||(!target&&hover);
@@ -82,9 +94,18 @@ namespace LevelBrowser
                 for(int i=1;i<browser.packs.Count;i++)
                 {
                     int n=i;
-                    packs.Add(Tab(board,"Pack_"+browser.packs[i].Id,browser.packs[i].Name,
-                        Left+pitch*(i-1),155,pitch-10,false,()=>!Diy&&browser.group==n,()=>Official(n)));
+                    var pack=Tab(board,"Pack_"+browser.packs[i].Id,browser.packs[i].Name,
+                        Left+pitch*(i-1),155,pitch-10,false,()=>!Diy&&browser.group==n,()=>Official(n));
+                    pack.OnButtonSelect+=_=>Guard(()=>FocusPack(n));
+                    packs.Add(pack);
                 }
+            }
+
+            void FocusPack(int group)
+            {
+                if (PromptOpen||Diy||browser.group==group) return;
+                keepPackFocus=true;
+                browser.SelectGroup(group);
             }
 
             void SwitchSource(int next)

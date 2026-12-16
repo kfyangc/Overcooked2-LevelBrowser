@@ -182,7 +182,7 @@ namespace LevelBrowser
             List<Level> bound;
             Level shown;
             int playerCount, boundGroup = -1, lastRemoteIndex = -1, lastRemoteTop = -1;
-            bool open;
+            bool open, keepPackFocus;
             GameObject previousFocus;
 
             internal NativePanel(Browser owner)
@@ -414,6 +414,9 @@ namespace LevelBrowser
                 slotTitle=TextAt(surface,1120,77,424,57,25);
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,browser.CycleMode,()=>modeEnabled);
                 modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
+                modeRing=Box(modeButton.transform,"Focus",-5,-5,284,67,33,Rgb(0xffb745),Rgb(0xff8628));
+                modeRing.transform.SetAsFirstSibling();
+                modeRing.enabled=false;
             }
 
             void ShowScores(Level level)
@@ -697,14 +700,22 @@ namespace LevelBrowser
             void Rebind()
             {
                 Control = "ContentPC.Rebind";
+                var keep = keepPackFocus && !Diy && !browser.watching && browser.group > 0 && browser.group < packs.Count
+                    ? packs[browser.group] : null;
+                keepPackFocus = false;
                 kitchens.ClearContents();
                 levels.Clear();
                 CreateLevels(true);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(kitchens.m_ContentParent);
                 kitchens.ResetPosition();
-                kitchens.ResetSelection(true);
+                if (keep == null) kitchens.ResetSelection(true);
                 LinkColumns();
-                Focus();
+                if (keep != null)
+                {
+                    if (Selected != keep.gameObject) Owner.CachedEventSystem.SetSelectedGameObject(keep.gameObject);
+                    RevealCard(browser.index, browser.top * Pitch);
+                }
+                else Focus();
             }
 
             internal void Refresh()

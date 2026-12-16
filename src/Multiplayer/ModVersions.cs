@@ -10,9 +10,9 @@ namespace LevelBrowser
     internal sealed partial class DiyLibrary
     {
         static readonly string[] Prerequisites={
-            "BepInEx","DiyLevel","Runtime","FastInit","DisconnectFix","ExperienceOptimization"
+            "BepInEx","DiyLevel","Runtime","FastInit","DisconnectFix"
         };
-        internal const int BrowserRow=6;
+        internal const int BrowserRow=5;
 
         // null means no report. Only an explicit Missing report becomes "".
         internal static string DecodeVersion(string state,string value)
@@ -45,7 +45,7 @@ namespace LevelBrowser
                 PluginVersion("oc2.oc2diylevelruntimewloader"),
                 fast==""?PluginVersion("yang.oc2.diylevel.fastinit"):fast,
                 PluginVersion("com.ch3ngyz.plugin.overcooked2.diylevel.multipartmessagefix"),
-                PluginVersion("com.ch3ngyz.plugin.diylevel.sorting"),browser
+                browser
             };
         }
 

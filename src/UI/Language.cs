@@ -56,8 +56,12 @@ internal enum Word
     NoScore,
     FavoriteHelp,
     NoMatchingLevelsLoaded,
-    ModMessageFix,
-    ModExperience,
+    ModDependencies,
+    ModDiyLevel,
+    ModRuntime,
+    ModFastInit,
+    ModDisconnectFix,
+    ModLevelBrowser,
     VersionLegend,
     Missing,
     ConfirmAgain,
@@ -207,10 +211,18 @@ internal static class Words
         new[] { "Click a heart or press {0} to add a level", "Cliquez sur un cœur ou appuyez sur {0} pour ajouter un niveau", "Clicca sul cuore o premi {0} per aggiungere un livello", "Herz anklicken oder {0} drücken, um ein Level hinzuzufügen", "Haz clic en un corazón o pulsa {0} para añadir un nivel", "Нажмите на сердце или {0}, чтобы добавить уровень", "Clique no coração ou pressione {0} para favoritar uma fase", "Kliknij serce lub naciśnij {0}, aby dodać poziom", "点击爱心或按 {0} 收藏关卡", "ハートをクリックするか {0} でステージを登録", "하트를 클릭하거나 {0} 키로 스테이지 즐겨찾기", "點擊愛心或按 {0} 收藏關卡" },
         // NoMatchingLevelsLoaded
         new[] { "No matching levels loaded", "Aucun niveau correspondant chargé", "Nessun livello corrispondente caricato", "Keine passenden Level geladen", "No hay niveles coincidentes cargados", "Подходящие уровни не загружены", "Nenhuma fase correspondente carregada", "Brak załadowanych pasujących poziomów", "没有匹配的已加载关卡", "一致する読み込み済みステージがありません", "일치하는 불러온 스테이지가 없습니다", "沒有符合的已載入關卡" },
-        // ModMessageFix
-        new[] { "Message fix", "Correctif msg", "Fix messaggi", "Nachr.-Fix", "Fix mensajes", "Фикс сообщ.", "Fix mensag.", "Fix wiadom.", "长消息修复", "メッセージ修正", "메시지 수정", "長訊息修復" },
-        // ModExperience
-        new[] { "Experience", "Expérience", "Esperienza", "Erlebnis", "Experiencia", "Опыт", "Experiência", "Ulepszenia", "体验优化", "体験最適化", "경험 최적화", "體驗優化" },
+        // ModDependencies
+        new[] { "Dependencies", "Prérequis", "Requisiti", "Abhängigkeiten", "Requisitos", "Зависимости", "Requisitos", "Zależności", "依赖", "前提", "필수 모드", "依賴" },
+        // ModDiyLevel
+        new[] { "Custom Levels", "Niveaux perso.", "Livelli pers.", "Eigene Level", "Niveles propios", "Свои уровни", "Níveis custom.", "Własne poziomy", "自制关卡", "カスタムレベル", "커스텀 레벨", "自製關卡" },
+        // ModRuntime
+        new[] { "Web Add-on", "Ext. Web", "Est. Web", "Web-Zusatz", "Ext. Web", "Веб-доп.", "Ext. Web", "Dodatek Web", "Web 前置", "Web用拡張", "Web 확장 팩", "Web 前置" },
+        // ModFastInit
+        new[] { "Fast Loading", "Charg. rapide", "Caric. rapido", "Schnellladen", "Carga rápida", "Быстрая загр.", "Carga rápida", "Szybkie wczyt.", "快速载入", "高速読み込み", "빠른 로딩", "快速載入" },
+        // ModDisconnectFix
+        new[] { "Disconnect Fix", "Anti-déco", "Fix disconn.", "Abbruchfix", "Fix desconex.", "Фикс обрывов", "Fix de quedas", "Fix rozłączeń", "修复掉线", "切断対策", "연결 끊김 수정", "修復斷線" },
+        // ModLevelBrowser
+        new[] { "Level Browser", "Sélecteur", "Selettore", "Level-Auswahl", "Selector", "Выбор уровней", "Seletor", "Wybór poziomów", "厨房速选", "キッチン一覧", "주방 선택", "廚房速選" },
         // VersionLegend
         new[] { "Amber = different    Red = missing    ? = unknown", "Jaune = différent    Rouge = absent    ? = inconnu", "Giallo = diverso    Rosso = mancante    ? = ignoto", "Gelb = anders    Rot = fehlt    ? = unbekannt", "Ámbar = distinto    Rojo = falta    ? = desconocido", "Жёлт. = разная    Красн. = нет    ? = неизвестно", "Âmbar = diferente    Verm. = ausente    ? = desconhecido", "Żółty = inna    Czerw. = brak    ? = nieznana", "黄色  版本不同     红色  未安装     ?  未上报", "黄 = バージョン違い    赤 = 未導入    ? = 不明", "노랑 = 버전 다름    빨강 = 미설치    ? = 미확인", "黃色  版本不同     紅色  未安裝     ?  未回報" },
         // Missing

@@ -15,25 +15,34 @@ namespace LevelBrowser
             string[] localVersions;
             int versionColumns;
 
+            const float VersionRowStep=52, VersionRowHeight=48;
+
             void CreateVersionTable(Transform parent)
             {
                 localVersions=LocalVersions(browser.Info.Metadata.Version.ToString());
                 versionTable=Box(parent,"ModVersions",14,166,394,409,12,Ice).gameObject;
-                var titles=new[]{"Mod", "BepInEx","DIYLevel","Runtime","FastInit",
-                    Words.Get(Word.ModMessageFix),Words.Get(Word.ModExperience),"LevelBrowser"};
+                var titles=new[]{
+                    Words.Get(Word.ModDependencies),
+                    "BepInEx",
+                    Words.Get(Word.ModDiyLevel),
+                    Words.Get(Word.ModRuntime),
+                    Words.Get(Word.ModFastInit),
+                    Words.Get(Word.ModDisconnectFix),
+                    Words.Get(Word.ModLevelBrowser)
+                };
                 var t=versionTable.transform;
                 for(int row=0;row<titles.Length;row++)
                 {
-                    var label=Box(t,"Mod",0,row*47,112,44,8,Deep);
-                    TextAt(label.transform,4,0,104,44,19,titles[row]).color=Color.white;
+                    var label=Box(t,"Mod",0,row*VersionRowStep,112,VersionRowHeight,8,Deep);
+                    TextAt(label.transform,4,0,104,VersionRowHeight,19,titles[row]).color=Color.white;
                     for(int col=0;col<4;col++)
                     {
-                        var cell=versionTiles[col,row]=Box(t,"Version",0,0,66,44,8,Deep);
-                        var text=versionLabels[col,row]=TextAt(cell.transform,1,0,64,44,20);
+                        var cell=versionTiles[col,row]=Box(t,"Version",0,0,66,VersionRowHeight,8,Deep);
+                        var text=versionLabels[col,row]=TextAt(cell.transform,1,0,64,VersionRowHeight,20);
                         if (row==0) { Label(text,(col+1)+"P"); text.color=Color.white; }
                     }
                 }
-                TextAt(t,0,378,394,30,17,Words.Get(Word.VersionLegend)).color=Ink;
+                TextAt(t,0,374,394,30,17,Words.Get(Word.VersionLegend)).color=Ink;
             }
 
             void RefreshVersionTable()
@@ -52,8 +61,8 @@ namespace LevelBrowser
                         var cell=versionTiles[col,row];
                         cell.gameObject.SetActive(col<columns);
                         if (col>=columns) continue;
-                        Place(cell.transform,115+col*width,row*47,width-3,44);
-                        Place(versionLabels[col,row].transform,2,0,width-7,44);
+                        Place(cell.transform,115+col*width,row*VersionRowStep,width-3,VersionRowHeight);
+                        Place(versionLabels[col,row].transform,2,0,width-7,VersionRowHeight);
                     }
                 }
                 for(int col=0;col<columns;col++)
