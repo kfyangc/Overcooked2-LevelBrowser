@@ -39,8 +39,7 @@ namespace LevelBrowser
 
             void OriginBadge(Transform parent,Level level)
             {
-                string origin=level.IsDiy?"DIY · "+level.DiySet.Name:
-                    !string.IsNullOrEmpty(level.Branch)?level.Branch:level.Pack.Name;
+                string origin=level.IsDiy?"DIY · "+level.DiySet.Name:level.Pack.Name;
                 var badge=Box(parent,"Source",15,15,214,37,11,level.IsDiy?Rgb(0x674c9c):Ink);
                 TextAt(badge.transform,7,0,200,37,21,origin).color=Color.white;
             }

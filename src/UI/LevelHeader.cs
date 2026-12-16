@@ -157,11 +157,7 @@ namespace LevelBrowser
                 var tab=last.navigation;
                 tab.selectOnRight=enabled?modeButton:null;
                 last.navigation=tab;
-                // Up reaches mode without previewing a different source on the way.
                 var source=sources[Source];
-                var active=source.navigation;
-                active.selectOnUp=enabled?modeButton:null;
-                source.navigation=active;
                 modeButton.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,selectOnLeft=source,
                     selectOnDown=Diy?searchButton:FavoriteNavigationTarget()

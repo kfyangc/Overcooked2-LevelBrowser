@@ -123,7 +123,7 @@ namespace LevelBrowser
                 startAfterApproval=launch&&!browser.watching;
                 currentSlot=browser.LocalSlot(level.StorageId);
                 bool survival=browser.Survival(level);
-                Label(slotContext,level.FullName+"   ·   "+(startAfterApproval?
+                Label(slotContext,level.Name+"   ·   "+(startAfterApproval?
                     Words.Get(Word.ChooseToPlay):Words.Get(Word.LocalSaves)));
                 for(int i=0;i<3;i++)
                 {

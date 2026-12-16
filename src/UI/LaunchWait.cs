@@ -24,7 +24,8 @@ namespace LevelBrowser
                 backdrop.raycastTarget=true;
 
                 var card=Box(rect,"Kitchen",2170,1220,780,240,32,Color.white,Ice).transform;
-                string title=level==null ? Words.Get(Word.Kitchens) : level.DisplayTitle;
+                string title=level==null ? Words.Get(Word.Kitchens) :
+                    level.IsDiy ? level.Name : level.Pack.Name+"  "+level.Name;
                 TextAt(card,32,24,716,72,44,title);
                 TextAt(card,32,99,716,50,27,Words.Get(Word.Preparing)).color=Deep;
                 var track=Box(card,"Track",90,181,600,14,7,Rgb(0xc5e6f4));

@@ -156,7 +156,8 @@ try {
         ($submit -contains 'watching') -and ($submit -contains 'BeginPreparation')) 'Slot submission distinguishes guest, manual change and host launch'
     $links=($panel.Methods | Where-Object Name -eq 'LinkMode').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($links -contains 'set_selectOnRight') -and ($links -contains 'set_selectOnLeft') -and
-        ($links -contains 'searchButton') -and ($links -contains 'FavoriteNavigationTarget')) 'Mode navigates down to the DIY search field or campaign header'
+        ($links -notcontains 'set_selectOnUp') -and
+        ($links -contains 'searchButton') -and ($links -contains 'FavoriteNavigationTarget')) 'Mode navigates horizontally from the source bar and down to the DIY search field or campaign header'
     Assert-BrowserCheck (!($panel.Fields | Where-Object Name -eq 'slotRows') -and
         !($panel.Methods | Where-Object Name -eq 'FocusSlot')) 'Save rows do not hold navigation focus'
     $pointer=$module.GetType('LevelBrowser.PointerAction')
@@ -1035,7 +1036,7 @@ $kitchenEntry.HasScoreBoundaries = $true
 Assert-BrowserCheck ($isThrone.Invoke($null,[object[]]@($throneEntry)) -and !$isThrone.Invoke($null,[object[]]@($kitchenEntry)) -and !$isThrone.Invoke($null,[object[]]@($null))) 'Identify Throne Rooms solely by non-kitchen, scoreless scene entries'
 
 $seasonalKey = $packType.GetMethod('SeasonalBranchKey',$flags)
-$seasonalBranch = $packType.GetMethod('SeasonalBranchName',$flags)
+$formatSeasonal = $packType.GetMethod('FormatSeasonalLabel',$flags)
 $expectedBranches = @{
     ([SceneDirectoryData+World]::DLC3_One)  = 'Text.Theme.Wonderland'
     ([SceneDirectoryData+World]::DLC4_One)  = 'Text.Theme.Lunar'
@@ -1049,9 +1050,9 @@ foreach ($world in $expectedBranches.Keys) {
 }
 Assert-BrowserCheck ($null -eq $seasonalKey.Invoke($null,@([SceneDirectoryData+World]::One))) 'Non-seasonal worlds keep bare level labels'
 $mockLoc = [Func[string,string]]{ param($k) if ($k -eq 'Text.Theme.Wonderland') { '  Festive Feast  ' } else { '' } }
-Assert-BrowserCheck ($seasonalBranch.Invoke($null,@([SceneDirectoryData+World]::DLC3_One,$mockLoc)) -eq 'Festive Feast') 'Resolve trimmed native theme name for seasonal branch badge'
-Assert-BrowserCheck ($null -eq $seasonalBranch.Invoke($null,@([SceneDirectoryData+World]::DLC4_One,$mockLoc))) 'Return null branch badge when native theme lookup is empty'
-Assert-BrowserCheck ($null -eq $seasonalBranch.Invoke($null,@([SceneDirectoryData+World]::One,$mockLoc))) 'Keep non-seasonal official levels without a branch badge'
+Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::DLC3_One,'1-1',$mockLoc)) -eq 'Festive Feast 1-1') 'Prefix seasonal level label with trimmed native theme name'
+Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::DLC4_One,'1-1',$mockLoc)) -eq '1-1') 'Fall back to bare label if native theme lookup is empty'
+Assert-BrowserCheck ($formatSeasonal.Invoke($null,@([SceneDirectoryData+World]::One,'1-1',$mockLoc)) -eq '1-1') 'Keep official campaign level label unchanged'
 
 $resolveThrone = $levelType.GetMethod('ResolveThroneIndex',$flags)
 $storyThrones = [int[]]@(45,46,47,48,49,50,51)

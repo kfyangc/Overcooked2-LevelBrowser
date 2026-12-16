@@ -34,14 +34,14 @@ namespace LevelBrowser
             }
         }
 
-        internal static string SeasonalBranchName(SceneDirectoryData.World world, Func<string, string> localize)
+        internal static string FormatSeasonalLabel(SceneDirectoryData.World world, string label, Func<string, string> localize)
         {
             string branchKey = SeasonalBranchKey(world);
-            if (branchKey == null || localize == null) return null;
+            if (branchKey == null || localize == null) return label;
             string branch = localize(branchKey);
-            if (string.IsNullOrEmpty(branch)) return null;
+            if (string.IsNullOrEmpty(branch)) return label;
             branch = branch.Trim();
-            return branch.Length == 0 ? null : branch;
+            return branch.Length == 0 ? label : branch + " " + label;
         }
 
         static string LookupNative(string key)
@@ -89,8 +89,8 @@ namespace LevelBrowser
                         throneIndices.Add(i);
                         continue;
                     }
-                    string branch = SeasonalBranchName(scene.World, LookupNative);
-                    pack.Levels.Add(new Level { Pack = pack, Index = i, Name = label, Branch = branch, Key = pack.Id + ":" + i });
+                    label = FormatSeasonalLabel(scene.World, label, LookupNative);
+                    pack.Levels.Add(new Level { Pack = pack, Index = i, Name = label, Key = pack.Id + ":" + i });
                 }
                 if (throneIndices.Count != 0)
                 {
@@ -136,9 +136,7 @@ namespace LevelBrowser
             }
         }
         internal SceneDirectoryData.SceneDirectoryEntry Scene => Pack.Directory.Scenes[Index];
-        internal string Key, Name, Branch;
-        internal string FullName => string.IsNullOrEmpty(Branch) ? Name : Branch + "  " + Name;
-        internal string DisplayTitle => IsDiy ? Name : !string.IsNullOrEmpty(Branch) ? Branch + "  " + Name : Pack.Name + "  " + Name;
+        internal string Key, Name;
 
         // Matches MultiLevelMiniPortalMapNode: pick the highest unlocked Throne Room
         // for the active save, falling back to the first entry when none is unlocked.
