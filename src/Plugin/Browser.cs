@@ -17,10 +17,12 @@ namespace LevelBrowser
             frame != shown && !loading && inputReady;
     }
 
-    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.1.0.64")]
+    // BepInEx parses this attribute with System.Version.
+    [BepInPlugin("oc2.levelbrowser", "LevelBrowser", "0.9.0")]
     [BepInIncompatibility("com.ch3ngyz.plugin.diylevel.sorting")]
     public sealed partial class Browser : BaseUnityPlugin
     {
+        internal const string DisplayVersion = "0.9.0-beta.1";
         static Browser instance;
         internal enum EntryFocus { Official, Favorites, DIY, FirstCard }
         ConfigEntry<EntryFocus> initialFocus;

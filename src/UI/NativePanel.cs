@@ -35,7 +35,7 @@ namespace LevelBrowser
                 panel.Activate(initialSource);
                 panel.Refresh();
                 panelError = null;
-                Logger.LogInfo("[NativePanel] Opened " + Info.Metadata.Version +
+                Logger.LogInfo("[NativePanel] Opened " + DisplayVersion +
                     " surface=" + (mapRoot ? "map" : "frontend") + " watching=" + watching);
             }
             catch (Exception error) { PanelFailed("Open",error); }
@@ -55,7 +55,7 @@ namespace LevelBrowser
         {
             string context = "[NativePanel] " + stage + " / " + panel?.Control;
             Logger.LogError(context + " group=" + group + " index=" + index + " watching=" + watching + "\n" + error);
-            panelError = "LevelBrowser " + Info.Metadata.Version + "  " + context + "\n" +
+            panelError = "LevelBrowser " + DisplayVersion + "  " + context + "\n" +
                 error.GetType().Name + ": " + error.Message + "\nBepInEx/LogOutput.log";
             errorUntil = Time.unscaledTime + 12;
             freeBrowse=canBrowse=watching=false;

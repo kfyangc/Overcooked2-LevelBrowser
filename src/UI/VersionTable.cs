@@ -21,7 +21,7 @@ namespace LevelBrowser
 
             void CreateVersionTable(Transform parent)
             {
-                localVersions = LocalVersions(browser.Info.Metadata.Version.ToString());
+                localVersions = LocalVersions(DisplayVersion);
                 // Keep a neutral light surface behind semantic status cells so
                 // Missing (red) and Mismatch (yellow) stay distinct under any mode theme.
                 versionTable = Box(parent, "ModVersions", 14, 166, 394, 409, 12, Rgb(0xf7f9fb)).gameObject;

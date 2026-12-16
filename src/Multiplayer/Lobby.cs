@@ -102,8 +102,7 @@ namespace LevelBrowser
                 }
                 if (!HasLobby) { if (preparing) SyncPlan(); return; }
                 Publish(CapabilityKey, PlanCapability, ref sentCapability);
-                string browserVer = Info.Metadata.Version.ToString();
-                Publish(PrereqKey, DiyLibrary.EncodeLocalVersions(DiyLibrary.LocalVersions(browserVer)), ref sentPrereq);
+                Publish(PrereqKey, DiyLibrary.EncodeLocalVersions(DiyLibrary.LocalVersions(DisplayVersion)), ref sentPrereq);
                 SyncDiyCatalog();
                 var owner = SteamMatchmaking.GetLobbyOwner(id);
                 if (Host)

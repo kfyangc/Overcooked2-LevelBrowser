@@ -65,6 +65,9 @@ namespace LevelBrowser
             {
                 if (parts[i] == "-") result[i] = "";
                 else if (parts[i] == "?") result[i] = null;
+                else if (i == BrowserRow && parts[i].Length <= 32 &&
+                         System.Text.RegularExpressions.Regex.IsMatch(parts[i], @"\A[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+\z"))
+                    result[i] = parts[i];
                 else result[i] = DecodeVersion("Present", parts[i]);
             }
             return result;
