@@ -82,6 +82,7 @@ namespace LevelBrowser
 
         void OnDestroy()
         {
+            searchKeys.Reset();
             DiyModes.Shutdown();
             if (storyEntry) storyEntry.Remove();
             storyEntry = null;
@@ -221,6 +222,7 @@ namespace LevelBrowser
 
         void PanelHidden()
         {
+            searchKeys.Reset();
             visible = false;
             if (Frozen) CancelPreparation();
         }

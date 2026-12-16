@@ -113,6 +113,15 @@ try {
     $gate=$sampleIL | Where-Object { $_.Offset -gt $blocked.Offset -and $_.Offset -lt $readPad.Offset }
     Assert-BrowserCheck (($sampleIL.Operand.Name -join ' ') -match 'SyncInput .*interrupted .*IsDown' -and
         $gate.OpCode.Name -contains 'ldc.i4.0' -and $gate.OpCode.FlowControl -contains 'Cond_Branch') 'Interrupted input stops before pad sampling and keyboard shortcuts'
+    $blockKeyCodes = $browser.NestedTypes | Where-Object Name -eq 'SuppressSearchKeyCodes'
+    $blockKeyNames = $browser.NestedTypes | Where-Object Name -eq 'SuppressSearchKeyNames'
+    $preserveSearch = $browser.NestedTypes | Where-Object Name -eq 'PreserveSearchFocusPatch'
+    Assert-BrowserCheck ($null -ne $blockKeyCodes -and $null -ne $blockKeyNames -and $null -ne $preserveSearch) 'DIY search installs Harmony guards for keyboard hotkeys and mouse focus'
+    $blockingGetter = ($panel.Methods | Where-Object Name -eq 'get_BlockingKeyboard').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($blockingGetter -contains 'IsDisabled') -and ($blockingGetter -contains 'HasAnyOpenDialogs') -and
+        ($blockingGetter -contains 'get_isFocused') -and ($blockingGetter -contains 'searchEnded')) 'Search keyboard block yields to dialogs/disabled input and covers edit end frame'
+    $hiddenCalls = ($browser.Methods | Where-Object Name -eq 'PanelHidden').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($hiddenCalls -contains 'Reset') -and ($destroyCalls -contains 'Reset')) 'Closing or unloading the browser clears held search key guards'
     $releaseCalls=($panel.Methods | Where-Object Name -eq 'ReleaseLegend').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($deviceCalls -contains 'RestoreLegendSize') -and ($releaseCalls -contains 'RestoreLegendSize')) 'Native dialogs and closing the browser restore the original legend dimensions'
     foreach ($required in 'HasAnyOpenDialogs','GetPadForPlayer','IsKeyboard','SetEventSystem','LinkColumns',
@@ -1293,3 +1302,45 @@ Assert-BrowserCheck ($encHealth -eq 'h:100' -and $scoreType.GetField('Points',$f
 $matchesRound = $browserType.GetMethod('MatchesRoundToken',$flags)
 $tok = '-1:48|' + ('a' * 32)
 Assert-BrowserCheck ($matchesRound.Invoke($null,@($tok,'-1:48')) -and !$matchesRound.Invoke($null,@($tok,'-1:45'))) 'Round token matches the actual resolved Throne Room index'
+
+$keyBlockType = $plugin.GetType('LevelBrowser.SearchKeyBlock',$true)
+$keyBlock = [Activator]::CreateInstance($keyBlockType,$true)
+$suppressCode = $keyBlockType.GetMethod('Suppress',$flags,$null,@([UnityEngine.KeyCode],[bool],[int],[Func[UnityEngine.KeyCode,bool]],[Func[UnityEngine.KeyCode,bool]]),$null)
+$suppressName = $keyBlockType.GetMethod('Suppress',$flags,$null,@([string],[bool],[int],[Func[UnityEngine.KeyCode,bool]],[Func[UnityEngine.KeyCode,bool]]),$null)
+$resetKeys = $keyBlockType.GetMethod('Reset',$flags)
+$heldSet = [System.Collections.Generic.HashSet[UnityEngine.KeyCode]]::new()
+$upSet = [System.Collections.Generic.HashSet[UnityEngine.KeyCode]]::new()
+$rawHeld = [Func[UnityEngine.KeyCode,bool]]{ param($k) $heldSet.Contains($k) }
+$rawUp = [Func[UnityEngine.KeyCode,bool]]{ param($k) $upSet.Contains($k) }
+
+Assert-BrowserCheck (!$suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::P,$false,1,$rawHeld,$rawUp))) 'Idle browser allows keyboard shortcuts'
+Assert-BrowserCheck ($suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::P,$true,2,$rawHeld,$rawUp)) -and
+    $suppressName.Invoke($keyBlock,@('p',$true,2,$rawHeld,$rawUp))) 'Active DIY search suppresses keyboard hotkeys by KeyCode and name'
+Assert-BrowserCheck (!$suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::Mouse0,$true,2,$rawHeld,$rawUp)) -and
+    !$suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::JoystickButton1,$true,2,$rawHeld,$rawUp)) -and
+    !$suppressName.Invoke($keyBlock,@('mouse 0',$true,2,$rawHeld,$rawUp)) -and
+    !$suppressName.Invoke($keyBlock,@('joystick button 1',$true,2,$rawHeld,$rawUp))) 'Active DIY search never suppresses mouse or gamepad buttons'
+
+[void]$heldSet.Add([UnityEngine.KeyCode]::Return)
+Assert-BrowserCheck ($suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::Return,$false,3,$rawHeld,$rawUp)) -and
+    !$suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::DownArrow,$false,3,$rawHeld,$rawUp))) 'Exiting DIY search suppresses still-held Return without blocking navigation keys'
+[void]$heldSet.Remove([UnityEngine.KeyCode]::Return)
+Assert-BrowserCheck ($suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::Return,$false,4,$rawHeld,$rawUp))) 'Releasing Return stays suppressed on the release frame to drop orphan KeyUp'
+Assert-BrowserCheck (!$suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::Return,$false,5,$rawHeld,$rawUp))) 'Return resumes normally on the frame after release'
+
+Assert-BrowserCheck ($suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::Escape,$true,6,$rawHeld,$rawUp))) 'Re-entering DIY search blocks Escape again'
+[void]$upSet.Add([UnityEngine.KeyCode]::Escape)
+Assert-BrowserCheck ($suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::Escape,$false,7,$rawHeld,$rawUp))) 'Escape released on the first post-edit frame is suppressed for that frame'
+[void]$upSet.Remove([UnityEngine.KeyCode]::Escape)
+Assert-BrowserCheck (!$suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::Escape,$false,8,$rawHeld,$rawUp))) 'Escape resumes on the following frame'
+
+[void]$heldSet.Add([UnityEngine.KeyCode]::P)
+Assert-BrowserCheck ($suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::P,$true,9,$rawHeld,$rawUp))) 'Holding P while editing is suppressed'
+Assert-BrowserCheck ($suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::P,$false,10,$rawHeld,$rawUp))) 'Holding P past edit end remains suppressed until released'
+[void]$resetKeys.Invoke($keyBlock,$null)
+Assert-BrowserCheck (!$suppressCode.Invoke($keyBlock,@([UnityEngine.KeyCode]::P,$false,11,$rawHeld,$rawUp))) 'Reset clears any lingering held search key blocks'
+
+$keyCodeTargets = $browserType.GetNestedType('SuppressSearchKeyCodes',$flags).GetMethod('TargetMethods',$flags).Invoke($null,$null)
+$keyNameTargets = $browserType.GetNestedType('SuppressSearchKeyNames',$flags).GetMethod('TargetMethods',$flags).Invoke($null,$null)
+Assert-BrowserCheck (@($keyCodeTargets | Where-Object { $_ -ne $null }).Count -eq 3 -and
+    @($keyNameTargets | Where-Object { $_ -ne $null }).Count -eq 3) 'Search key patches resolve all six UnityEngine.Input.GetKey* overloads'
