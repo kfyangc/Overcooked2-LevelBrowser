@@ -25,6 +25,7 @@ namespace LevelBrowser
         internal const string DisplayVersion = "0.9.0-beta.4";
         static Browser instance;
         internal enum EntryFocus { Official, Favorites, DIY, FirstCard }
+        ConfigSettings configSettings;
         ConfigEntry<EntryFocus> initialFocus;
         ConfigEntry<bool> earlyFourStars;
         ConfigEntry<bool> skipExitConfirmation;
@@ -72,24 +73,36 @@ namespace LevelBrowser
         void Awake()
         {
             instance = this;
-            initialFocus=Config.Bind("Browser","InitialFocus",EntryFocus.Official,
-                "Initial focus when opening from the main menu. DIY falls back to Official without DIYLevel. FirstCard focuses the first story card.");
-            earlyFourStars=Config.Bind("Browser","EarlyFourStars",false,
-                "Permanently enable four stars on the selected official campaign save in normal mode. Fourth stars count towards unlocks. Disabling this option does not revert saved progress.");
-            skipExitConfirmation=Config.Bind("Browser","SkipExitConfirmation",false,
-                "Exit the level browser immediately when pressing Back at the top level instead of showing the exit confirmation prompt.");
-            storyEntryAtTop=Config.Bind("Browser","StoryEntryAtTop",false,
-                "Place the LevelBrowser entry first in the Story Mode menu, above Continue. When disabled, place it at the bottom.");
+            configSettings = new ConfigSettings(msg => Logger.LogWarning(msg));
+            initialFocus = configSettings.Bind(Config, ConfigSettings.BrowserSection, "InitialFocus", EntryFocus.Official,
+                ConfigSettings.EntryText.GroupBrowser, ConfigSettings.EntryText.InitialFocusName, ConfigSettings.EntryText.InitialFocusDesc, 40,
+                ConfigSettings.FormatEntryFocus, ConfigSettings.ParseEntryFocus);
+            storyEntryAtTop = configSettings.Bind(Config, ConfigSettings.BrowserSection, "StoryEntryAtTop", false,
+                ConfigSettings.EntryText.GroupBrowser, ConfigSettings.EntryText.StoryEntryAtTopName, ConfigSettings.EntryText.StoryEntryAtTopDesc, 30);
+            skipExitConfirmation = configSettings.Bind(Config, ConfigSettings.BrowserSection, "SkipExitConfirmation", false,
+                ConfigSettings.EntryText.GroupBrowser, ConfigSettings.EntryText.SkipExitConfirmationName, ConfigSettings.EntryText.SkipExitConfirmationDesc, 20);
+            earlyFourStars = configSettings.Bind(Config, ConfigSettings.BrowserSection, "EarlyFourStars", false,
+                ConfigSettings.EntryText.GroupBrowser, ConfigSettings.EntryText.EarlyFourStarsName, ConfigSettings.EntryText.EarlyFourStarsDesc, 10);
             storyEntryAtTop.SettingChanged += OnStoryEntrySettingChanged;
+            configSettings.TryConnectModSettings();
             InitFavorites();
             hooks.PatchAll(typeof(Browser).Assembly);
             DiyModes.Install(hooks, diyDispatch, msg => Logger.LogInfo(msg), (context, error) => Logger.LogWarning("[" + context + "] " + error));
             Logger.LogInfo("[DiyModes] Installed available=" + DiyModes.Available + " sync=" + DiyModeSync.Available);
         }
 
+        void Start()
+        {
+            configSettings?.TryConnectModSettings();
+            Words.Refresh();
+            configSettings?.SyncLanguage();
+        }
+
         void OnDestroy()
         {
             if (storyEntryAtTop != null) storyEntryAtTop.SettingChanged -= OnStoryEntrySettingChanged;
+            configSettings?.Dispose();
+            configSettings = null;
             searchKeys.Reset();
             DiyModes.Shutdown();
             if (storyEntry) storyEntry.Remove();
@@ -162,6 +175,7 @@ namespace LevelBrowser
         {
             if (!options) return false;
             Words.Refresh();
+            configSettings?.SyncLanguage();
             bool canOpen = Host;
             if (!storyEntry || storyEntry.transform != options.transform)
             {
@@ -269,7 +283,11 @@ namespace LevelBrowser
             if (mapLaunching) return;
             if (!visible)
             {
-                if (storyEntry && Words.Refresh()) storyEntry.SetLabel(EntryText());
+                if (Words.Refresh())
+                {
+                    configSettings?.SyncLanguage();
+                    if (storyEntry) storyEntry.SetLabel(EntryText());
+                }
                 if (mapRoot) return;
                 if (returning)
                 {

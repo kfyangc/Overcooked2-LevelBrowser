@@ -55,10 +55,12 @@ namespace LevelBrowser
 
         void InitFavorites()
         {
-            collectionConfig=Config.Bind("Browser","PinnedCollections","","DIY collections shown first in the library");
+            collectionConfig=Config.Bind("Browser","PinnedCollections","",
+                new ConfigDescription("DIY collections shown first in the library",null,ConfigSettings.HiddenTag));
             collectionPins=new HashSet<string>(collectionConfig.Value.Split(','));
             collectionPins.Remove("");
-            favorites = Config.Bind("Browser", "Pinned", "", "Favorite levels in selection order");
+            favorites = Config.Bind("Browser", "Pinned", "",
+                new ConfigDescription("Favorite levels in selection order", null, ConfigSettings.HiddenTag));
             pins=new HashSet<string>();
             foreach(var key in favorites.Value.Split(','))
                 if (key.Length>0&&pins.Add(key)) pinOrder.Add(key);

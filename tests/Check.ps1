@@ -376,6 +376,11 @@ try {
             'RectTransformUtility.RectangleContainsScreenPoint','T17Button.OnSubmit','T17Button.OnSelect')) {
         Assert-BrowserCheck ($members -notcontains $manual) "No manual routing via $manual"
     }
+    Assert-BrowserCheck (!($module.AssemblyReferences | Where-Object Name -like '*ModSettings*')) 'ConfigSettings keeps zero compile-time dependency on OC2ModSettings'
+    $startCalls = ($browser.Methods | Where-Object Name -eq 'Start').Body.Instructions.Operand.Name
+    $favCalls = ($browser.Methods | Where-Object Name -eq 'InitFavorites').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($startCalls -contains 'TryConnectModSettings') -and ($startCalls -contains 'SyncLanguage') -and
+        ($destroyCalls -contains 'Dispose') -and ($favCalls -contains 'HiddenTag')) 'Browser wires config i18n lifecycle and hides internal favorite keys'
     foreach ($library in @('mscorlib','System','System.Core')) {
         $runtime = [Mono.Cecil.ModuleDefinition]::ReadModule("$managed/$library.dll")
         try {
@@ -1361,3 +1366,98 @@ Assert-BrowserCheck ($targetSibling.Invoke($null,@(5,1)) -eq 1 -and
     $targetSibling.Invoke($null,@(1,6)) -eq 5 -and
     $targetSibling.Invoke($null,@(5,6)) -eq 5 -and
     $targetSibling.Invoke($null,@(7,6)) -eq 6) 'StoryEntry sibling placement accounts for self-shift in both directions'
+
+$cfgType = $plugin.GetType('LevelBrowser.ConfigSettings',$true)
+$entryTextType = $cfgType.GetNestedType('EntryText',$flags)
+$cfgRows = $cfgType.GetField('Rows',$flags).GetValue($null)
+$cfgLocales = $cfgType.GetField('Locales',$flags).GetValue($null)
+$entryTextCount = [int][Enum]::Parse($entryTextType,'Count')
+$allCfgComplete = ($cfgRows.Length -eq $entryTextCount) -and ($cfgLocales.Length -eq 12)
+if ($allCfgComplete) {
+    foreach ($row in $cfgRows) {
+        if ($row.Length -ne 12) { $allCfgComplete = $false; break }
+        foreach ($cell in $row) {
+            if ([string]::IsNullOrEmpty($cell) -or $cell.Trim().Length -eq 0) { $allCfgComplete = $false; break }
+        }
+        if (!$allCfgComplete) { break }
+    }
+}
+Assert-BrowserCheck $allCfgComplete 'ConfigSettings translations cover all 12 languages with non-empty entries'
+
+$hiddenTag = $cfgType.GetField('HiddenTag',$flags).GetValue($null)
+Assert-BrowserCheck ($hiddenTag.Browsable -eq $false) 'Internal config entries are marked Browsable=false'
+
+$entryFocusType = $browserType.GetNestedType('EntryFocus',$flags)
+$formatFocus = $cfgType.GetMethod('FormatEntryFocus',$flags,$null,@([int],[object]),$null)
+$parseFocus = $cfgType.GetMethod('ParseEntryFocus',$flags)
+$focusRoundTrip = $true
+foreach ($focusValue in [Enum]::GetValues($entryFocusType)) {
+    if ($parseFocus.Invoke($null,@($focusValue.ToString())) -ne $focusValue) { $focusRoundTrip = $false; break }
+    for ($lang = 0; $lang -lt 12; $lang++) {
+        $label = $formatFocus.Invoke($null,@($lang,$focusValue))
+        if ([string]::IsNullOrEmpty($label) -or ($parseFocus.Invoke($null,@($label)) -ne $focusValue)) {
+            $focusRoundTrip = $false
+            break
+        }
+    }
+    if (!$focusRoundTrip) { break }
+}
+Assert-BrowserCheck $focusRoundTrip 'EntryFocus labels round-trip across all 12 languages and raw enum names'
+
+$tempCfgPath = Join-Path ([IO.Path]::GetTempPath()) ("levelbrowser-check-" + [Guid]::NewGuid().ToString('N') + ".cfg")
+try {
+    $tempCfg = [BepInEx.Configuration.ConfigFile]::new($tempCfgPath, $false)
+    $cfgObj = [Activator]::CreateInstance($cfgType,$flags,$null,@($null),$null)
+    $bindMethod = $cfgType.GetMethod('Bind',$flags)
+    $bindBool = $bindMethod.MakeGenericMethod([bool])
+    $bindFocus = $bindMethod.MakeGenericMethod($entryFocusType)
+    $groupBrowser = [Enum]::Parse($entryTextType,'GroupBrowser')
+    $invokeBind = {
+        param($method, $keyName, $defaultVal, $nameEnum, $descEnum, $order)
+        $bindArgs = [object[]]::new(10)
+        $bindArgs[0] = $tempCfg.PSObject.BaseObject
+        $bindArgs[1] = 'Browser'
+        $bindArgs[2] = $keyName
+        $bindArgs[3] = $defaultVal
+        $bindArgs[4] = $groupBrowser
+        $bindArgs[5] = [Enum]::Parse($entryTextType,$nameEnum)
+        $bindArgs[6] = [Enum]::Parse($entryTextType,$descEnum)
+        $bindArgs[7] = $order
+        $bindArgs[8] = $null
+        $bindArgs[9] = $null
+        return $method.Invoke($cfgObj,$bindArgs)
+    }
+    $focusEntry = & $invokeBind $bindFocus 'InitialFocus' ([Enum]::Parse($entryFocusType,'Official')) 'InitialFocusName' 'InitialFocusDesc' 40
+    $topEntry = & $invokeBind $bindBool 'StoryEntryAtTop' $false 'StoryEntryAtTopName' 'StoryEntryAtTopDesc' 30
+    $skipEntry = & $invokeBind $bindBool 'SkipExitConfirmation' $false 'SkipExitConfirmationName' 'SkipExitConfirmationDesc' 20
+    $starsEntry = & $invokeBind $bindBool 'EarlyFourStars' $false 'EarlyFourStarsName' 'EarlyFourStarsDesc' 10
+    $translations = $cfgType.GetMethod('BuildModSettingsTranslations',$flags).Invoke($cfgObj,$null)
+    $expectedKeys = @(
+        'mod','group/Browser',
+        'config/Browser/InitialFocus','config/Browser/InitialFocus/description',
+        'config/Browser/StoryEntryAtTop','config/Browser/StoryEntryAtTop/description',
+        'config/Browser/SkipExitConfirmation','config/Browser/SkipExitConfirmation/description',
+        'config/Browser/EarlyFourStars','config/Browser/EarlyFourStars/description'
+    )
+    $tableValid = ($translations.Count -eq 12) -and
+        ($translations['en']['mod'] -eq 'Level Browser') -and
+        ($translations['zh-CN']['mod'] -eq '厨房速选')
+    if ($tableValid) {
+        foreach ($locale in $cfgLocales) {
+            if (!$translations.ContainsKey($locale)) { $tableValid = $false; break }
+            $locMap = $translations[$locale]
+            foreach ($k in $expectedKeys) {
+                if (!$locMap.ContainsKey($k) -or [string]::IsNullOrEmpty($locMap[$k])) { $tableValid = $false; break }
+            }
+            if (!$tableValid) { break }
+        }
+    }
+    Assert-BrowserCheck $tableValid 'OC2ModSettings translation dictionary exports all 12 locales and config keys with pure localized mod name'
+    $syncLang = $cfgType.GetMethod('SyncLanguage',$flags,$null,@([int]),$null)
+    [void]$syncLang.Invoke($cfgObj,@(8))
+    $skipAttrs = $skipEntry.Description.Tags[0]
+    Assert-BrowserCheck (($skipAttrs.DispName -eq '跳过退出确认') -and ($skipAttrs.Category -eq '选关器') -and ($skipEntry.Description.Description -like 'Exit the level browser*')) 'ConfigurationManagerAttributes localize in-memory labels while keeping English .cfg comments'
+    $cfgObj.Dispose()
+} finally {
+    if (Test-Path $tempCfgPath) { Remove-Item $tempCfgPath -Force }
+}
