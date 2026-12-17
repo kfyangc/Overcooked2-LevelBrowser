@@ -44,18 +44,24 @@ try {
     $storyEntry = $module.GetType('LevelBrowser.StoryEntry')
     Assert-BrowserCheck ($null -ne $storyEntry) 'Story menu entry has a dedicated tab controller'
     $refreshEntry=($browser.Methods | Where-Object Name -eq 'RefreshEntry').Body.Instructions
+    $awakeConfigStrings=($browser.Methods | Where-Object Name -eq 'Awake').Body.Instructions.Operand
     Assert-BrowserCheck (($refreshEntry.Operand -contains 'DLC') -and ($refreshEntry.Operand.Name -contains 'get_Host') -and
-        ($refreshEntry.Operand.Name -contains 'Initialize') -and ($refreshEntry.Operand.Name -contains 'Refresh')) 'Story entry clones the bottom DLC row and follows host state'
+        ($refreshEntry.Operand.Name -contains 'Initialize') -and ($refreshEntry.Operand.Name -contains 'Refresh') -and
+        ($refreshEntry.Operand.Name -contains 'storyEntryAtTop') -and
+        ($awakeConfigStrings -contains 'StoryEntryAtTop')) 'Story entry clones the bottom DLC row, follows host state, and honors StoryEntryAtTop'
     $entryInit=($storyEntry.Methods | Where-Object Name -eq 'Initialize').Body.Instructions
+    $entryPlace=($storyEntry.Methods | Where-Object Name -eq 'Place').Body.Instructions.Operand.Name
     $entryRefresh=($storyEntry.Methods | Where-Object Name -eq 'Refresh').Body.Instructions.Operand.Name
     $entryResize=($storyEntry.Methods | Where-Object Name -eq 'Resize').Body.Instructions.Operand.Name
     $entryLink=($storyEntry.Methods | Where-Object Name -eq 'LinkNavigation').Body.Instructions.Operand.Name
     $entryUnlink=($storyEntry.Methods | Where-Object Name -eq 'UnlinkNavigation').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($entryInit.Operand -contains 'TicketNumber') -and
-        ($entryInit.Operand.Name -contains 'SetSiblingIndex') -and
+        ($entryInit.Operand.Name -contains 'Place') -and
+        ($entryPlace -contains 'SetSiblingIndex') -and
         ($entryInit.Operand.Name -contains 'DestroyImmediate')) 'Story entry preserves the ticket layout and strips template triggers'
-    Assert-BrowserCheck (($entryLink -contains 'NextOption') -and ($entryLink -contains 'm_BorderSelectables') -and
-        ($entryUnlink -contains 'originalTop') -and ($entryUnlink -contains 'm_BorderSelectables')) 'Story entry takes the first menu focus and restores it when hidden'
+    Assert-BrowserCheck (($entryLink -contains 'NextOption') -and ($entryLink -contains 'PreviousOption') -and
+        ($entryLink -contains 'm_BorderSelectables') -and ($entryUnlink -contains 'originalTop') -and
+        ($entryUnlink -contains 'm_BorderSelectables') -and ($entryRefresh -contains 'Place')) 'Story entry supports top or bottom placement and restores first menu focus when hidden'
     Assert-BrowserCheck (($entryRefresh -contains 'get_spacing') -and ($entryRefresh -contains 'SetEventSystem') -and
         ($entryResize -contains 'get_ignoreLayout') -and ($entryResize -contains 'set_anchoredPosition') -and
         ($entryResize -contains 'set_offsetMin')) 'Story entry expands the ticket with layout spacing and shifts TicketNumber'
@@ -1347,3 +1353,11 @@ $keyCodeTargets = $browserType.GetNestedType('SuppressSearchKeyCodes',$flags).Ge
 $keyNameTargets = $browserType.GetNestedType('SuppressSearchKeyNames',$flags).GetMethod('TargetMethods',$flags).Invoke($null,$null)
 Assert-BrowserCheck (@($keyCodeTargets | Where-Object { $_ -ne $null }).Count -eq 3 -and
     @($keyNameTargets | Where-Object { $_ -ne $null }).Count -eq 3) 'Search key patches resolve all six UnityEngine.Input.GetKey* overloads'
+
+$storyEntryType = $plugin.GetType('LevelBrowser.StoryEntry',$true)
+$targetSibling = $storyEntryType.GetMethod('TargetSiblingIndex',$flags)
+Assert-BrowserCheck ($targetSibling.Invoke($null,@(5,1)) -eq 1 -and
+    $targetSibling.Invoke($null,@(1,2)) -eq 1 -and
+    $targetSibling.Invoke($null,@(1,6)) -eq 5 -and
+    $targetSibling.Invoke($null,@(5,6)) -eq 5 -and
+    $targetSibling.Invoke($null,@(7,6)) -eq 6) 'StoryEntry sibling placement accounts for self-shift in both directions'

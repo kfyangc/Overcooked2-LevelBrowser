@@ -28,6 +28,7 @@ namespace LevelBrowser
         ConfigEntry<EntryFocus> initialFocus;
         ConfigEntry<bool> earlyFourStars;
         ConfigEntry<bool> skipExitConfirmation;
+        ConfigEntry<bool> storyEntryAtTop;
 
         // Only a fresh menu entry chooses a tab. Restores and guest views own their selection.
         internal static int InitialSource(EntryFocus focus,bool hasDiy,bool restoring)
@@ -77,6 +78,9 @@ namespace LevelBrowser
                 "Permanently enable four stars on the selected official campaign save in normal mode. Fourth stars count towards unlocks. Disabling this option does not revert saved progress.");
             skipExitConfirmation=Config.Bind("Browser","SkipExitConfirmation",false,
                 "Exit the level browser immediately when pressing Back at the top level instead of showing the exit confirmation prompt.");
+            storyEntryAtTop=Config.Bind("Browser","StoryEntryAtTop",false,
+                "Place the LevelBrowser entry first in the Story Mode menu, above Continue. When disabled, place it at the bottom.");
+            storyEntryAtTop.SettingChanged += OnStoryEntrySettingChanged;
             InitFavorites();
             hooks.PatchAll(typeof(Browser).Assembly);
             DiyModes.Install(hooks, diyDispatch, msg => Logger.LogInfo(msg), (context, error) => Logger.LogWarning("[" + context + "] " + error));
@@ -85,6 +89,7 @@ namespace LevelBrowser
 
         void OnDestroy()
         {
+            if (storyEntryAtTop != null) storyEntryAtTop.SettingChanged -= OnStoryEntrySettingChanged;
             searchKeys.Reset();
             DiyModes.Shutdown();
             if (storyEntry) storyEntry.Remove();
@@ -172,8 +177,15 @@ namespace LevelBrowser
                     storyEntry.Initialize(parent, button, "LevelBrowserEntry", () => Open());
                 }
             }
-            storyEntry.Refresh(canOpen, EntryText(), user);
+            storyEntry.Refresh(canOpen, EntryText(), user, storyEntryAtTop.Value);
             return true;
+        }
+
+        void OnStoryEntrySettingChanged(object sender, EventArgs args)
+        {
+            if (!storyEntry || !root) return;
+            try { storyEntry.Refresh(Host, EntryText(), root.CurrentGamepadUser, storyEntryAtTop.Value); }
+            catch (Exception error) { Logger.LogWarning(error); }
         }
 
         void Open(string restoreKey = null)
