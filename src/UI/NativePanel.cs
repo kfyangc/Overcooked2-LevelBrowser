@@ -141,6 +141,10 @@ namespace LevelBrowser
 
             RectTransform CreateBoard(RectTransform body)
             {
+                // The cloned GameOptions root has its own full-screen scrim.
+                // Backdrop below owns both dimming and outside clicks.
+                var nativeBackdrop=Menu.GetComponent<Graphic>();
+                if (nativeBackdrop) nativeBackdrop.enabled=false;
                 body.GetComponent<Image>().enabled=false;
                 body.Find("HeaderBacker").gameObject.SetActive(false);
                 var stage=new GameObject("CardBoard",typeof(RectTransform));
