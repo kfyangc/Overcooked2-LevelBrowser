@@ -250,6 +250,8 @@ try {
     $revealOps = ($browser.Methods | Where-Object Name -eq 'RevealPicker').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($maskOps -contains 'ShowLaunchWait') -and ($maskOps -notcontains 'get_DLC') -and
         ($revealOps -contains 'HideLaunchWait') -and ($endOps -notcontains 'HideLaunchWait')) 'Share the wait panel across official and asynchronous DIY launches'
+    $wait = $browser.NestedTypes | Where-Object Name -eq 'BrowserWait'
+    Assert-BrowserCheck (($null -ne $wait) -and (($wait.Methods | Where-Object Name -eq 'Postfix').Body.Instructions.Operand.Name -contains 'ShowLaunchWait')) 'Browser save flow masks the separate native waiting dialog'
     $started = ($browser.NestedTypes | Where-Object Name -eq 'DiyStarted').Methods | Where-Object Name -eq 'Postfix'
     $endCall = $started.Body.Instructions | Where-Object { $_.Operand.Name -eq 'EndPicker' }
     $dispatchOps = ($diyModesType.Methods | Where-Object Name -eq 'PrepareDispatch').Body.Instructions.Operand.Name
@@ -1158,6 +1160,13 @@ foreach ($invalid in @('', '1', '2..3', '1.2.', 'v1.0', '1.2.3.4.5', '1.0|2.0', 
     Assert-BrowserCheck ($null -eq $decodeVersion.Invoke($null,@('Present',$invalid))) 'Invalid or absent report remains unknown'
 }
 Assert-BrowserCheck ($null -eq $decodeVersion.Invoke($null,@('Unknown','1.0'))) 'Unknown state does not infer installation'
+$reportType=$diy.GetNestedType('Report',[Reflection.BindingFlags]'NonPublic')
+$report=[Activator]::CreateInstance($reportType,$true)
+$confirmReport=$reportType.GetProperty('NeedsConfirmation',$flags)
+foreach ($filter in 1,2,3,4) {
+    $reportType.GetField('Filter',$flags).SetValue($report,$filter)
+    Assert-BrowserCheck ($confirmReport.GetValue($report,$null) -eq ($filter -eq 3)) "Only version conflict requests a second click (category $filter)"
+}
 $category = $diy.GetMethod('Category',$flags)
 Assert-BrowserCheck ($category.Invoke($null,@(3,3,$false,$false,$false)) -eq 1) 'All remote players confirmed'
 Assert-BrowserCheck ($category.Invoke($null,@(3,2,$false,$false,$false)) -eq 4) 'Unreported player prevents ready status'

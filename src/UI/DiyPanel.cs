@@ -249,7 +249,7 @@ namespace LevelBrowser
                     Label(note,report.Status);
                     return false;
                 }
-                string detail=report.Warn?level.Key+"|"+report.Status+"|"+report.Details:null;
+                string detail=report.NeedsConfirmation?level.Key+"|"+report.Status+"|"+report.Details:null;
                 bool accepted=confirming&&warning==detail&&Time.unscaledTime<=warningUntil;
                 if (!launch.AcceptReport(detail,accepted))
                 {

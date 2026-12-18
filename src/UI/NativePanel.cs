@@ -66,7 +66,8 @@ namespace LevelBrowser
 
         void LateUpdate()
         {
-            panel?.UpdateLaunchWait(mapLaunching || (masked && masked.gameObject.activeInHierarchy));
+            if (waitMask&&!waitMask.gameObject.activeInHierarchy) ClearWaitMask();
+            panel?.UpdateLaunchWait(mapLaunching || waitMask || (masked && masked.gameObject.activeInHierarchy));
             if (!visible || panel == null) return;
             try { panel.Refresh(); }
             catch (Exception error) { PanelFailed("Refresh", error); }

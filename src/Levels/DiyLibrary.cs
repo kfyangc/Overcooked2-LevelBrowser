@@ -320,6 +320,7 @@ namespace LevelBrowser
         {
             internal string Status, Details;
             internal bool Blocked, Warn;
+            internal bool NeedsConfirmation => Filter==3;
             internal int Filter;
         }
 

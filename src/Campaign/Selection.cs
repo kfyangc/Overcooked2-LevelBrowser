@@ -14,9 +14,51 @@ namespace LevelBrowser
         bool invokingDiy, pickerShown;
         CanvasGroup masked;
 
+        CanvasGroup waitMask;
+
+        void ClearWaitMask()
+        {
+            if (!waitMask) return;
+            waitMask.alpha=1;
+            waitMask.interactable=waitMask.blocksRaycasts=true;
+            Destroy(waitMask);
+            waitMask=null;
+        }
+
+        // Keep the native countdown and LoadReadySlot handshake alive.
+        [HarmonyPatch(typeof(T17FrontendFlow),"ShowWaitingForPlayers")]
+        static class BrowserWait
+        {
+            static void Prefix(out bool __state)
+            {
+                __state=instance && instance.masked && instance.panel!=null;
+            }
+
+            static void Postfix(bool __state,FrontendMenuBehaviour ___m_saveWaitDialog)
+            {
+                var b=instance;
+                if (!__state||!b||b.panel==null||!___m_saveWaitDialog||
+                    !___m_saveWaitDialog.gameObject.activeInHierarchy) return;
+                b.panel.ShowLaunchWait(b.pending??b.Target,true);
+                if (!b.panel.HasLaunchWait||b.waitMask) return;
+                b.waitMask=___m_saveWaitDialog.gameObject.AddComponent<CanvasGroup>();
+                b.waitMask.alpha=0;
+                b.waitMask.interactable=b.waitMask.blocksRaycasts=false;
+            }
+        }
+
+        [HarmonyPatch(typeof(T17FrontendFlow),"HideWaitingForPlayers")]
+        static class EndBrowserWait
+        {
+            static void Postfix()
+            {
+                if (instance) instance.ClearWaitMask();
+            }
+        }
+
         void RevealPicker()
         {
-            panel?.HideLaunchWait();
+            if (!waitMask) panel?.HideLaunchWait();
             if (!masked) return;
             masked.alpha=1;
             masked.interactable=masked.blocksRaycasts=true;

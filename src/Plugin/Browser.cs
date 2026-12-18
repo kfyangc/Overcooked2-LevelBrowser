@@ -107,6 +107,7 @@ namespace LevelBrowser
             DiyModes.Shutdown();
             if (storyEntry) storyEntry.Remove();
             storyEntry = null;
+            ClearWaitMask();
             RevealPicker();
             Close();
             DestroyPanel();
