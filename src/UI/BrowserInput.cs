@@ -195,7 +195,7 @@ namespace LevelBrowser
             bool keyboard,interrupted,resetPad,padSave,padFavorite;
             int held;
 
-            bool InputBlocked => interrupted||!Owner.CachedEventSystem||
+            bool InputBlocked => ChangingChef||interrupted||!Owner.CachedEventSystem||
                 Owner.CachedEventSystem.IsDisabled()||T17DialogBoxManager.HasAnyOpenDialogs();
 
             internal bool BlockingKeyboard
@@ -280,6 +280,7 @@ namespace LevelBrowser
 
             internal bool SamplePad()
             {
+                if (ChangingChef||chefCurtain) return false;
                 SyncInput();
                 if (interrupted) return false;
                 int down=0;

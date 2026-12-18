@@ -171,11 +171,12 @@ namespace LevelBrowser
                 modeButton.targetGraphic.raycastTarget=enabled;
                 var last=sources[sources.Count-1];
                 var tab=last.navigation;
-                tab.selectOnRight=enabled?modeButton:null;
+                if (chefButton) LinkChef(enabled);
+                tab.selectOnRight=chefButton?chefButton:enabled?modeButton:null;
                 last.navigation=tab;
                 var source=sources[Source];
                 modeButton.navigation=browser.watching?new Navigation { mode=Navigation.Mode.None }:new Navigation {
-                    mode=Navigation.Mode.Explicit,selectOnLeft=source,
+                    mode=Navigation.Mode.Explicit,selectOnLeft=chefButton?chefButton:source,
                     selectOnDown=Diy?searchButton:FavoriteNavigationTarget()
                 };
                 if (!enabled&&Selected==modeButton.gameObject) FocusCard();

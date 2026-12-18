@@ -41,6 +41,12 @@ try {
     Assert-BrowserCheck ($calls -contains 'SlotUnchanged') 'Recheck storage before submitting a cached native slot'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
+    $openChef = ($panel.Methods | Where-Object Name -eq 'OpenChef').Body.Instructions
+    $chefShow = $openChef | Where-Object { $_.Operand.Name -eq 'Show' }
+    Assert-BrowserCheck ($chefShow.Previous.Previous.OpCode.Name -eq 'ldnull') 'Closing a chef child cannot reactivate the browser via its invoker'
+    $frontendChef = $asm.GetType('FrontendChefMenu')
+    Assert-BrowserCheck (($null -ne $frontendChef.GetField('m_tabPanel',$flags)) -and
+        ($openChef.Operand -contains 'm_tabPanel') -and ($openChef.Operand.Name -contains 'SetValue')) 'Chef entry clears the tab panel retained from an earlier main menu visit'
     $storyEntry = $module.GetType('LevelBrowser.StoryEntry')
     Assert-BrowserCheck ($null -ne $storyEntry) 'Story menu entry has a dedicated tab controller'
     $refreshEntry=($browser.Methods | Where-Object Name -eq 'RefreshEntry').Body.Instructions
@@ -250,6 +256,8 @@ try {
     $revealOps = ($browser.Methods | Where-Object Name -eq 'RevealPicker').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($maskOps -contains 'ShowLaunchWait') -and ($maskOps -notcontains 'get_DLC') -and
         ($revealOps -contains 'HideLaunchWait') -and ($endOps -notcontains 'HideLaunchWait')) 'Share the wait panel across official and asynchronous DIY launches'
+    $wait = $browser.NestedTypes | Where-Object Name -eq 'BrowserWait'
+    Assert-BrowserCheck (($null -ne $wait) -and (($wait.Methods | Where-Object Name -eq 'Postfix').Body.Instructions.Operand.Name -contains 'ShowLaunchWait')) 'Browser save flow masks the separate native waiting dialog'
     $started = ($browser.NestedTypes | Where-Object Name -eq 'DiyStarted').Methods | Where-Object Name -eq 'Postfix'
     $endCall = $started.Body.Instructions | Where-Object { $_.Operand.Name -eq 'EndPicker' }
     $dispatchOps = ($diyModesType.Methods | Where-Object Name -eq 'PrepareDispatch').Body.Instructions.Operand.Name
@@ -490,6 +498,10 @@ Assert-BrowserCheck (!$finish.Invoke($lease,@(2))) 'Repeated menu show cannot re
 Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return restores ordinary scene cleanup'
 [void]$defer.Invoke($lease,@('startscreen',1,$true))
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
+$chefGate=$plugin.GetType('LevelBrowser.Browser').GetMethod('SupportsChefGrid',$flags)
+foreach ($version in '2.6.0.1','2.99.9','3.0.0','3.0.0.1','4.0.0') {
+    Assert-BrowserCheck ($chefGate.Invoke($null,@([version]$version)) -eq ([version]$version -ge [version]'3.0.0')) "Chef grid version gate $version"
+}
 $entryFocus=$plugin.GetType('LevelBrowser.Browser+EntryFocus',$true)
 $initialSource=$plugin.GetType('LevelBrowser.Browser',$true).GetMethod('InitialSource',$flags)
 foreach ($case in @(@('Official',1),@('Favorites',0),@('DIY',2),@('FirstCard',-1))) {
@@ -1158,6 +1170,13 @@ foreach ($invalid in @('', '1', '2..3', '1.2.', 'v1.0', '1.2.3.4.5', '1.0|2.0', 
     Assert-BrowserCheck ($null -eq $decodeVersion.Invoke($null,@('Present',$invalid))) 'Invalid or absent report remains unknown'
 }
 Assert-BrowserCheck ($null -eq $decodeVersion.Invoke($null,@('Unknown','1.0'))) 'Unknown state does not infer installation'
+$reportType=$diy.GetNestedType('Report',[Reflection.BindingFlags]'NonPublic')
+$report=[Activator]::CreateInstance($reportType,$true)
+$confirmReport=$reportType.GetProperty('NeedsConfirmation',$flags)
+foreach ($filter in 1,2,3,4) {
+    $reportType.GetField('Filter',$flags).SetValue($report,$filter)
+    Assert-BrowserCheck ($confirmReport.GetValue($report,$null) -eq ($filter -eq 3)) "Only version conflict requests a second click (category $filter)"
+}
 $category = $diy.GetMethod('Category',$flags)
 Assert-BrowserCheck ($category.Invoke($null,@(3,3,$false,$false,$false)) -eq 1) 'All remote players confirmed'
 Assert-BrowserCheck ($category.Invoke($null,@(3,2,$false,$false,$false)) -eq 4) 'Unreported player prevents ready status'
