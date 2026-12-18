@@ -35,6 +35,7 @@ internal enum Word
     PeerReady,
     PeerPending,
     Preparing,
+    ChangeChef,
     WaitingForSaves,
     WaitingForPlayer,
     ReadyWaiting,
@@ -178,6 +179,8 @@ internal static class Words
         new[] { "…", "…", "…", "…", "…", "…", "…", "…", "待定", "待機", "대기", "待定" },
         // Preparing
         new[] { "Preparing", "Préparation", "Preparazione", "Vorbereitung", "Preparando", "Подготовка", "Preparando", "Przygotowanie", "正在准备", "準備中", "준비 중", "正在準備" },
+        // ChangeChef
+        new[] { "Change chef", "Changer de chef", "Cambia chef", "Koch wechseln", "Cambiar chef", "Сменить повара", "Trocar chef", "Zmień kucharza", "换厨师", "シェフ変更", "요리사 변경", "更換廚師" },
         // WaitingForSaves
         new[] { "Waiting for players to choose saves", "En attente des sauvegardes", "In attesa dei salvataggi", "Warte auf Spielstandauswahl", "Esperando selección de partida", "Ждём выбора сохранений", "Aguardando escolha de jogo salvo", "Oczekiwanie na wybór zapisów", "等待其他玩家选择存档", "他のプレイヤーのセーブ選択待ち", "다른 플레이어의 저장 슬롯 선택 대기 중", "等待其他玩家選擇存檔" },
         // WaitingForPlayer

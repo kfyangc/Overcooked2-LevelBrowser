@@ -73,7 +73,7 @@ namespace LevelBrowser
             int id=l.StorageId, slot=LocalSlot(id);
             // A pending picker must not acknowledge a new host request using
             // the previously confirmed slot while the guest is deciding.
-            return panel?.ChoosingSlot!=true&&plan.Matches(id,slot,Empty(l,slot));
+            return panel?.ChangingChef!=true&&panel?.ChoosingSlot!=true&&plan.Matches(id,slot,Empty(l,slot));
         }
         bool Approve(int slot)
         {

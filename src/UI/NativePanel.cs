@@ -81,7 +81,7 @@ namespace LevelBrowser
             static bool Prefix(FrontendRootMenu __instance)
             {
                 var b = instance;
-                if (!b || b.root != __instance || !b.visible || b.panel == null) return true;
+                if (!b || b.root != __instance || !b.visible || b.panel == null || b.panel.ChangingChef) return true;
                 if (!b.mapLaunching) b.panel.Menu.InvokeNavigateOnUICancel();
                 return false;
             }
@@ -436,6 +436,7 @@ namespace LevelBrowser
                     PaintEnterButton(enterHover);
                 });
                 slotTitle=TextAt(surface,1120,77,424,57,25);
+                CreateChefButton(surface);
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,()=>{if (browser.GuestView) browser.ToggleFollow(); else browser.CycleMode();},()=>modeEnabled);
                 modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
             }
@@ -549,6 +550,7 @@ namespace LevelBrowser
                         if (button.transform.IsChildOf(activePrompt.transform)) Guard(click,true);
                         return;
                     }
+                    if (button==chefButton) { PersonalAction(click); return; }
                     if (browser.watching&&(button==CurrentCard||button==modeButton||!CurrentCard))
                         PersonalAction(()=>{
                             if (browser.guestRequest!=null||!browser.canBrowse) OpenSlots(false);
@@ -804,6 +806,7 @@ namespace LevelBrowser
 
             internal void Deactivate()
             {
+                RestoreChefFocus();
                 if (Menu && Menu.gameObject.activeSelf)
                 {
                     Control = "FrontendOptionsMenu.ResetAndClose";
@@ -849,6 +852,8 @@ namespace LevelBrowser
             internal void Refresh()
             {
                 if (!open || !Owner.CachedEventSystem) return;
+                if (ChangingChef) return;
+                RestoreChefFocus();
                 // Chat can disable menu input while the host keeps navigating.
                 SyncInput();
                 if (scoreColumns!=Players && browser.Target!=null) nextCheck=checkScoresAt=0;

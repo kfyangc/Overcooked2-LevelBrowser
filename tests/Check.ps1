@@ -492,6 +492,10 @@ Assert-BrowserCheck (!$finish.Invoke($lease,@(2))) 'Repeated menu show cannot re
 Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return restores ordinary scene cleanup'
 [void]$defer.Invoke($lease,@('startscreen',1,$true))
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
+$chefGate=$plugin.GetType('LevelBrowser.Browser').GetMethod('SupportsChefGrid',$flags)
+foreach ($version in '2.6.0.1','2.99.9','3.0.0','3.0.0.1','4.0.0') {
+    Assert-BrowserCheck ($chefGate.Invoke($null,@([version]$version)) -eq ([version]$version -ge [version]'3.0.0')) "Chef grid version gate $version"
+}
 $entryFocus=$plugin.GetType('LevelBrowser.Browser+EntryFocus',$true)
 $initialSource=$plugin.GetType('LevelBrowser.Browser',$true).GetMethod('InitialSource',$flags)
 foreach ($case in @(@('Official',1),@('Favorites',0),@('DIY',2),@('FirstCard',-1))) {
