@@ -101,7 +101,8 @@ namespace LevelBrowser
         {
             static readonly Color Ink=Rgb(0x144565), Deep=Rgb(0x216e98), Ice=Rgb(0xeefaff);
             static readonly Color Amber=Rgb(0xff9b33), Rust=Rgb(0xcc661d);
-            static Color Rgb(int hex) => new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
+            static readonly Color BackdropTop=Rgb(0x061018,125), BackdropBottom=Rgb(0x03080e,158);
+            static Color Rgb(int hex,byte alpha=255) => new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,alpha);
             const float Pitch=235, CardWidth=310, CardHeight=219, WallTop=228;
             const int CardDepth=6;
             const float Left=84, Right=1836, Aside=1414, AsideWidth=Right-Aside;
@@ -149,7 +150,7 @@ namespace LevelBrowser
                 board.anchorMin=board.anchorMax=board.pivot=new Vector2(.5f,.5f);
                 board.sizeDelta=new Vector2(1920,1080);
                 board.anchoredPosition=Vector2.zero;
-                Box(board,"Backdrop",-1600,-800,5120,2680,0,Rgb(0x318f93),Rgb(0x00112d)).raycastTarget=true;
+                Box(board,"Backdrop",-1600,-800,5120,2680,0,BackdropTop,BackdropBottom).raycastTarget=true;
                 Box(board,"Depth",48,68,1824,888,36,Rgb(0x092e45));
                 Box(board,"Rim",48,56,1824,888,36,Rgb(0xf3fdff));
                 Box(board,"Panel",55,63,1810,874,30,Rgb(0xe6f8ff),Rgb(0x90cde9));

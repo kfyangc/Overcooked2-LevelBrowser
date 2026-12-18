@@ -18,7 +18,7 @@ namespace LevelBrowser
                 if (waiting && waitCaption) Label(waitCaption,Words.Get(Word.WaitingForSaves));
                 if (launchWait || !Menu || !caption || !Menu.transform.parent) return;
                 var backdrop=Box(Menu.transform.parent,"LaunchWait",0,0,5120,2680,0,
-                    Rgb(0x318f93),Rgb(0x00112d));
+                    BackdropTop,BackdropBottom);
                 launchWait=backdrop.gameObject;
                 var rect=backdrop.rectTransform;
                 rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);
