@@ -41,6 +41,12 @@ try {
     Assert-BrowserCheck ($calls -contains 'SlotUnchanged') 'Recheck storage before submitting a cached native slot'
     Assert-BrowserCheck (!($browser.Methods | Where-Object Name -eq 'Draw')) 'No legacy browser renderer'
     $panel = $module.GetType('LevelBrowser.Browser/NativePanel')
+    $openChef = ($panel.Methods | Where-Object Name -eq 'OpenChef').Body.Instructions
+    $chefShow = $openChef | Where-Object { $_.Operand.Name -eq 'Show' }
+    Assert-BrowserCheck ($chefShow.Previous.Previous.OpCode.Name -eq 'ldnull') 'Closing a chef child cannot reactivate the browser via its invoker'
+    $frontendChef = $asm.GetType('FrontendChefMenu')
+    Assert-BrowserCheck (($null -ne $frontendChef.GetField('m_tabPanel',$flags)) -and
+        ($openChef.Operand -contains 'm_tabPanel') -and ($openChef.Operand.Name -contains 'SetValue')) 'Chef entry clears the tab panel retained from an earlier main menu visit'
     $storyEntry = $module.GetType('LevelBrowser.StoryEntry')
     Assert-BrowserCheck ($null -ne $storyEntry) 'Story menu entry has a dedicated tab controller'
     $refreshEntry=($browser.Methods | Where-Object Name -eq 'RefreshEntry').Body.Instructions

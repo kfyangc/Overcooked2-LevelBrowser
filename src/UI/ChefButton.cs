@@ -1,5 +1,6 @@
 using System;
 using BepInEx.Bootstrap;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -40,7 +41,11 @@ namespace LevelBrowser
             {
                 if (!chefMenu || ChangingChef || browser.guestRequest!=null || browser.Frozen ||
                     Owner.CurrentGamepadUser==null) return;
-                if (!chefMenu.Show(Owner.CurrentGamepadUser,Menu,Menu.gameObject,false)) return;
+                // FrontendChefMenu caches the root tab panel across visits. A child
+                // must not reparent it to our menu or restore our board on Hide.
+                if (chefMenu is FrontendChefMenu)
+                    AccessTools.Field(typeof(FrontendChefMenu),"m_tabPanel").SetValue(chefMenu,null);
+                if (!chefMenu.Show(Owner.CurrentGamepadUser,Menu,null,false)) return;
                 interrupted=true;
                 chefCurtain=Menu.gameObject.AddComponent<CanvasGroup>();
                 chefCurtain.alpha=0;
