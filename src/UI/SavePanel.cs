@@ -84,7 +84,7 @@ namespace LevelBrowser
                     search.DeactivateInputField();
                     return;
                 }
-                if (browser.watching) return;
+                if (browser.watching) { HideGuest(); return; }
                 if (browser.preparing)
                 {
                     browser.CancelPreparation();

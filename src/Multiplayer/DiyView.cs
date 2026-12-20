@@ -92,6 +92,8 @@ namespace LevelBrowser
             {
                 if (!browser.watching) return library.Stars(item,browser.LocalSlot(15));
                 int stars;
+                if (!Diy&&browser.sharedFavorites!=null)
+                    return browser.sharedFavorites.Stars.TryGetValue(item.Key,out stars)?stars:0;
                 return browser.diyStars.TryGetValue(SceneToken(item.Scene),out stars)?stars:0;
             }
 

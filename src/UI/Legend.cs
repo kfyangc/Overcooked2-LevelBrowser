@@ -278,7 +278,8 @@ namespace LevelBrowser
                 }
                 var actions=collectionBack?ReplaceCancelLabel(originalLegend,Words.Get(Word.BackToCollections)):originalLegend;
                 if (state==Hint.Browse||state==Hint.BrowseOnly)
-                    actions=Key(ControlPadInput.Button.A,35)+" "+Words.Get(Word.BrowseFree);
+                    actions=Key(ControlPadInput.Button.A,35)+" "+Words.Get(Word.BrowseFree)+"  "+
+                        Key(ControlPadInput.Button.B,35)+" "+Words.Get(Word.HideBrowser);
                 if (browser.freeBrowse&&!collectionBack&&!browser.Frozen&&!Typing&&
                     Selected!=modeButton.gameObject&&Selected!=enterButton.gameObject)
                     actions=ReplaceCancelLabel(originalLegend,Words.Get(Word.FollowingHost));

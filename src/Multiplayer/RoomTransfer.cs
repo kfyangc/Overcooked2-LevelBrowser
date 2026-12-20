@@ -77,9 +77,10 @@ namespace LevelBrowser
 
         sealed class TransferPeer
         {
-            internal readonly RoomDocument Catalog=new RoomDocument(), Team=new RoomDocument();
+            internal readonly RoomDocument Catalog=new RoomDocument(), Team=new RoomDocument(), Favorites=new RoomDocument();
+            internal string FavoriteData;
             internal DiyCatalogSnapshot Snapshot;
-            internal float NextCatalogReply,NextTeamReply;
+            internal float NextCatalogReply,NextTeamReply,NextFavoriteReply;
         }
 
         void Advertise(RoomDocument doc,char kind,string data)
@@ -115,6 +116,9 @@ namespace LevelBrowser
                 string team=id==owner?SteamMatchmaking.GetLobbyMemberData(lobby,id,TeamKey):null;
                 peer.Team.Observe(RoomDocument.Valid(team,'T')?team:null,now);
                 SendDocument(id,peer.Team.Request(now));
+                string favorite=id==owner?FavoriteToken(SteamMatchmaking.GetLobbyMemberData(lobby,id,FavoriteViewKey)):null;
+                if (peer.Favorites.Observe(favorite,now)) peer.FavoriteData=null;
+                SendDocument(id,peer.Favorites.Request(now));
             }
             foreach (ulong id in new List<ulong>(transferPeers.Keys))
                 if (!present.Contains(id)) transferPeers.Remove(id);
@@ -131,21 +135,24 @@ namespace LevelBrowser
                 TransferPeer peer;
                 if (!transferPeers.TryGetValue(id.m_SteamID,out peer)||size<RoomDocument.TokenSize) continue;
                 bool team=transferBuffer[0]=='T';
+                bool favorite=transferBuffer[0]=='F';
                 if (size==RoomDocument.TokenSize)
                 {
-                    var doc=team?localTeam:localCatalog;
-                    if ((team&&owner!=self)||!RoomDocument.Matches(transferBuffer,RoomDocument.TokenSize,doc.Token)) continue;
-                    if (now<(team?peer.NextTeamReply:peer.NextCatalogReply)) continue;
-                    if (team) peer.NextTeamReply=now+.25f;
+                    var doc=favorite?localFavorites:team?localTeam:localCatalog;
+                    if (((team||favorite)&&owner!=self)||!RoomDocument.Matches(transferBuffer,RoomDocument.TokenSize,doc.Token)) continue;
+                    if (now<(favorite?peer.NextFavoriteReply:team?peer.NextTeamReply:peer.NextCatalogReply)) continue;
+                    if (favorite) peer.NextFavoriteReply=now+.25f;
+                    else if (team) peer.NextTeamReply=now+.25f;
                     else peer.NextCatalogReply=now+1f;
                     SendDocument(id,doc.Packet);
                     continue;
                 }
-                if (team&&id!=owner) continue;
-                var incoming=team?peer.Team:peer.Catalog;
+                if ((team||favorite)&&id!=owner) continue;
+                var incoming=favorite?peer.Favorites:team?peer.Team:peer.Catalog;
                 string data=incoming.Read(transferBuffer,(int)size);
                 if (data==null) continue;
-                if (team)
+                if (favorite) peer.FavoriteData=data;
+                else if (team)
                 {
                     int split=data.IndexOf(';');
                     if (split!=0&&split!=33) continue;
@@ -159,7 +166,7 @@ namespace LevelBrowser
                     if (peer.Snapshot==null) continue;
                 }
                 incoming.Complete=true;
-                Logger.LogInfo("[RoomTransfer] Received "+(team?"picks":"catalog")+" bytes="+size);
+                Logger.LogInfo("[RoomTransfer] Received "+(favorite?"favorites":team?"picks":"catalog")+" bytes="+size);
             }
         }
 

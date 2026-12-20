@@ -62,7 +62,7 @@ namespace LevelBrowser
         List<Pack> packs;
         List<Level> rows = new List<Level>();
         int group, index, top, opened;
-        Level SelectedRow => rows.Count == 0 ? null : rows[index];
+        Level SelectedRow => rows.Count==0||MissingHostFavorite?null:rows[index];
         bool InDiy => panel!=null && panel.Diy;
         Level Target => InDiy ? panel.TargetKitchen : SelectedRow;
         Level CampaignLevel => Target?.IsDiy==true ? null : Target;

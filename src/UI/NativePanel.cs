@@ -84,7 +84,7 @@ namespace LevelBrowser
             {
                 var b = instance;
                 if (!b || b.root != __instance || !b.visible || b.panel == null || b.panel.ChangingChef) return true;
-                if (!b.mapLaunching) b.panel.Menu.InvokeNavigateOnUICancel();
+                if (!b.mapLaunching&&!b.panel.HideFromBackArrow()) b.panel.Menu.InvokeNavigateOnUICancel();
                 return false;
             }
         }
@@ -727,7 +727,7 @@ namespace LevelBrowser
             void PaintCurrentCard()
             {
                 if (!CurrentCard) return;
-                if (!Diy) cards[browser.index].Highlight(true,!headerFocused);
+                if (!Diy) cards[browser.index].Highlight(!browser.MissingHostFavorite,!headerFocused);
                 else
                 {
                     var card=diyCards[diyIndex];
@@ -919,7 +919,8 @@ namespace LevelBrowser
                     shownRevision=drawnRevision;
                     shownPlayers=playerCount;
                     Label(heading,current==null?Words.Get(Word.Favorites):current.Pack.Name+"  "+current.Name);
-                    Label(note,current==null?"":state.Locked?Hint(current,state):Words.Get(Word.SharedLocalSaves));
+                    Label(note,b.MissingHostFavorite?Words.Get(Word.MissingKitchen):
+                        current==null?"":state.Locked?Hint(current,state):Words.Get(Word.SharedLocalSaves));
                     bool blocked=current==null || state.Locked || b.watching;
                     PaintEnter(blocked);
                     Label(enterTitle,current==null?"":state.Locked?Words.Get(Word.Locked):Words.Get(Word.Select));

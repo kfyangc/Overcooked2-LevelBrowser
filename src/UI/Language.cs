@@ -22,6 +22,7 @@ internal enum Word
     Preview,
     Kitchens,
     MyFavorites,
+    HostFavorites,
     DiyLevels,
     All,
     Time,
@@ -155,6 +156,8 @@ internal static class Words
         new[] { "Kitchens", "Cuisines", "Cucine", "Küchen", "Cocinas", "Кухни", "Cozinhas", "Kuchnie", "厨房速选", "キッチン一覧", "주방 선택", "廚房速選" },
         // MyFavorites
         new[] { "Favorites", "Favoris", "Preferiti", "Favoriten", "Favoritos", "Избранное", "Favoritos", "Ulubione", "我的收藏", "お気に入り", "즐겨찾기", "我的收藏" },
+        // HostFavorites
+        new[] { "Host favorites", "Favoris de l’hôte", "Preferiti dell’host", "Host-Favoriten", "Favoritos del anfitrión", "Избранное хоста", "Favoritos do anfitrião", "Ulubione hosta", "房主收藏", "ホストのお気に入り", "호스트 즐겨찾기", "房主收藏" },
         // DiyLevels
         new[] { "DIY", "DIY", "DIY", "DIY", "DIY", "DIY", "DIY", "DIY", "DIY 关卡", "DIY", "DIY", "DIY 關卡" },
         // All

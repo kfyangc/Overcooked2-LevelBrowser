@@ -75,6 +75,7 @@ namespace LevelBrowser
             freeBrowse=canBrowse=false;
             watching = false;
             guestRequest=null;
+            sharedFavorites=null;
             seenView = null;
         }
 
@@ -104,6 +105,8 @@ namespace LevelBrowser
                     lobby = id;
                     ResetScores();
                     sentView = sentScore = sentPrereq = sentCapability = null;
+                    sentFavorites=largeFavorites=localFavorites.Token=null;
+                    localFavorites.Packet=null;
                     ResetDiyCatalogSync();
                     ResetTeam();
                     sentBrowse=null;
@@ -121,6 +124,7 @@ namespace LevelBrowser
                     if (GuestView) LeaveView();
                     Publish(BrowseKey,visible&&Owner&&panel!=null?((int)EffectiveMode(Target)).ToString():"",ref sentBrowse);
                     Publish(ViewKey,HostView(),ref sentView);
+                    Publish(FavoriteViewKey,FavoriteView(false),ref sentFavorites);
                     TraceLobby(owner,visible?"publishing":"idle");
                 }
                 else ReceiveView(owner);
@@ -230,9 +234,12 @@ namespace LevelBrowser
 
         bool Follow(string view)
         {
+            bool favoritesView=view.StartsWith("F|",StringComparison.Ordinal);
+            if (!favoritesView) sharedFavorites=null;
             if (view.StartsWith("D|",StringComparison.Ordinal)||view.StartsWith("C|",StringComparison.Ordinal))
                 return FollowDiy(view);
             if (visible&&InDiy) panel.LeaveDiy();
+            if (favoritesView) return FollowFavorites(view);
             var parts = view.Split('|');
             int kind, id, scroll;
             if (parts.Length != 6 || !int.TryParse(parts[1],out kind) || kind < 0 || kind > 2 ||
@@ -240,7 +247,8 @@ namespace LevelBrowser
             if (!watching||!visible) ReadCatalog();
             int selected = packs.FindIndex(p => p.Id == id);
             if (selected < 0) return false;
-            sharedPins = new HashSet<string>(parts[3].Split(','));
+            var orderedPins=parts[3].Split(',');
+            sharedPins = new HashSet<string>(orderedPins);
             var incoming=DecodeCards(parts[5]);
             if (incoming==null) return false;
             hostCards.Clear();
@@ -249,6 +257,7 @@ namespace LevelBrowser
             watching = true;
             favoriteFilter=0;
             SelectGroup(selected);
+            if (selected==0) rows=OrderedFavorites(orderedPins,rows,0);
             index = rows.FindIndex(l => l.Key == parts[0]);
             if (index < 0 && rows.Count==0 && parts[0].Length==0) index=0;
             if (index < 0 || rows.Exists(l=>!hostCards.ContainsKey(l.Key))) return false;

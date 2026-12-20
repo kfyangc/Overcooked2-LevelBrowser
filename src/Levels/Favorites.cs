@@ -83,16 +83,18 @@ namespace LevelBrowser
                 foreach (var pack in packs)
                     foreach (var level in pack.Levels)
                         if ((watching||level.CanFavorite) && ActivePins.Contains(level.Key)) list.Add(level);
-                if (watching) return list;
-                if (DiyLibrary.Installed&&favoriteFilter!=1&&pinOrder.Exists(k=>k.StartsWith("diy:",StringComparison.Ordinal)))
+                if (watching&&sharedFavorites==null) return list;
+                bool hasDiy=watching?sharedFavorites.Stars.Count>0:pinOrder.Exists(k=>k.StartsWith("diy:",StringComparison.Ordinal));
+                if (DiyLibrary.Installed&&favoriteFilter!=1&&hasDiy)
                 {
                     if (diyCatalog==null) diyCatalog=new DiyLibrary();
                     diyCatalog.Refresh();
                     foreach(var set in diyCatalog.Sets)
                         foreach(var item in set.Items)
-                            if (pins.Contains(item.Key))
+                            if (ActivePins.Contains(item.Key))
                                 list.Add(Level.FromKitchen(set,item));
                 }
+                if (watching) return OrderedFavorites(sharedFavorites.Order,list,favoriteFilter);
                 return OrderedFavorites(pinOrder,list,favoriteFilter);
             }
             else list.AddRange(packs[n].Levels);
@@ -108,7 +110,7 @@ namespace LevelBrowser
 
         void RefreshFavorites()
         {
-            string key=SelectedRow?.Key;
+            string key=watching&&sharedFavorites!=null?sharedFavorites.SelectedKey:SelectedRow?.Key;
             rows=VisibleLevels(0);
             int match=rows.FindIndex(l=>l.Key==key);
             index=match>=0?match:Mathf.Clamp(index,0,Math.Max(0,rows.Count-1));

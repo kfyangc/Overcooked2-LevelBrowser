@@ -34,6 +34,13 @@ namespace LevelBrowser
 
         sealed partial class NativePanel
         {
+            internal bool HideFromBackArrow()
+            {
+                if (!browser.GuestView||PromptOpen||Typing) return false;
+                PersonalAction(HideGuest);
+                return true;
+            }
+
             void CreateGuestHide(Transform banner,float width)
             {
                 var hide=Box(banner,"HideBrowser",136,54,width,38,16,Deep);
@@ -51,8 +58,8 @@ namespace LevelBrowser
                 browser.pollAfter=0;
                 var overlay=browser.guestReturn=browser.MapCanvas();
                 overlay.name="LevelBrowserGuestReturn";
-                Box(overlay,"Depth",30,35,290,58,22,Deep);
-                var face=Box(overlay,"ReturnBrowser",30,30,290,58,22,Rgb(0x3284ad),Deep);
+                Box(overlay,"Depth",30,35,290,58,22,Rust);
+                var face=Box(overlay,"ReturnBrowser",30,30,290,58,22,Amber,Rgb(0xff8628));
                 var label=TextAt(face.transform,12,0,266,58,27,Words.Get(Word.ReturnBrowser));
                 label.color=Color.white;
                 face.raycastTarget=true;

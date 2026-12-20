@@ -303,6 +303,18 @@ try {
         ($repair.Operand.Name -contains 'SetLastSelected') -and ($slotRefresh -notcontains 'FocusCard') -and
         ($slotRefresh -notcontains 'SetSelectedGameObject')) 'Repair follow focus with silent pointer selection and preserve keyboard submit'
     $back=($panel.Methods | Where-Object Name -eq 'Back').Body.Instructions.Operand.Name
+    foreach ($patch in 'CancelBrowser','CancelMapPanel') {
+        $arrow=(($browser.NestedTypes | Where-Object Name -eq $patch).Methods | Where-Object Name -eq 'Prefix').Body.Instructions.Operand.Name
+        Assert-BrowserCheck ($arrow -contains 'HideFromBackArrow') "$patch routes the native back arrow to guest hide"
+    }
+    Assert-BrowserCheck (($back -contains 'HideGuest') -and ($back -contains 'ToggleFollow') -and
+        ($hideOps -contains 'Amber') -and ($hideOps -contains 'Rust')) 'Follow cancel hides, free browse can resume following, and the return button uses orange'
+    $followFav=($browser.Methods | Where-Object Name -eq 'FollowFavorites').Body.Instructions.Operand.Name
+    $listFav=($browser.Methods | Where-Object Name -eq 'VisibleLevels').Body.Instructions.Operand.Name
+    $rating=($panel.Methods | Where-Object Name -eq 'Rating').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($followFav -contains 'DecodeFavorites') -and ($followFav -contains 'SelectGroup') -and
+        ($listFav -contains 'sharedFavorites') -and ($listFav -contains 'OrderedFavorites') -and
+        ($rating -contains 'sharedFavorites')) 'Following rebuilds ordered favorites and uses host DIY ratings'
     Assert-BrowserCheck (($back -contains 'OpenLibrary') -and ($hintCalls -contains 'openedSet')) 'Cancel returns to collections with a contextual legend'
     $awakeStrings = ($browser.Methods | Where-Object Name -eq 'Awake').Body.Instructions.Operand
     Assert-BrowserCheck (($awakeStrings -contains 'SkipExitConfirmation') -and
@@ -1149,10 +1161,16 @@ $observe = $doc.GetMethod('Observe',$flags)
 $request = $doc.GetMethod('Request',$flags)
 $readDoc = $doc.GetMethod('Read',$flags)
 $validDoc = $doc.GetMethod('Valid',$flags)
-foreach ($kind in 'C','T') {
-    $payload = if ($kind -eq 'C') { '中文地图集测试' * 6000 } else { ';1|1:2,2|2:3' }
+foreach ($kind in 'C','T','F') {
+    $payload = if ($kind -eq 'C') { '中文地图集测试' * 6000 } elseif ($kind -eq 'F') { 'diy:YWJj:ZGVm,' * 1000 } else { ';1|1:2,2|2:3' }
     $setDoc.Invoke($sender,@([char]$kind,$payload))
     $token = $doc.GetField('Token',$flags).GetValue($sender)
+    if ($kind -eq 'F') {
+        $readFavoriteToken=$plugin.GetType('LevelBrowser.Browser').GetMethod('FavoriteToken',$flags)
+        Assert-BrowserCheck ($readFavoriteToken.Invoke($null,@("F|2|0|0|5|$token")) -ceq $token -and
+            $readFavoriteToken.Invoke($null,@("F|9|0|2|1|$token")) -ceq $token -and
+            $null -eq $readFavoriteToken.Invoke($null,@('F|0|0|0|-1|0|0|||'))) 'Cursor moves reuse a large favorites document and inline lists require no transfer'
+    }
     $packet = $doc.GetField('Packet',$flags).GetValue($sender)
     Assert-BrowserCheck ($token.Length -eq 33 -and $validDoc.Invoke($null,@($token,[char]$kind))) "$kind advertises only a fixed-size revision"
     Assert-BrowserCheck ($observe.Invoke($receiver,@($token,[single]0))) "$kind new revision resets receiver"
@@ -1233,7 +1251,21 @@ foreach ($k in @($k1,$k2)) {
     $available.Add($entry)
 }
 $order = [string[]]@($k2,'-1:1',$k1)
+$decodeFavorites=$browserType.GetMethod('DecodeFavorites',$flags)
+Assert-BrowserCheck ($null -ne $decodeFavorites) 'Host favorites have an ordered mixed view independent of the selected kitchen'
+$snapshot="0|1|$($order -join ',')|403|-1:1:0:10:16"
+$mixedView=$decodeFavorites.Invoke($null,@($snapshot))
+Assert-BrowserCheck ($decodeFavorites.Invoke($null,@('0|0|||')).Order.Length -eq 0) 'Empty host favorites clear the list'
+Assert-BrowserCheck ($decodeFavorites.Invoke($null,@('1|0|-1:1|0|-1:1:0:2:16')).Filter -eq 1 -and
+    $decodeFavorites.Invoke($null,@("2|0|$k1|4|")).Filter -eq 2) 'Both official-only and DIY-only filters survive synchronization'
+Assert-BrowserCheck (($mixedView.Order -join ',') -ceq ($order -join ',') -and
+    $mixedView.Stars[$k2] -eq 4 -and $mixedView.Stars[$k1] -eq 3) 'Guest keeps host order and distinct ratings for matching scene names'
+foreach ($bad in @("0|1|$k1,$k1|44|","0|1|$k1|5|","0|1|-1:1|0|","0|1|$k1||","1|1|$k1|3|")) {
+    Assert-BrowserCheck ($null -eq $decodeFavorites.Invoke($null,@($bad))) 'Reject inconsistent host favorites'
+}
 $mixed = $lookup.Invoke($null,@($order,$available,0))
+$partial = $lookup.Invoke($null,@($mixedView.Order,$available.GetRange(0,2),0))
+Assert-BrowserCheck ($partial.Count -eq 2 -and $partial[0] -eq $level -and $partial[1] -eq $available[1]) 'Missing DIY favorite is skipped without moving remaining host favorites'
 Assert-BrowserCheck ($mixed.Count -eq 3 -and $mixed[0] -eq $entry -and $mixed[1] -eq $level) 'Favorites preserve mixed insertion order'
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,1)).Count -eq 1) 'Official favorites filter'
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,2)).Count -eq 2) 'DIY favorites filter'

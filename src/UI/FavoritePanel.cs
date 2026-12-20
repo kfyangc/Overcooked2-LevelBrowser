@@ -41,7 +41,10 @@ namespace LevelBrowser
             {
                 string origin=level.IsDiy?"DIY · "+level.DiySet.Name:level.Pack.Name;
                 var badge=Box(parent,"Source",15,15,214,37,11,level.IsDiy?Rgb(0x674c9c):Ink);
-                TextAt(badge.transform,7,0,200,37,21,origin).color=Color.white;
+                bool hostFavorite=browser.watching&&browser.sharedFavorites!=null;
+                if (hostFavorite)
+                    Box(badge.transform,"HostFavorite",9,8,21,21,0,Rgb(0xff8793),Rgb(0xff5268),PanelGraphic.Shape.Heart);
+                TextAt(badge.transform,hostFavorite?35:7,0,hostFavorite?172:200,37,21,origin).color=Color.white;
             }
 
             void CreateFavoriteFilters(Transform board)
@@ -89,6 +92,18 @@ namespace LevelBrowser
 
             void UpdateFavoriteCount()
             {
+                if (browser.watching&&browser.sharedFavorites!=null&&!Diy&&browser.group==0)
+                {
+                    Label(favoriteTitle,Words.Get(Word.HostFavorites));
+                    if (favoriteFilters==null) return;
+                    for(int i=0;i<favoriteFilters.Length;i++)
+                    {
+                        var word=i==0?Word.All:i==1?Word.OfficialLevels:Word.DiyLevels;
+                        string count=i==browser.favoriteFilter?" "+browser.rows.Count:"";
+                        Label(Require<T17Text>(favoriteFilters[i].transform,"Title"),Words.Get(word)+count);
+                    }
+                    return;
+                }
                 Label(favoriteTitle,HasTeam?Words.Get(Word.PicksAndFavorites):Words.Get(Word.MyFavorites)+" "+browser.pins.Count);
                 if (favoriteFilters==null) return;
                 int diy=browser.pinOrder.FindAll(key=>key.StartsWith("diy:",StringComparison.Ordinal)).Count;
