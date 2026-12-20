@@ -142,6 +142,15 @@ namespace LevelBrowser
                 return face;
             }
 
+            static void ChefHat(Transform parent,float x,float y,float scale)
+            {
+                Box(parent,"Hat",x+15*scale,y+29*scale,50*scale,32*scale,6*scale,Color.white);
+                Box(parent,"Hat",x,y+13*scale,39*scale,39*scale,20*scale,Color.white);
+                Box(parent,"Hat",x+17*scale,y,46*scale,47*scale,23*scale,Color.white);
+                Box(parent,"Hat",x+41*scale,y+13*scale,39*scale,39*scale,20*scale,Color.white);
+                Box(parent,"Seam",x+15*scale,y+49*scale,50*scale,4*scale,2*scale,Rgb(0x35acca));
+            }
+
             RectTransform CreateBoard(RectTransform body)
             {
                 // The cloned GameOptions root has its own full-screen scrim.
@@ -168,11 +177,7 @@ namespace LevelBrowser
                 lip.transform.SetSiblingIndex(banner.transform.GetSiblingIndex());
                 banner.transform.localRotation=lip.transform.localRotation=Quaternion.Euler(0,0,1);
                 var t=banner.transform;
-                Box(t,"Hat",48,45,50,32,6,Color.white);
-                Box(t,"Hat",33,29,39,39,20,Color.white);
-                Box(t,"Hat",50,16,46,47,23,Color.white);
-                Box(t,"Hat",74,29,39,39,20,Color.white);
-                Box(t,"Seam",48,65,50,4,2,Rgb(0x35acca));
+                ChefHat(t,33,16,1);
                 bannerTitle=TextAt(t,136,4,200,90,52,bannerText);
                 bannerTitle.alignment=TextAnchor.MiddleLeft;
                 bannerTitle.color=Color.white;

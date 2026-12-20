@@ -366,8 +366,10 @@ try {
         ($returnHover.Interfaces.InterfaceType.Name -contains 'IPointerExitHandler') -and
         ($returnHover.Methods.Name -contains 'OnDisable') -and
         ($hideValues.FullName -match 'AddComponent<LevelBrowser.ReturnHover>')) 'Return overlay responds to hover without becoming a menu selectable'
-    Assert-BrowserCheck (($hideValues -contains 0xe83e78) -and ($hideValues -contains 0xa51b4d) -and
-        ($hideValues -contains 'Fill')) 'Return button uses a rose fill and dark shadow'
+    $boardOps=($panel.Methods | Where-Object Name -eq 'CreateBoard').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($hideValues -contains 0x3284ad) -and ($hideValues -contains 0x17557d) -and
+        ($hideValues -contains [single]-22) -and ($hideOps -contains 'ChefHat') -and
+        ($boardOps -contains 'ChefHat')) 'Return button docks to the left edge and shares the blue palette and chef hat'
     Assert-BrowserCheck (($hideOps -contains 'TextAt') -and ($hideOps -notcontains 'set_fontStyle')) 'Return label keeps the native caption font style'
     $followFav=($browser.Methods | Where-Object Name -eq 'FollowFavorites').Body.Instructions.Operand.Name
     $listFav=($browser.Methods | Where-Object Name -eq 'VisibleLevels').Body.Instructions.Operand.Name
