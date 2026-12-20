@@ -63,7 +63,6 @@ namespace LevelBrowser
                 Box(face.transform,"Fill",3,3,284,52,19,Rgb(0xe83e78));
                 var label=TextAt(face.transform,12,0,266,58,27,Words.Get(Word.ReturnBrowser));
                 label.color=Color.white;
-                label.fontStyle=FontStyle.Bold;
                 face.raycastTarget=true;
                 // Recheck the current owner and view in Poll before opening anything.
                 face.gameObject.AddComponent<PointerAction>().Click=()=>{

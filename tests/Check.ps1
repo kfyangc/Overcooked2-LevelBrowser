@@ -310,7 +310,8 @@ try {
     Assert-BrowserCheck (($back -contains 'HideGuest') -and ($back -contains 'ToggleFollow')) 'Follow cancel hides and free browse can resume following'
     $hideValues=($panel.Methods | Where-Object Name -eq 'HideGuest').Body.Instructions.Operand
     Assert-BrowserCheck (($hideValues -contains 0xe83e78) -and ($hideValues -contains 0xa51b4d) -and
-        ($hideValues -contains 'Fill') -and ($hideOps -contains 'set_fontStyle')) 'Return button uses a rose fill, dark shadow and styled label'
+        ($hideValues -contains 'Fill')) 'Return button uses a rose fill and dark shadow'
+    Assert-BrowserCheck (($hideOps -contains 'TextAt') -and ($hideOps -notcontains 'set_fontStyle')) 'Return label keeps the native caption font style'
     $followFav=($browser.Methods | Where-Object Name -eq 'FollowFavorites').Body.Instructions.Operand.Name
     $listFav=($browser.Methods | Where-Object Name -eq 'VisibleLevels').Body.Instructions.Operand.Name
     $rating=($panel.Methods | Where-Object Name -eq 'Rating').Body.Instructions.Operand.Name
