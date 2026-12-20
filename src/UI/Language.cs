@@ -107,6 +107,12 @@ internal enum Word
     Suggest,
     Sent,
     SuggestedBy,
+    RandomLevel,
+    RandomRange,
+    SelectAll,
+    SelectNone,
+    EmptyRange,
+    NoRandomLevel,
     ClearTeam,
     Count
 }
@@ -327,6 +333,18 @@ internal static class Words
         new[] { "Sent", "Envoyé", "Inviato", "Gesendet", "Enviado", "Отправлено", "Enviado", "Wysłano", "已推荐", "提案済み", "추천 완료", "已推薦" },
         // SuggestedBy
         new[] { "Suggested by {0}", "Proposé par {0}", "Proposta di {0}", "Tipp von {0}", "Sugerencia de {0}", "Совет от {0}", "Sugestão de {0}", "Proponuje {0}", "{0} 推荐", "{0} のおすすめ", "{0} 추천", "{0} 推薦" },
+        // RandomLevel
+        new[] { "Start random level", "Lancer au hasard", "Avvia livello casuale", "Zufallslevel starten", "Jugar al azar", "Играть наугад", "Jogar fase aleatória", "Graj losowo", "随机开局", "ランダム開始", "무작위 시작", "隨機開局" },
+        // RandomRange
+        new[] { "Level pool", "Packs à inclure", "Raccolte incluse", "Levelauswahl", "Packs incluidos", "Наборы уровней", "Pacotes incluídos", "Zestawy do losowania", "随机范围", "抽選対象", "추첨 범위", "隨機範圍" },
+        // SelectAll
+        new[] { "Select all", "Tout cocher", "Seleziona tutto", "Alle auswählen", "Seleccionar todo", "Выбрать всё", "Selecionar tudo", "Zaznacz wszystko", "全选", "すべて選択", "전체 선택", "全選" },
+        // SelectNone
+        new[] { "Clear all", "Tout décocher", "Deseleziona tutto", "Auswahl löschen", "Deseleccionar todo", "Снять выбор", "Desmarcar tudo", "Odznacz wszystko", "清空", "すべて解除", "전체 해제", "清空" },
+        // EmptyRange
+        new[] { "Select at least one pack", "Cochez au moins un pack", "Seleziona almeno una raccolta", "Mindestens ein Paket auswählen", "Selecciona al menos un pack", "Выберите хотя бы один набор", "Selecione ao menos um pacote", "Wybierz co najmniej jeden zestaw", "请至少选择一个关卡集", "1つ以上選択してください", "최소 한 세트를 선택하세요", "請至少選擇一個關卡集" },
+        // NoRandomLevel
+        new[] { "No eligible levels in this pool", "Aucun niveau disponible", "Nessun livello disponibile", "Kein passendes Level verfügbar", "No hay niveles disponibles", "Нет доступных уровней", "Nenhuma fase disponível", "Brak dostępnych poziomów", "当前范围内没有可抽取的关卡", "対象ステージがありません", "선택한 범위에 가능한 레벨이 없습니다", "目前範圍內沒有可抽取的關卡" },
         // ClearTeam
         new[] { "Clear all picks", "Effacer les suggestions", "Cancella proposte", "Alle Tipps löschen", "Borrar sugerencias", "Очистить предложения", "Limpar sugestões", "Wyczyść propozycje", "清空推荐", "提案をすべて削除", "추천 모두 지우기", "清空推薦" }
     };

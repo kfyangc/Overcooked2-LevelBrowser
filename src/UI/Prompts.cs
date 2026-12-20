@@ -29,14 +29,14 @@ namespace LevelBrowser
             internal bool PromptOpen => open&&activePrompt!=null;
             internal bool ChoosingSlot => PromptOpen&&activePrompt==slotPrompt;
 
-            Transform CreatePrompt(Transform board,string name,string title,float height,out GameObject shade)
+            Transform CreatePrompt(Transform board,string name,string title,float height,out GameObject shade,float width=620)
             {
                 var backdrop=Box(board,name,0,0,1920,1080,0,new Color(.02f,.11f,.18f,.64f));
                 backdrop.raycastTarget=true;
                 shade=backdrop.gameObject;
                 shade.SetActive(false);
-                var dialog=Box(backdrop.transform,"Dialog",650,(1080-height)/2,620,height,28,Color.white,Ice).transform;
-                TextAt(dialog,20,14,580,66,34,title);
+                var dialog=Box(backdrop.transform,"Dialog",(1920-width)/2,(1080-height)/2,width,height,28,Color.white,Ice).transform;
+                TextAt(dialog,20,14,width-40,66,34,title);
                 return dialog;
             }
 

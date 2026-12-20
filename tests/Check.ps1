@@ -294,6 +294,13 @@ try {
         ($input.Operand.Name -notcontains 'SwitchSource')) 'Text entry suppresses save and favorite shortcuts'
     $searchNav=($panel.Methods | Where-Object Name -eq 'DiyNavigationTarget').Body.Instructions.Operand.Name
     $libraryCalls=($panel.Methods | Where-Object Name -eq 'UpdateLibrary').Body.Instructions.Operand.Name
+    $drawCalls=($panel.Methods | Where-Object Name -eq 'DrawKitchen').Body.Instructions.Operand.Name
+    $rangeCalls=($panel.Methods | Where-Object Name -eq 'ApplyRange').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($drawCalls -join ' ') -match 'get_GuestView .*get_Host .*Draw .*GoToKitchen .*get_TargetKitchen .*Confirm' -and
+        $drawCalls -notcontains 'LaunchPrepared') 'Random host start resolves the chosen card then uses normal confirmation'
+    Assert-BrowserCheck ($rangeCalls -contains 'Selected' -and $rangeCalls -contains 'DismissPrompt' -and
+        $rangeCalls -notcontains 'Confirm' -and $rangeCalls -notcontains 'DrawKitchen') 'Applying a random range never launches a level'
+    Assert-BrowserCheck ($searchNav -contains 'randomButton' -and $searchNav -contains 'rangeButton') 'DIY navigation reaches both random controls'
     $listCalls=($panel.Methods | Where-Object Name -eq 'CollectionList').Body.Instructions.Operand.Name
     $followCalls=($browser.Methods | Where-Object Name -eq 'Follow').Body.Instructions.Operand.Name
     $bindCalls=($panel.Methods | Where-Object Name -eq 'BindCollection').Body.Instructions.Operand.Name
@@ -1181,6 +1188,43 @@ $pNoVer = $resolve.Invoke($null,@($roundTrip,$eEmpty.GetType().GetField('Identit
 $pMissing = $resolve.Invoke($null,@($roundTrip,[Activator]::CreateInstance($idType,$flags,$null,@('测试合集','Test Pack','Chef','other','v1'),$null),$null))
 $pLoading = $resolve.Invoke($null,@([Activator]::CreateInstance($snapType,$flags,$null,@($true,$null),$null),$id1,$null))
 $pUnrep = $resolve.Invoke($null,@($null,$id1,$null))
+$randomType=$plugin.GetType('LevelBrowser.DiyRandom',$true)
+$randomPool=[Activator]::CreateInstance($randomType,$true)
+$candidates=$randomType.GetMethod('Candidates',$flags)
+$draw=$randomType.GetMethod('Draw',$flags)
+$selection=$randomType.GetField('Selected',$flags)
+$peers=[Activator]::CreateInstance($candidates.GetParameters()[2].ParameterType)
+$chosen=[Activator]::CreateInstance($selection.FieldType)
+foreach ($i in 0,1) {
+    $group=$sets[$i]
+    $identity=if ($i -eq 0) { $id1 } else { $fallback }
+    $group.GetType().GetField('Identity',$flags).SetValue($group,$identity)
+    $group.GetType().GetField('PinKey',$flags).SetValue($group,"set$i")
+    foreach ($item in $group.GetType().GetField('Items',$flags).GetValue($group)) {
+        $scene=$item.GetType().GetField('Scene',$flags).GetValue($item)
+        $item.GetType().GetField('Key',$flags).SetValue($item,"set$i/$scene")
+    }
+}
+$poolKeys=$candidates.Invoke($null,@($sets,$null,$peers,$null))
+Assert-BrowserCheck ($null -eq $selection.GetValue($randomPool) -and
+    ($poolKeys -join ',') -ceq 'set0/A,set0/B,set1/B,set1/C') 'Random pool defaults to every kitchen across all sets'
+Assert-BrowserCheck ($candidates.Invoke($null,@($sets,$chosen,$peers,$null)).Count -eq 0) 'Empty random range never silently selects everything'
+[void]$chosen.Add('set1')
+$selection.SetValue($randomPool,$chosen)
+$firstDraw=$draw.Invoke($randomPool,@($sets,$peers))
+$secondDraw=$draw.Invoke($randomPool,@($sets,$peers))
+Assert-BrowserCheck ($firstDraw -ne $secondDraw -and $firstDraw -like 'set1/*' -and $secondDraw -like 'set1/*') 'Random draws stay inside the chosen set and avoid immediate repeats'
+$peers.Add($null)
+Assert-BrowserCheck ($candidates.Invoke($null,@($sets,$null,$peers,$null)).Count -eq 4) 'Unreported guests do not empty the random pool'
+$peers.Add([Activator]::CreateInstance($snapType,$flags,$null,@($true,$null),$null))
+Assert-BrowserCheck ($null -eq $draw.Invoke($randomPool,@($sets,$peers))) 'Pending guest catalogs prevent random launch'
+$peers.Clear()
+[void]$entryType.GetField('Scenes',$flags).GetValue($e1).Add('B')
+$peers.Add([Activator]::CreateInstance($snapType,$flags,$null,@($false,$entryList),$null))
+Assert-BrowserCheck ($null -eq $draw.Invoke($randomPool,@($sets,$peers))) 'Known missing pack never causes a random draw outside the chosen range'
+$selection.SetValue($randomPool,$null)
+Assert-BrowserCheck ($draw.Invoke($randomPool,@($sets,$peers)) -ceq 'set0/B' -and
+    $draw.Invoke($randomPool,@($sets,$peers)) -ceq 'set0/B') 'Single compatible kitchen remains drawable when the rest of the pack is missing'
 $presState = $presType.GetField('State',$flags)
 $presVer = $presType.GetField('Version',$flags)
 Assert-BrowserCheck ($presState.GetValue($pMissingKitchen).ToString() -eq 'MissingKitchen') 'Reject a missing scene even when the package and version match'

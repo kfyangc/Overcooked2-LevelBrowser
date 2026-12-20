@@ -43,6 +43,10 @@ Move up from the first row to reach the filters and tabs. Moving between tabs sw
 
 To search, select the DIY search field or click it, type a query and press Enter. Open a matching set to see the matching levels. Click **×** to see the entire set. Going back restores the outer search.
 
+Solo players and hosts can use **Start random level** beside the DIY search box. **Level pool** lets you select one or more sets. All local sets are included by default. Confirming the pool saves it until the game restarts without starting a level.
+
+Each eligible kitchen has an equal chance, excluding the previous draw when alternatives exist. Drawing clears the search and immediately follows the usual start flow, including any save or version prompts. Known missing kitchens are excluded, pending catalogs block the draw, and unreported catalogs do not restrict it.
+
 ## Saves & Game Modes
 
 With a level selected, hosts can use **Choose save** to change slots and return to that level. **Select** starts the level, prompting for a save first if needed.

@@ -181,15 +181,27 @@ namespace LevelBrowser
             {
                 var down=levels.Count==0?null:levels[diyIndex];
                 var clear=ButtonOf(clearSearch).GetComponent<T17Button>();
+                bool random=randomButton.gameObject.activeSelf;
+                if (random)
+                {
+                    randomButton.navigation=new Navigation {
+                        mode=Navigation.Mode.Explicit,selectOnLeft=diyButton,selectOnRight=rangeButton,
+                        selectOnUp=diyButton,selectOnDown=down
+                    };
+                    rangeButton.navigation=new Navigation {
+                        mode=Navigation.Mode.Explicit,selectOnLeft=randomButton,selectOnRight=searchButton,
+                        selectOnUp=diyButton,selectOnDown=down
+                    };
+                }
                 searchButton.navigation=new Navigation {
-                    mode=Navigation.Mode.Explicit,selectOnLeft=diyButton,
+                    mode=Navigation.Mode.Explicit,selectOnLeft=random?rangeButton:diyButton,
                     selectOnRight=clear,selectOnUp=diyButton,selectOnDown=down
                 };
                 clear.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,selectOnLeft=searchButton,
                     selectOnUp=diyButton,selectOnDown=down
                 };
-                return searchButton;
+                return random?randomButton:searchButton;
             }
 
             bool Typing => Diy&&(search.isFocused||Selected==search.gameObject||searchEnded==Time.frameCount);
