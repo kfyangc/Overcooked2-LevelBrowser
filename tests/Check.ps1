@@ -307,8 +307,10 @@ try {
         $arrow=(($browser.NestedTypes | Where-Object Name -eq $patch).Methods | Where-Object Name -eq 'Prefix').Body.Instructions.Operand.Name
         Assert-BrowserCheck ($arrow -contains 'HideFromBackArrow') "$patch routes the native back arrow to guest hide"
     }
-    Assert-BrowserCheck (($back -contains 'HideGuest') -and ($back -contains 'ToggleFollow') -and
-        ($hideOps -contains 'Amber') -and ($hideOps -contains 'Rust')) 'Follow cancel hides, free browse can resume following, and the return button uses orange'
+    Assert-BrowserCheck (($back -contains 'HideGuest') -and ($back -contains 'ToggleFollow')) 'Follow cancel hides and free browse can resume following'
+    $hideValues=($panel.Methods | Where-Object Name -eq 'HideGuest').Body.Instructions.Operand
+    Assert-BrowserCheck (($hideValues -contains 0xe83e78) -and ($hideValues -contains 0xa51b4d) -and
+        ($hideValues -contains 'Fill') -and ($hideOps -contains 'set_fontStyle')) 'Return button uses a rose fill, dark shadow and styled label'
     $followFav=($browser.Methods | Where-Object Name -eq 'FollowFavorites').Body.Instructions.Operand.Name
     $listFav=($browser.Methods | Where-Object Name -eq 'VisibleLevels').Body.Instructions.Operand.Name
     $rating=($panel.Methods | Where-Object Name -eq 'Rating').Body.Instructions.Operand.Name

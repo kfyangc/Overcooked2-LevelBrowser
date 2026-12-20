@@ -58,10 +58,12 @@ namespace LevelBrowser
                 browser.pollAfter=0;
                 var overlay=browser.guestReturn=browser.MapCanvas();
                 overlay.name="LevelBrowserGuestReturn";
-                Box(overlay,"Depth",30,35,290,58,22,Rust);
-                var face=Box(overlay,"ReturnBrowser",30,30,290,58,22,Amber,Rgb(0xff8628));
+                Box(overlay,"Depth",30,35,290,58,22,Rgb(0xa51b4d));
+                var face=Box(overlay,"ReturnBrowser",30,30,290,58,22,Color.white);
+                Box(face.transform,"Fill",3,3,284,52,19,Rgb(0xe83e78));
                 var label=TextAt(face.transform,12,0,266,58,27,Words.Get(Word.ReturnBrowser));
                 label.color=Color.white;
+                label.fontStyle=FontStyle.Bold;
                 face.raycastTarget=true;
                 // Recheck the current owner and view in Poll before opening anything.
                 face.gameObject.AddComponent<PointerAction>().Click=()=>{
