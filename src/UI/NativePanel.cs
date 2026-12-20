@@ -760,7 +760,7 @@ namespace LevelBrowser
             void LinkColumns()
             {
                 LinkSources();
-                var up=Diy?DiyGridUp():FavoriteNavigationTarget();
+                var up=Diy?searchButton:FavoriteNavigationTarget();
                 var right=enterFocusable?enterButton:browser.TeamPage?clearTeam:null;
                 for(int i=0;i<levels.Count;i++)
                 {

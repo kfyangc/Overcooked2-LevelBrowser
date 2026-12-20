@@ -171,29 +171,19 @@ namespace LevelBrowser
                     };
             }
 
-            T17Button DiyGridUp()
-            {
-                var obj=ButtonOf(filterTitle);
-                return obj.activeSelf?obj.GetComponent<T17Button>():searchButton;
-            }
-
             T17Button DiyNavigationTarget()
             {
-                var button=DiyGridUp();
                 var down=levels.Count==0?null:levels[diyIndex];
                 var clear=ButtonOf(clearSearch).GetComponent<T17Button>();
                 searchButton.navigation=new Navigation {
-                    mode=Navigation.Mode.Explicit,selectOnLeft=button==searchButton?diyButton:button,
+                    mode=Navigation.Mode.Explicit,selectOnLeft=diyButton,
                     selectOnRight=clear,selectOnUp=diyButton,selectOnDown=down
                 };
                 clear.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,selectOnLeft=searchButton,
                     selectOnUp=diyButton,selectOnDown=down
                 };
-                if (button==searchButton) return searchButton;
-                button.navigation=new Navigation {mode=Navigation.Mode.Explicit,selectOnUp=diyButton,
-                    selectOnRight=searchButton,selectOnDown=down};
-                return button;
+                return searchButton;
             }
 
             bool Typing => Diy&&(search.isFocused||Selected==search.gameObject||searchEnded==Time.frameCount);

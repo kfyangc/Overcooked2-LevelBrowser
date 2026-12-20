@@ -278,8 +278,10 @@ try {
         ($input.Operand.Name -contains 'OpenSlots') -and ($input.Operand.Name -contains 'ToggleKitchen') -and
         ($input.Operand.Name -notcontains 'SwitchSource')) 'Text entry suppresses save and favorite shortcuts'
     $searchNav=($panel.Methods | Where-Object Name -eq 'DiyNavigationTarget').Body.Instructions.Operand.Name
-    $gridUp=($panel.Methods | Where-Object Name -eq 'DiyGridUp').Body.Instructions.Operand.Name
-    Assert-BrowserCheck (($gridUp -contains 'filterTitle') -and ($gridUp -contains 'searchButton') -and
+    $libraryCalls=($panel.Methods | Where-Object Name -eq 'UpdateLibrary').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($panel.Fields.Name -notcontains 'filterTitle') -and ($panel.Fields.Name -notcontains 'filter') -and
+        ($libraryCalls -contains 'Sets') -and ($libraryCalls -contains 'RemoteOnlyCollections')) 'DIY library combines local and team-only collections without a compatibility filter'
+    Assert-BrowserCheck (
         ($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and
         ($searchNav -contains 'set_selectOnUp') -and ($searchNav -contains 'set_selectOnDown')) 'Collection grid navigates through search to the DIY tab'
     $slotRefresh=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name

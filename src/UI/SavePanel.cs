@@ -50,7 +50,7 @@ namespace LevelBrowser
             void FocusCard()
             {
                 if (InputBlocked) return;
-                var button=CurrentCard??(Diy?DiyGridUp():FavoriteNavigationTarget());
+                var button=CurrentCard??(Diy?searchButton:FavoriteNavigationTarget());
                 Owner.CachedEventSystem.SetSelectedGameObject(button.gameObject);
             }
 

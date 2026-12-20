@@ -57,7 +57,7 @@ Use the same LevelBrowser version for shared browsing, recommendations and indep
 
 - **Guests** follow the host by default. Press **Space / A** to browse independently, then press it on a level to suggest it. Press **Esc / B** to back out and resume following. Only the host can start a level.
 - **Hosts** can review suggestions under **Favorites & picks → Team picks**. Each guest can suggest a level every two seconds. The lobby keeps up to 40 distinct levels and groups teammates’ votes for the same level.
-- **DIY compatibility** is checked for the selected kitchen. A known missing level or an ongoing catalog sync blocks launch. If versions differ or a report is missing, confirm again within five seconds to proceed. LevelBrowser shares catalog details and scores for viewed levels through Steam, without transferring level files or complete saves.
+- **DIY compatibility** is checked for the selected kitchen. A known missing level or an ongoing catalog sync blocks launch. All local packs stay visible even when a teammate has not reported their catalog. Packs available only to teammates appear at the end for reference. If versions differ, confirm again within five seconds to proceed. LevelBrowser shares catalog details and scores for viewed levels through Steam, without transferring level files or complete saves.
 - **Players without LevelBrowser** use the game's save selection. Their current scores appear only after the game synchronizes them. Mixed lobbies retain the world map. Solo and fully modded sessions can skip it after a regular round once saving is confirmed.
 
 ## Configuration
