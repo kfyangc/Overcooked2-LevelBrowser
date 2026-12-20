@@ -109,7 +109,14 @@ namespace LevelBrowser
                 }
                 if (!show) return;
                 clearTeam.navigation=new Navigation {mode=Navigation.Mode.Explicit,
-                    selectOnUp=teamTab,selectOnLeft=CurrentCard,selectOnDown=enterFocusable?enterButton:null};
+                    selectOnUp=teamTab,selectOnLeft=CurrentCard,selectOnDown=chooseSaveButton.gameObject.activeSelf?
+                        chooseSaveButton:enterFocusable?enterButton:null};
+                if (chooseSaveButton.gameObject.activeSelf)
+                {
+                    var saveNav=chooseSaveButton.navigation;
+                    saveNav.selectOnUp=clearTeam;
+                    chooseSaveButton.navigation=saveNav;
+                }
                 var nav=enterButton.navigation;
                 nav.selectOnUp=clearTeam;
                 enterButton.navigation=nav;

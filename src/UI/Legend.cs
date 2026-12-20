@@ -231,7 +231,7 @@ namespace LevelBrowser
                     browser.watching?Hint.Guest:
                     browser.Target.CanFavorite?Hint.Host:Hint.HostSaveOnly;
                 bool collectionBack=Diy&&openedSet!=null&&!browser.watching&&!browser.Frozen&&!Typing&&
-                    Selected!=modeButton.gameObject&&Selected!=enterButton.gameObject;
+                    Selected!=modeButton.gameObject&&Selected!=enterButton.gameObject&&Selected!=chooseSaveButton.gameObject;
                 bool changed=legend.text!=renderedLegend;
                 if (changed) originalLegend=legend.text;
                 bool resize=legendWidth!=Screen.width||legendHeight!=Screen.height;

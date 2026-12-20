@@ -225,6 +225,13 @@ try {
         ($details.Operand -notcontains 'ModeFill') -and ($details.Operand.Name -contains 'MakeButton')) 'Host slot is a plain label, mode uses a single face, and enter uses a focusable T17Button'
     $linkCols=($panel.Methods | Where-Object Name -eq 'LinkColumns').Body.Instructions.Operand.Name
     $linkEnter=($panel.Methods | Where-Object Name -eq 'LinkEnter').Body.Instructions.Operand.Name
+    $manualSave=($panel.Methods | Where-Object Name -eq 'ChooseLocalSave').Body.Instructions
+    $manualOpen=$manualSave | Where-Object { $_.Operand.Name -eq 'OpenSlots' }
+    Assert-BrowserCheck (($details.Operand.Name -contains 'ChooseLocalSave') -and
+        ($manualOpen.Previous.Previous.OpCode.Name -eq 'ldc.i4.0') -and
+        ($manualSave.Operand.Name -notcontains 'BeginPreparation')) 'Host choose-save button opens the manual picker without launching'
+    Assert-BrowserCheck (($linkCols -contains 'chooseSaveButton') -and ($linkEnter -contains 'chooseSaveButton') -and
+        ($linkEnter -contains 'set_selectOnRight')) 'Host can navigate from the card to choose save and then confirm'
     Assert-BrowserCheck (($linkEnter -contains 'FavoriteNavigationTarget') -and ($linkEnter -notcontains 'modeButton')) 'Enter up returns to the secondary navigation row'
     Assert-BrowserCheck (($linkCols -contains 'enterButton') -and ($linkCols -contains 'NextRowIndex') -and ($linkEnter -contains 'set_selectOnLeft') -and
         ($linkEnter -contains 'set_selectOnUp')) 'Card grid navigates down across partial rows, right to the enter button, and back to the current card'
@@ -571,6 +578,15 @@ $decode = $plugin.GetType('LevelBrowser.Browser',$true).GetMethod('DecodeCards',
 $stepTab=$plugin.GetType('LevelBrowser.Browser').GetMethod('StepTab',$flags)
 $tabState=$plugin.GetType('LevelBrowser.Browser').GetMethod('ResolveTab',$flags)
 $wall=$plugin.GetType('LevelBrowser.Browser+NativePanel')
+$showSaveAction=$wall.GetMethod('ShowSaveAction',$flags)
+foreach ($guest in $true,$false) {
+    foreach ($preparing in $true,$false) {
+        foreach ($hasLevel in $true,$false) {
+            $split=$showSaveAction.Invoke($null,@($guest,$preparing,$hasLevel))
+            Assert-BrowserCheck ($split -eq (!$guest -and !$preparing -and $hasLevel)) "Split host actions guest=$guest preparing=$preparing level=$hasLevel"
+        }
+    }
+}
 $fitLegend=$wall.GetMethod('LegendFit',$flags)
 foreach ($case in @(@(720,0,1),@(845,0,1),@(1020,175,1),@(1600,755,1),@(2000,755,0.8))) {
     $fit=$fitLegend.Invoke($null,@([single]$case[0],[single]845,[single]1600))

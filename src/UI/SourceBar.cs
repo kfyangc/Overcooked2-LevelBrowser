@@ -26,12 +26,12 @@ namespace LevelBrowser
 
             bool headerFocused;
             T17Button Tab(Transform parent,string name,string label,float x,float y,float width,
-                bool primary,Func<bool> active,Action click,bool inline=false)
+                bool primary,Func<bool> active,Action click,bool inline=false,float height=0,float radius=0)
             {
                 var button=MakeButton(parent,name,click);
-                float h=primary?57:54;
+                float h=height>0?height:primary?57:54;
                 Place(button.transform,x,y,width,h);
-                var face=Face(button,width,h,primary?28:13,Ice,Ice,Deep);
+                var face=Face(button,width,h,radius>0?radius:primary?28:13,Ice,Ice,Deep);
                 var shadow=button.transform.Find("Depth").GetComponent<PanelGraphic>();
                 var title=Require<T17Text>(button.transform,"Title");
                 Configure(title,24);
@@ -136,15 +136,21 @@ namespace LevelBrowser
             void LinkEnter()
             {
                 if (!enterButton) return;
+                bool split=chooseSaveButton.gameObject.activeSelf;
+                var up=Diy?searchButton:FavoriteNavigationTarget();
+                if (split)
+                    chooseSaveButton.navigation=new Navigation {
+                        mode=Navigation.Mode.Explicit,selectOnLeft=CurrentCard,
+                        selectOnRight=enterFocusable?enterButton:null,selectOnUp=up
+                    };
                 if (!enterFocusable)
                 {
                     enterButton.navigation=new Navigation { mode=Navigation.Mode.None };
                     return;
                 }
-                var up=Diy?searchButton:FavoriteNavigationTarget();
                 enterButton.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,
-                    selectOnLeft=CurrentCard,
+                    selectOnLeft=split?chooseSaveButton:CurrentCard,
                     selectOnUp=up
                 };
             }

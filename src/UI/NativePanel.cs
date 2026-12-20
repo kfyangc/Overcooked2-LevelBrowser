@@ -111,7 +111,8 @@ namespace LevelBrowser
             const float PhotoWidth=CardWidth-16, PhotoHeight=170;
             const float GridWidth=4*CardWidth+3*16, WallHeight=VisibleRows*Pitch-16;
             PanelGraphic enterFace,enterDepth,scoreFrame,scoreDepth,scoreDivider;
-            T17Button enterButton;
+            T17Button enterButton,chooseSaveButton;
+            const float ActionWidth=AsideWidth-40, SaveWidth=148, ActionGap=12;
             bool enterBlocked,enterFocusable;
             int highlighted=-1;
 
@@ -428,14 +429,15 @@ namespace LevelBrowser
                     }
                 }
                 CreateSaveStrip(t);
-                const float enterWidth=AsideWidth-40;
+                chooseSaveButton=Tab(t,"ChooseSave",Words.Get(Word.ChooseSave),20,WallHeight-101,SaveWidth,
+                    true,()=>false,ChooseLocalSave,height:72,radius:17);
+                chooseSaveButton.gameObject.SetActive(false);
                 enterButton=MakeButton(t,"Enter",Confirm);
-                Place(enterButton.transform,20,WallHeight-101,enterWidth,72);
-                enterFace=Face(enterButton,enterWidth,72,17,Rgb(0x3284ad),Deep,Rgb(0x17557d));
+                enterFace=Face(enterButton,ActionWidth,72,17,Rgb(0x3284ad),Deep,Rgb(0x17557d));
                 enterDepth=enterButton.transform.Find("Depth").GetComponent<PanelGraphic>();
                 enterTitle=Require<T17Text>(enterButton.transform,"Title");
                 Configure(enterTitle,32);
-                Place(enterTitle.transform,12,0,enterWidth-24,72);
+                LayoutEnter(false);
                 enterTitle.color=Color.white;
                 bool enterHover=false;
                 enterButton.OnButtonPointerEnter+=_=>enterHover=true;
@@ -448,6 +450,16 @@ namespace LevelBrowser
                 CreateChefButton(surface);
                 modeTitle=ActionButton(surface,"Mode",1562,77,274,()=>{if (browser.GuestView) browser.ToggleFollow(); else browser.CycleMode();},()=>modeEnabled);
                 modeButton=ButtonOf(modeTitle).GetComponent<T17Button>();
+            }
+
+            void LayoutEnter(bool split)
+            {
+                float offset=split?SaveWidth+ActionGap:0;
+                float width=ActionWidth-offset;
+                Place(enterButton.transform,20+offset,WallHeight-101,width,72);
+                Place(enterFace.transform,0,0,width,72);
+                Place(enterDepth.transform,0,5,width,72);
+                Place(enterTitle.transform,12,0,width-24,72);
             }
 
             void PaintEnterButton(bool hover)
@@ -772,7 +784,8 @@ namespace LevelBrowser
             {
                 LinkSources();
                 var up=Diy?searchButton:FavoriteNavigationTarget();
-                var right=enterFocusable?enterButton:browser.TeamPage?clearTeam:null;
+                var right=chooseSaveButton.gameObject.activeSelf?chooseSaveButton:
+                    enterFocusable?enterButton:browser.TeamPage?clearTeam:null;
                 for(int i=0;i<levels.Count;i++)
                 {
                     int down=NextRowIndex(i,levels.Count,Columns);

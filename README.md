@@ -45,6 +45,8 @@ To search, select the DIY search field or click it, type a query and press Enter
 
 ## Saves & Game Modes
 
+With a level selected, hosts can use **Choose save** to change slots and return to that level. **Select** starts the level, prompting for a save first if needed.
+
 Each device confirms its own save slot the first time it plays a campaign in a lobby. Local players share a save. Each official campaign has its own slots, while all DIY sets share three slots. Changing slots requires a new confirmation. An empty slot is created only when the game starts loading the level.
 
 The host chooses Normal, Practice or Survival. Unsupported DIY kitchens use Normal. Official progression stays in the game's saves. DIYLevel handles custom levels and their regular scores.
