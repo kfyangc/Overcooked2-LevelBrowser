@@ -305,7 +305,7 @@ try {
         (($panel.Methods | Where-Object Name -eq 'DismissPrompt').Body.Instructions.Operand.Name -notcontains 'randomAutoStart')) 'Only applying the range saves the toggle'
     Assert-BrowserCheck (($drawCalls -join ' ') -match 'get_GuestView .*get_Host .*Draw .*GoToKitchen .*get_Target .*Confirm' -and
         $drawCalls -notcontains 'LaunchPrepared') 'Random host start resolves the chosen card then uses normal confirmation'
-    Assert-BrowserCheck ($rangeCalls -contains 'Selected' -and $rangeCalls -contains 'DismissPrompt' -and
+    Assert-BrowserCheck ($rangeCalls -contains 'set_Selected' -and $rangeCalls -contains 'DismissPrompt' -and
         $rangeCalls -notcontains 'Confirm' -and $rangeCalls -notcontains 'DrawKitchen') 'Applying a random range never launches a level'
     Assert-BrowserCheck ($searchNav -contains 'bannerAction' -and $searchNav -contains 'rangeButton') 'DIY navigation reaches both random controls'
     $listCalls=($panel.Methods | Where-Object Name -eq 'CollectionList').Body.Instructions.Operand.Name
@@ -400,6 +400,9 @@ try {
         ($settingsPaint -notcontains 'settingsAutoStart') -and ($rangeLayout -contains 'RandomAutoStart')) 'Auto-start appears only in random range within the browser'
     $loadSettings=($panel.Methods | Where-Object Name -eq 'OpenSettings').Body.Instructions.Operand.Name
     $saveSettings=($panel.Methods | Where-Object Name -eq 'ApplySettings').Body.Instructions.Operand.Name
+    $startup=($browser.Methods | Where-Object Name -eq 'Awake').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($startup -contains 'BindRange') -and ($rangeCalls -contains 'set_Selected') -and
+        ($saveSettings -contains 'set_Selected') -and ($dismiss -notcontains 'set_Selected')) 'Random range loads at startup and saves only on confirmation'
     $refreshPrompt=($panel.Methods | Where-Object Name -eq 'RefreshPrompt').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($buildPanel -contains 'CreateSettingsButton') -and
         ($gear.Operand.Name -contains 'OpenSettings') -and ($gear.Operand -contains 'Gear') -and
@@ -1243,9 +1246,9 @@ $randomType=$plugin.GetType('LevelBrowser.RandomPool',$true)
 $randomPool=[Activator]::CreateInstance($randomType,$true)
 $candidates=$randomType.GetMethod('Candidates',$flags)
 $draw=$randomType.GetMethod('Draw',$flags)
-$selection=$randomType.GetField('Selected',$flags)
+$selection=$randomType.GetProperty('Selected',$flags)
 $peers=[Activator]::CreateInstance($candidates.GetParameters()[2].ParameterType)
-$chosen=[Activator]::CreateInstance($selection.FieldType)
+$chosen=[Activator]::CreateInstance($selection.PropertyType)
 $officialCandidates=$randomType.GetMethod('OfficialCandidates',$flags)
 $officialPacks=[Activator]::CreateInstance($officialCandidates.GetParameters()[0].ParameterType)
 $poolLevelType=$level.GetType()
@@ -1266,7 +1269,7 @@ foreach ($dlc in -2,-1,2,5,9) {
 $playable=[Predicate[object]]{param($k) $poolLevelType.GetField('Index',$flags).GetValue($k) -ne 2}
 $noOfficial=$officialCandidates.Invoke($null,@($officialPacks,$null,$playable))
 Assert-BrowserCheck ($noOfficial.Count -eq 0) 'Official kitchens are opt-in by default'
-$officialChoice=[Activator]::CreateInstance($selection.FieldType)
+$officialChoice=[Activator]::CreateInstance($selection.PropertyType)
 [void]$officialChoice.Add('official:-1')
 $storyOnly=$officialCandidates.Invoke($null,@($officialPacks,$officialChoice,$playable))
 Assert-BrowserCheck (($storyOnly -join ',') -eq '-1:1') 'Story excludes DLC, cutscenes and locked kitchens'
@@ -1720,11 +1723,27 @@ try {
     $skipEntry = & $invokeBind $bindBool 'SkipExitConfirmation' $false 'SkipExitConfirmationName' 'SkipExitConfirmationDesc' 20
     $autoEntry = & $invokeBind $bindBool 'RandomAutoStart' $true 'RandomAutoStartName' 'RandomAutoStartDesc' 15
     $autoEntry.Value=$false
+    $bindRange=$randomType.GetMethod('BindRange',$flags)
+    $bindRange.Invoke($randomPool,(,$tempCfg.PSObject.BaseObject))
+    $rangeEntry=$randomType.GetField('rangeConfig',$flags).GetValue($randomPool)
+    Assert-BrowserCheck ($null -eq $selection.GetValue($randomPool) -and
+        $rangeEntry.Description.Tags[0].Browsable -eq $false) 'Random range defaults to all DIY only and stays hidden in config managers'
+    $mixedRange=[Activator]::CreateInstance($selection.PropertyType)
+    foreach ($key in 'official:-1','official:2','diy:YWJjZA==') { [void]$mixedRange.Add($key) }
+    $selection.SetValue($randomPool,$mixedRange)
     $tempCfg.Save()
     $reloaded=[BepInEx.Configuration.ConfigFile]::new($tempCfgPath,$false)
     $autoReloaded=$bindBool.Invoke($cfgObj,@($reloaded.PSObject.BaseObject,'Browser','RandomAutoStart',$true,$groupBrowser,
         [Enum]::Parse($entryTextType,'RandomAutoStartName'),[Enum]::Parse($entryTextType,'RandomAutoStartDesc'),15,$null,$null))
     Assert-BrowserCheck ($autoReloaded.Value -eq $false) 'Disabled random auto-start survives config reload'
+    $loadedPool=[Activator]::CreateInstance($randomType,$true)
+    $bindRange.Invoke($loadedPool,(,$reloaded.PSObject.BaseObject))
+    Assert-BrowserCheck ($mixedRange.SetEquals($selection.GetValue($loadedPool))) 'Random range restores story, DLC and DIY keys from disk'
+    $selection.SetValue($loadedPool,$null)
+    $reloaded.Save()
+    $resetCfg=[BepInEx.Configuration.ConfigFile]::new($tempCfgPath,$false)
+    $bindRange.Invoke($loadedPool,(,$resetCfg.PSObject.BaseObject))
+    Assert-BrowserCheck ($null -eq $selection.GetValue($loadedPool)) 'Random range reset survives restart and follows newly installed DIY sets'
     $starsEntry = & $invokeBind $bindBool 'EarlyFourStars' $false 'EarlyFourStarsName' 'EarlyFourStarsDesc' 10
     $translations = $cfgType.GetMethod('BuildModSettingsTranslations',$flags).Invoke($cfgObj,$null)
     $expectedKeys = @(

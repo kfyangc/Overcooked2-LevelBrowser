@@ -43,7 +43,7 @@ Move up from the first row to reach the filters and tabs. Moving between tabs sw
 
 To search, select the DIY search field or click it, type a query and press Enter. Open a matching set to see the matching levels. Click **×** to see the entire set. Going back restores the outer search.
 
-Solo players and hosts can use **Start random level** below the upper-left title. In the gear menu, open **Level pool** → **Official levels** to select Story Mode and individual owned DLC packs. Official packs start unchecked and local DIY sets start checked. **Select all** and **Clear all** affect only the current tab. Clear the DIY tab for an official-only pool. Your selection lasts until the game restarts.
+Solo players and hosts can use **Start random level** below the upper-left title. In the gear menu, open **Level pool** → **Official levels** to select Story Mode and individual owned DLC packs. Official packs start unchecked and local DIY sets start checked. **Select all** and **Clear all** affect only the current tab. Clear the DIY tab for an official-only pool. Confirmed selections are saved locally and persist across restarts.
 
 Each eligible kitchen has an equal chance, excluding the previous draw when alternatives exist. Official kitchens must be playable with the previewed save and current player count. Throne rooms are excluded. Drawing clears the search and by default follows the usual start flow, including any save or version prompts. Missing or syncing DIY kitchens are excluded, and unreported catalogs do not restrict the draw.
 

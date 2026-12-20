@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BepInEx.Configuration;
 using static LevelBrowser.DiyLibrary;
 
 namespace LevelBrowser
@@ -8,8 +9,30 @@ namespace LevelBrowser
     {
         readonly Random random=new Random();
         string lastDraw;
-        // Null includes all installed DIY collections and no official packs.
-        internal HashSet<string> Selected;
+        ConfigEntry<string> rangeConfig;
+        HashSet<string> selected;
+
+        // An empty setting follows all installed DIY collections and no official packs.
+        internal void BindRange(ConfigFile config)
+        {
+            rangeConfig=config.Bind(ConfigSettings.BrowserSection,"RandomRange","",
+                new ConfigDescription("Random level pool keys. Empty selects all DIY sets only.",null,ConfigSettings.HiddenTag));
+            var keys=rangeConfig.Value.Split(new[]{','},StringSplitOptions.RemoveEmptyEntries);
+            selected=keys.Length==0?null:new HashSet<string>(keys);
+        }
+
+        internal HashSet<string> Selected
+        {
+            get => selected;
+            set
+            {
+                selected=value;
+                if (rangeConfig==null) return;
+                var keys=value==null?new string[0]:new List<string>(value).ToArray();
+                Array.Sort(keys,StringComparer.Ordinal);
+                rangeConfig.Value=string.Join(",",keys);
+            }
+        }
 
         internal static string OfficialKey(Pack pack) => "official:"+pack.Id;
 

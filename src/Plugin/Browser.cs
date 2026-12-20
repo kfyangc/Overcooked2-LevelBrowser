@@ -89,6 +89,7 @@ namespace LevelBrowser
             storyEntryAtTop.SettingChanged += OnStoryEntrySettingChanged;
             configSettings.TryConnectModSettings();
             InitFavorites();
+            randomPool.BindRange(Config);
             hooks.PatchAll(typeof(Browser).Assembly);
             DiyModes.Install(hooks, diyDispatch, msg => Logger.LogInfo(msg), (context, error) => Logger.LogWarning("[" + context + "] " + error));
             Logger.LogInfo("[DiyModes] Installed available=" + DiyModes.Available + " sync=" + DiyModeSync.Available);
