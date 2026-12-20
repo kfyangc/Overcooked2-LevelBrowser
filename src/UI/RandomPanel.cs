@@ -23,20 +23,23 @@ namespace LevelBrowser
             bool draftAutoStart;
             int rangePage;
 
-            void CreateRandomActions(Transform bar)
+            void CreateRandomActions()
             {
-                randomButton=Tab(bar,"Random",Words.Get(Word.RandomLevel),524,0,215,true,()=>true,DrawKitchen);
+                var bar=bannerTitle.transform.parent;
+                randomButton=Tab(bar,"Random",Words.Get(Word.RandomLevel),136,52,BannerActionWidth,
+                    true,()=>true,DrawKitchen,height:39,radius:16);
                 randomTitle=Require<T17Text>(randomButton.transform,"Title");
-                rangeButton=Tab(bar,"Range",Words.Get(Word.RandomRange),751,0,265,true,()=>false,()=>OpenRange(false));
+                rangeButton=Tab(diyBar.transform,"Range","",751,0,265,true,()=>false,()=>OpenRange(false));
             }
 
             void RefreshRandomActions()
             {
-                randomButton.gameObject.SetActive(!browser.GuestView);
-                rangeButton.gameObject.SetActive(!browser.GuestView);
-                Place(summary.transform,10,0,browser.GuestView?SearchX-Left-30:500,55);
-                string suffix=browser.randomPool.Selected==null?Words.Get(Word.All):browser.randomPool.Selected.Count.ToString();
-                Label(Require<T17Text>(rangeButton.transform,"Title"),Words.Get(Word.RandomRange)+" · "+suffix);
+                bool show=Diy&&!browser.GuestView;
+                randomButton.gameObject.SetActive(show);
+                rangeButton.gameObject.SetActive(show);
+                LayoutBanner(show);
+                Place(summary.transform,10,0,show?720:SearchX-Left-30,55);
+                Label(Require<T17Text>(rangeButton.transform,"Title"),RangeCaption(browser.randomPool.Selected));
             }
 
             void DrawKitchen()
@@ -89,9 +92,12 @@ namespace LevelBrowser
 
             void OpenRange(bool noMatch)
             {
-                if (!Diy||browser.GuestView||!Host||browser.Frozen) return;
+                bool nested=activePrompt==settingsPrompt&&PromptOpen;
+                if (!nested&&(!Diy||browser.GuestView||!Host||browser.Frozen)) return;
+                if (library==null) { browser.diyCatalog=new DiyLibrary(); library.Refresh(); }
                 if (!rangePrompt) CreateRandomPrompt(diyBar.transform.parent);
-                draftAutoStart=browser.randomAutoStart.Value;
+                draftAutoStart=nested?settingsAutoStart:browser.randomAutoStart.Value;
+                var selected=nested?settingsRange:browser.randomPool.Selected;
                 PaintAutoStart();
                 rangeSets.Clear();
                 draft.Clear();
@@ -100,13 +106,15 @@ namespace LevelBrowser
                 {
                     if (!seen.Add(set.PinKey)) continue;
                     rangeSets.Add(set);
-                    if (browser.randomPool.Selected==null||browser.randomPool.Selected.Contains(set.PinKey))
+                    if (selected==null||selected.Contains(set.PinKey))
                         draft.Add(set.PinKey);
                 }
                 PinnedFirst(rangeSets,browser.collectionPins);
                 rangePage=0;
                 RefreshRange();
                 if (noMatch) Label(rangeStatus,Words.Get(Word.NoRandomLevel));
+                rangeFromSettings=nested;
+                if (nested) settingsPrompt.SetActive(false);
                 ShowPrompt(rangePrompt,rangeSets.Count==0?cancelRange:rangeRows[0]);
             }
 
@@ -133,8 +141,16 @@ namespace LevelBrowser
             void ApplyRange()
             {
                 if (draft.Count==0) { Label(rangeStatus,Words.Get(Word.EmptyRange)); return; }
+                var selected=draft.Count==rangeSets.Count?null:new HashSet<string>(draft);
+                if (rangeFromSettings)
+                {
+                    settingsAutoStart=draftAutoStart;
+                    settingsRange=selected;
+                    DismissPrompt();
+                    return;
+                }
                 browser.randomAutoStart.Value=draftAutoStart;
-                browser.randomPool.Selected=draft.Count==rangeSets.Count?null:new HashSet<string>(draft);
+                browser.randomPool.Selected=selected;
                 RefreshRandomActions();
                 DismissPrompt();
                 if (!InputBlocked) Owner.CachedEventSystem.SetSelectedGameObject(randomButton.gameObject);

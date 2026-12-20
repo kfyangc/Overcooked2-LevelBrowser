@@ -260,6 +260,7 @@ namespace LevelBrowser
                 LinkOptions(slotOptions,false);
                 LinkOptions(clearOptions,true);
                 if (PromptOpen&&activePrompt==rangePrompt) RefreshRange();
+                if (PromptOpen&&activePrompt==settingsPrompt) LinkSettings();
                 if (PromptOpen) events.SetSelectedGameObject(promptFocus.gameObject);
                 else if (!rebuilding)
                 {

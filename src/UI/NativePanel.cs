@@ -174,10 +174,11 @@ namespace LevelBrowser
                 Box(t,"Hat",74,29,39,39,20,Color.white);
                 Box(t,"Seam",48,65,50,4,2,Rgb(0x35acca));
                 bool guest=browser.GuestView;
-                var title=TextAt(t,136,4,bannerWidth-166,guest?49:90,guest?38:52,bannerText);
-                title.alignment=TextAnchor.MiddleLeft;
-                title.color=Color.white;
-                if (guest) CreateGuestHide(t,bannerWidth-166);
+                bannerTitle=TextAt(t,136,4,200,90,52,bannerText);
+                bannerTitle.alignment=TextAnchor.MiddleLeft;
+                bannerTitle.color=Color.white;
+                LayoutBanner(false);
+                if (guest) CreateGuestHide(t,BannerActionWidth);
                 BindLegend(board);
                 return board;
             }
@@ -323,6 +324,7 @@ namespace LevelBrowser
                 Menu.NavigateOnUICancel.m_DoThisOnUICancel = new UnityEvent();
                 Menu.NavigateOnUICancel.m_DoThisOnUICancel.AddListener(() => Guard(Back));
 
+                CreateSettingsButton();
                 CreateGroups(board);
                 CreateLevels(false);
                 CreateDetails(board);
@@ -571,7 +573,7 @@ namespace LevelBrowser
                         if (button.transform.IsChildOf(activePrompt.transform)) Guard(click,true);
                         return;
                     }
-                    if (button==chefButton) { PersonalAction(click); return; }
+                    if (button==chefButton||button==settingsButton) { PersonalAction(click); return; }
                     if (button==enterButton&&browser.watching) { BrowseFromEnter(); return; }
                     if (browser.watching&&(button==CurrentCard||button==modeButton||!CurrentCard))
                         PersonalAction(()=>{
@@ -789,7 +791,9 @@ namespace LevelBrowser
                 for(int i=0;i<levels.Count;i++)
                 {
                     int down=NextRowIndex(i,levels.Count,Columns);
-                    levels[i].navigation=browser.watching?new Navigation {mode=Navigation.Mode.None}:new Navigation {
+                    levels[i].navigation=browser.watching?new Navigation {
+                        mode=Navigation.Mode.Explicit,selectOnUp=settingsButton
+                    }:new Navigation {
                         mode=Navigation.Mode.Explicit,
                         selectOnUp=i>=Columns?levels[i-Columns]:up,
                         selectOnDown=down>=0?levels[down]:null,

@@ -368,6 +368,22 @@ try {
         Assert-BrowserCheck ($links -contains "set_selectOn$direction") "Dialog options link $direction within their own group"
     }
     $dismiss=($panel.Methods | Where-Object Name -eq 'DismissPrompt').Body.Instructions.Operand.Name
+    $buildPanel=($panel.Methods | Where-Object Name -eq 'Build').Body.Instructions.Operand.Name
+    $gear=($panel.Methods | Where-Object Name -eq 'CreateSettingsButton').Body.Instructions
+    $loadSettings=($panel.Methods | Where-Object Name -eq 'OpenSettings').Body.Instructions.Operand.Name
+    $saveSettings=($panel.Methods | Where-Object Name -eq 'ApplySettings').Body.Instructions.Operand.Name
+    $refreshPrompt=($panel.Methods | Where-Object Name -eq 'RefreshPrompt').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($buildPanel -contains 'CreateSettingsButton') -and
+        ($gear.Operand.Name -contains 'OpenSettings') -and ($gear.Operand -contains 'Gear') -and
+        ($gear.Operand -contains [single]84) -and ($loadSettings -notcontains 'get_Host') -and
+        ($loadSettings -notcontains 'get_GuestView')) 'Full-height settings gear is available to hosts and guests independently of DIYLevel'
+    foreach ($key in 'initialFocus','storyEntryAtTop','skipExitConfirmation','randomAutoStart','earlyFourStars','randomPool') {
+        Assert-BrowserCheck (($loadSettings -contains $key) -and ($saveSettings -contains $key) -and
+            ($dismiss -notcontains $key)) "Settings load and apply $key locally without committing on cancel"
+    }
+    Assert-BrowserCheck (($dismiss -contains 'rangeFromSettings') -and ($dismiss -contains 'ShowSettings') -and
+        ($refreshPrompt -contains 'settingsPrompt') -and ($refreshPrompt -contains 'rangePrompt') -and
+        ($refreshPrompt -contains 'guestRequest') -and ($refreshPrompt -contains 'DismissPrompt')) 'Nested range returns to settings and both yield to a guest save request'
     Assert-BrowserCheck (($dismiss -contains 'FocusCard') -and ($dismiss -notcontains 'Approve') -and
         ($dismiss -notcontains 'BeginPreparation')) 'Cancel restores card focus without committing or starting'
     $openSlots=($panel.Methods | Where-Object Name -eq 'OpenSlots').Body.Instructions.Operand.Name

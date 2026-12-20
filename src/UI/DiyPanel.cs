@@ -46,7 +46,7 @@ namespace LevelBrowser
                 var t=diyBar.transform;
                 summary=TextAt(t,10,0,SearchX-Left-30,55,25);
                 summary.alignment=TextAnchor.MiddleLeft;
-                CreateRandomActions(t);
+                CreateRandomActions();
                 CreateDiySearch(board);
                 CreateVersionTable(heading.transform.parent);
                 var receiver=new GameObject("ThumbnailReceiver",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));
@@ -131,7 +131,7 @@ namespace LevelBrowser
             {
                 searchAt=float.PositiveInfinity;
                 Diy=value;
-                if (value) RefreshRandomActions();
+                RefreshRandomActions();
                 diyBar.SetActive(value);
                 search.gameObject.SetActive(value);
                 searchButton.gameObject.SetActive(value);

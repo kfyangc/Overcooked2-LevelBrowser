@@ -8,7 +8,7 @@ namespace LevelBrowser
     // texture copies or per-kitchen material instances are needed.
     internal sealed class PanelGraphic : MaskableGraphic
     {
-        internal enum Shape { Box, Star, Heart, Search }
+        internal enum Shape { Box, Star, Heart, Search, Gear }
         internal Shape shape;
         internal float radius;
         Color bottom;
@@ -37,6 +37,7 @@ namespace LevelBrowser
             Rect box=rectTransform.rect;
             if (box.width<=0 || box.height<=0) return;
             if (shape==Shape.Search) { Magnifier(mesh,box); return; }
+            if (shape==Shape.Gear) { Gear(mesh,box); return; }
             var uv=new Vector4(0,0,1,1);
             if (sprite)
             {
@@ -96,6 +97,34 @@ namespace LevelBrowser
                 mesh.AddTriangle(0,to,from);
                 mesh.AddTriangle(from,to,to+1);
                 mesh.AddTriangle(from,to+1,from+1);
+            }
+        }
+
+        // Eight teeth and an open hub, independent of the current language's font.
+        void Gear(VertexHelper mesh,Rect box)
+        {
+            const int steps=64;
+            float radius=Mathf.Min(box.width,box.height)*.5f;
+            Color edge=color;
+            edge.a=0;
+            for (int i=0;i<=steps;i++)
+            {
+                float angle=i*2*Mathf.PI/steps;
+                var dir=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
+                int tooth=Mathf.Min(i%8,8-i%8);
+                float outer=radius*(tooth<=1?1f:.76f);
+                float inner=radius*.35f;
+                mesh.AddVert(box.center+dir*(outer+1),edge,Vector2.zero);
+                mesh.AddVert(box.center+dir*outer,color,Vector2.zero);
+                mesh.AddVert(box.center+dir*inner,color,Vector2.zero);
+                mesh.AddVert(box.center+dir*(inner-1),edge,Vector2.zero);
+                if (i==0) continue;
+                for (int j=0;j<3;j++)
+                {
+                    int k=4*i+j;
+                    mesh.AddTriangle(k-4,k-3,k);
+                    mesh.AddTriangle(k,k-3,k+1);
+                }
             }
         }
 

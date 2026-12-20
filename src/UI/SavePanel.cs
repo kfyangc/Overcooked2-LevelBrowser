@@ -59,7 +59,7 @@ namespace LevelBrowser
 
             void RestoreFollowFocus(T17Button target)
             {
-                if (interrupted||Selected==target.gameObject) return;
+                if (interrupted||Selected==target.gameObject||Selected==settingsButton.gameObject) return;
                 // Mouse motion clears native selection. The queued setter would
                 // replay T17Button's navigation sound on every LateUpdate.
                 var events=Owner.CachedEventSystem;
@@ -84,6 +84,7 @@ namespace LevelBrowser
                     search.DeactivateInputField();
                     return;
                 }
+                if (Selected==settingsButton.gameObject) { FocusCard(); return; }
                 if (browser.watching) { HideGuest(); return; }
                 if (browser.preparing)
                 {

@@ -43,7 +43,7 @@ Move up from the first row to reach the filters and tabs. Moving between tabs sw
 
 To search, select the DIY search field or click it, type a query and press Enter. Open a matching set to see the matching levels. Click **×** to see the entire set. Going back restores the outer search.
 
-Solo players and hosts can use **Start random level** beside the DIY search box. **Level pool** lets you select one or more sets. All local sets are included by default. Confirming the pool saves it until the game restarts without starting a level.
+Solo players and hosts can use **Start random level** below the upper-left title on the DIY page. **Level pool** lets you select one or more sets. All local sets are included by default. Confirming the pool saves it until the game restarts without starting a level.
 
 Each eligible kitchen has an equal chance, excluding the previous draw when alternatives exist. Drawing clears the search and by default follows the usual start flow, including any save or version prompts. Known missing kitchens are excluded, pending catalogs block the draw, and unreported catalogs do not restrict it.
 
@@ -72,6 +72,8 @@ Use the same LevelBrowser version for shared browsing, recommendations and indep
 - **Players without LevelBrowser** use the game's save selection. Their current scores appear only after the game synchronizes them. Mixed lobbies retain the world map. Solo and fully modded sessions can skip it after a regular round once saving is confirmed.
 
 ## Configuration
+
+Use the gear on the upper-left title panel to change your local settings, including while following a host. Confirm to save or cancel to discard changes. With DIYLevel installed, you can also edit your level pool here. A guest's choices do not change the host's settings or pool.
 
 Edit `[Browser]` in `BepInEx/config/oc2.levelbrowser.cfg`. The `InitialFocus` setting applies when opening the browser from the main menu. Returning from a level or following a host preserves the relevant selection.
 

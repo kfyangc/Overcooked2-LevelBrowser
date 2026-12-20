@@ -158,10 +158,15 @@ namespace LevelBrowser
             void LinkSources()
             {
                 var down=Diy?DiyNavigationTarget():FavoriteNavigationTarget();
+                settingsButton.navigation=new Navigation {
+                    mode=Navigation.Mode.Explicit,selectOnRight=sources[0],
+                    selectOnLeft=Diy&&!browser.GuestView?randomButton:null,
+                    selectOnDown=browser.watching?CurrentCard:down
+                };
                 for(int i=0;i<sources.Count;i++)
                     sources[i].navigation=new Navigation {
                         mode=Navigation.Mode.Explicit,
-                        selectOnLeft=i>0?sources[i-1]:null,
+                        selectOnLeft=i>0?sources[i-1]:settingsButton,
                         selectOnRight=i+1<sources.Count?sources[i+1]:null,
                         selectOnDown=down
                     };
@@ -185,8 +190,8 @@ namespace LevelBrowser
                 if (random)
                 {
                     randomButton.navigation=new Navigation {
-                        mode=Navigation.Mode.Explicit,selectOnLeft=diyButton,selectOnRight=rangeButton,
-                        selectOnUp=diyButton,selectOnDown=down
+                        mode=Navigation.Mode.Explicit,selectOnRight=settingsButton,
+                        selectOnUp=diyButton,selectOnDown=rangeButton
                     };
                     rangeButton.navigation=new Navigation {
                         mode=Navigation.Mode.Explicit,selectOnLeft=randomButton,selectOnRight=searchButton,

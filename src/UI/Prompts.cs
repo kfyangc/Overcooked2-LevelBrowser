@@ -94,6 +94,12 @@ namespace LevelBrowser
             {
                 if (!PromptOpen) return;
                 activePrompt.SetActive(false);
+                if (rangeFromSettings&&activePrompt==rangePrompt)
+                {
+                    rangeFromSettings=false;
+                    ShowSettings(settingsRangeButton);
+                    return;
+                }
                 activePrompt=null;
                 promptFocus=null;
                 slotKey=null;
@@ -105,6 +111,12 @@ namespace LevelBrowser
 
             void RefreshPrompt(Level level)
             {
+                if (browser.guestRequest!=null&&(activePrompt==settingsPrompt||activePrompt==rangePrompt))
+                {
+                    rangeFromSettings=false;
+                    DismissPrompt();
+                    return;
+                }
                 if (ChoosingSlot&&(level?.Key!=slotKey||
                     automaticRequest!=null&&automaticRequest!=browser.guestRequest))
                 {
