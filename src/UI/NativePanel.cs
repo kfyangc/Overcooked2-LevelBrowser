@@ -43,6 +43,7 @@ namespace LevelBrowser
 
         void DestroyPanel()
         {
+            ClearGuestReturn();
             panel?.HideLaunchWait();
             panel?.ReleaseLegend();
             panel?.CancelPreview();
@@ -58,7 +59,7 @@ namespace LevelBrowser
             panelError = "LevelBrowser " + DisplayVersion + "  " + context + "\n" +
                 error.GetType().Name + ": " + error.Message + "\nBepInEx/LogOutput.log";
             errorUntil = Time.unscaledTime + 12;
-            freeBrowse=canBrowse=watching=false;
+            previewGuest=freeBrowse=canBrowse=watching=false;
             try { Close(); }
             catch (Exception cleanup) { Logger.LogError("[NativePanel] Close\n" + cleanup); }
             finally { DestroyPanel(); }
@@ -66,6 +67,7 @@ namespace LevelBrowser
 
         void LateUpdate()
         {
+            if (guestReturn) guestReturn.gameObject.SetActive(CanReturnToBrowser());
             if (waitMask&&!waitMask.gameObject.activeInHierarchy) ClearWaitMask();
             panel?.UpdateLaunchWait(mapLaunching || waitMask || (masked && masked.gameObject.activeInHierarchy));
             if (!visible || panel == null) return;
@@ -170,9 +172,11 @@ namespace LevelBrowser
                 Box(t,"Hat",50,16,46,47,23,Color.white);
                 Box(t,"Hat",74,29,39,39,20,Color.white);
                 Box(t,"Seam",48,65,50,4,2,Rgb(0x35acca));
-                var title=TextAt(t,136,4,bannerWidth-166,90,52,bannerText);
+                bool guest=browser.GuestView;
+                var title=TextAt(t,136,4,bannerWidth-166,guest?49:90,guest?38:52,bannerText);
                 title.alignment=TextAnchor.MiddleLeft;
                 title.color=Color.white;
+                if (guest) CreateGuestHide(t,bannerWidth-166);
                 BindLegend(board);
                 return board;
             }

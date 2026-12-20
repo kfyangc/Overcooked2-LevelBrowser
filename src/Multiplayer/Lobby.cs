@@ -69,7 +69,9 @@ namespace LevelBrowser
 
         void LeaveView()
         {
-            if (GuestView) Close();
+            previewGuest=false;
+            ClearGuestReturn();
+            if (GuestView&&visible) Close();
             freeBrowse=canBrowse=false;
             watching = false;
             guestRequest=null;
@@ -112,25 +114,18 @@ namespace LevelBrowser
                     if (preparing) SyncPlan();
                     return;
                 }
-                Publish(CapabilityKey, PlanCapability, ref sentCapability);
                 Publish(PrereqKey, DiyLibrary.EncodeLocalVersions(DiyLibrary.LocalVersions(DisplayVersion)), ref sentPrereq);
                 var owner = SteamMatchmaking.GetLobbyOwner(id);
                 if (Host)
                 {
                     if (GuestView) LeaveView();
                     Publish(BrowseKey,visible&&Owner&&panel!=null?((int)EffectiveMode(Target)).ToString():"",ref sentBrowse);
-                    string view = "";
-                    if (visible&&Owner&&panel!=null&&(InDiy||Target?.IsDiy==true)) view=panel.DiyView();
-                    else if (visible && Owner && packs!=null)
-                    {
-                        var selectedPins = rows.FindAll(l => !l.IsDiy && (TeamPage||pins.Contains(l.Key))).ConvertAll(l => l.Key);
-                        view = (Target?.Key ?? "") + "|" + (int)EffectiveMode(Target) + "|" + packs[group].Id + "|" +
-                            string.Join(",", selectedPins.ToArray()) + "|" + top + "|" + EncodeCards();
-                    }
-                    Publish(ViewKey,view,ref sentView);
+                    Publish(ViewKey,HostView(),ref sentView);
                     TraceLobby(owner,visible?"publishing":"idle");
                 }
                 else ReceiveView(owner);
+                // A hidden guest uses the native picker and cannot acknowledge a browser plan.
+                Publish(CapabilityKey,guestReturn?"native":PlanCapability,ref sentCapability);
                 SyncDocuments(owner);
                 SyncPlan();
                 PollScores(true);
@@ -188,6 +183,15 @@ namespace LevelBrowser
                 scorePollAfter=Time.unscaledTime+1;
                 Logger.LogWarning("[Scores] "+error);
             }
+        }
+
+        string HostView()
+        {
+            if (!visible||!Owner||packs==null) return "";
+            if (panel!=null&&(InDiy||Target?.IsDiy==true)) return panel.DiyView();
+            var selectedPins=rows.FindAll(l=>!l.IsDiy&&(TeamPage||pins.Contains(l.Key))).ConvertAll(l=>l.Key);
+            return (Target?.Key??"")+"|"+(int)EffectiveMode(Target)+"|"+packs[group].Id+"|"+
+                string.Join(",",selectedPins.ToArray())+"|"+top+"|"+EncodeCards();
         }
 
         string EncodeCards()

@@ -192,9 +192,17 @@ try {
             }
         }
     }
-    $expectedKeys='E','F'
+    $expectedKeys='E','F','F8'
     Assert-BrowserCheck ((($rawKeys | ForEach-Object { $_.ToString() } | Sort-Object) -join ',') -eq
-        ($expectedKeys -join ',')) 'Only E and F use raw Unity keys'
+        ($expectedKeys -join ',')) 'Only E, F and the guest preview shortcut use Unity key-down events'
+    $previewOps=($browser.Methods | Where-Object Name -eq 'UpdateGuestPreview').Body.Instructions
+    foreach ($key in 'F8','LeftControl','RightControl','LeftShift','RightShift') {
+        Assert-BrowserCheck ($previewOps.Operand -contains [int][UnityEngine.KeyCode]::$key) "Guest preview chord includes $key"
+    }
+    $hideOps=($panel.Methods | Where-Object Name -eq 'HideGuest').Body.Instructions.Operand.Name
+    $leaveOps=($browser.Methods | Where-Object Name -eq 'LeaveView').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($hideOps -contains 'Close') -and ($hideOps -contains 'MapCanvas') -and
+        ($hideOps -notcontains 'ExitBrowser') -and ($leaveOps -contains 'ClearGuestReturn')) 'Hiding pops the native menu while leaving removes the return overlay'
     $padCalls=($panel.Methods | Where-Object Name -eq 'SamplePad').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($padCalls -contains 'IsDown') -and ($padCalls -contains 'Pressed')) 'Pad shortcuts use the engaged game input provider'
     $confirm=($panel.Methods | Where-Object Name -eq 'Confirm').Body.Instructions.Operand.Name
@@ -500,6 +508,22 @@ Assert-BrowserCheck (!$finish.Invoke($lease,@(2))) 'Repeated menu show cannot re
 Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return restores ordinary scene cleanup'
 [void]$defer.Invoke($lease,@('startscreen',1,$true))
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
+$previewGate=$plugin.GetType('LevelBrowser.Browser').GetMethod('CanPreviewGuest',$flags)
+Assert-BrowserCheck ($previewGate.Invoke($null,@($false,$false,1))) 'Solo frontend allows local guest preview'
+foreach ($case in @(@($true,$false,1),@($false,$true,1),@($false,$false,2))) {
+    Assert-BrowserCheck (!$previewGate.Invoke($null,$case)) "No preview with lobby/session/players $case"
+}
+$hiddenAction=$plugin.GetType('LevelBrowser.Browser').GetMethod('HiddenGuestAction',$flags)
+foreach ($case in @(
+    @($false,$true,'next kitchen',$false,'Stay'),
+    @($false,$true,'',$false,'Stay'),
+    @($false,$false,'legacy view',$false,'Stay'),
+    @($false,$true,'next kitchen',$true,'Restore'),
+    @($false,$false,'',$true,'Leave'),
+    @($true,$true,'next kitchen',$true,'Leave')
+)) {
+    Assert-BrowserCheck ($hiddenAction.Invoke($null,$case[0..3]).ToString() -eq $case[4]) "Hidden guest picker/browse/view/return $case"
+}
 $chefGate=$plugin.GetType('LevelBrowser.Browser').GetMethod('SupportsChefGrid',$flags)
 foreach ($version in '2.6.0.1','2.99.9','3.0.0','3.0.0.1','4.0.0') {
     Assert-BrowserCheck ($chefGate.Invoke($null,@([version]$version)) -eq ([version]$version -ge [version]'3.0.0')) "Chef grid version gate $version"

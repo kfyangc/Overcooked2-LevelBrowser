@@ -16,7 +16,7 @@ namespace LevelBrowser
 
         void ToggleFollow()
         {
-            if (!GuestView||Frozen||!canBrowse||guestRequest!=null||Host) return;
+            if (!GuestView||Frozen||!canBrowse||guestRequest!=null||(Host&&!previewGuest)) return;
             if (freeBrowse) ResumeFollow();
             else
             {
@@ -69,7 +69,32 @@ namespace LevelBrowser
         {
             string view=SteamMatchmaking.GetLobbyMemberData(lobby,owner,ViewKey);
             string state=SteamMatchmaking.GetLobbyMemberData(lobby,owner,BrowseKey);
+            ApplyGuestView(owner,view,state);
+        }
+
+        void ApplyGuestView(CSteamID owner,string view,string state)
+        {
             canBrowse=state!=null&&state.Length==1&&state[0]>='0'&&state[0]<='2';
+            if (guestReturn)
+            {
+                var action=HiddenGuestAction(guestPickerOpen,canBrowse,view,restoreGuest);
+                if (action==HiddenAction.Leave)
+                {
+                    LeaveView();
+                    return;
+                }
+                if (action!=HiddenAction.Restore||!CanReturnToBrowser()) return;
+                ClearGuestReturn();
+                seenView=null;
+                if (freeBrowse&&canBrowse)
+                {
+                    var previous=panel;
+                    Show();
+                    if (!visible) return;
+                    panel.RestoreLibrary(previous);
+                }
+                else freeBrowse=false;
+            }
             string blocked=guestPickerOpen?"picker":!Owner?"missing-menu":!Owner.isActiveAndEnabled?"inactive-menu":
                 !mapRoot&&!FrontendReady?"frontend":!canBrowse&&string.IsNullOrEmpty(view)?"no-view":
                 view!=null&&view.Length>8000?"oversize":null;
@@ -85,7 +110,7 @@ namespace LevelBrowser
                 guestMode=state[0]-'0';
                 if (freeBrowse) mode=(Kind)guestMode;
             }
-            var requestData=SteamMatchmaking.GetLobbyMemberData(lobby,owner,RequestKey);
+            var requestData=previewGuest?null:SteamMatchmaking.GetLobbyMemberData(lobby,owner,RequestKey);
             if (freeBrowse&&(!canBrowse||!string.IsNullOrEmpty(requestData))) ResumeFollow();
             if (freeBrowse||latestView==seenView&&visible)
             {

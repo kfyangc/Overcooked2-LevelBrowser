@@ -96,7 +96,7 @@ namespace LevelBrowser
         void BeginPreparation()
         {
             var level=Target;
-            if (Frozen||!Host||level==null||!Approved(level)) return;
+            if (GuestView||Frozen||!Host||level==null||!Approved(level)) return;
             var next=new LaunchRequest(level.Key,level.Kitchen?.Scene,EffectiveMode(level));
             if (!CanLaunch(level,next,true)) return;
             request=next;

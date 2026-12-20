@@ -99,6 +99,8 @@ internal enum Word
     ErrorPreviousUnavailable,
     LocalStars,
     BrowseFree,
+    HideBrowser,
+    ReturnBrowser,
     PicksAndFavorites,
     TeamPicks,
     Suggest,
@@ -308,6 +310,10 @@ internal static class Words
         new[] { "Save {0} ★ {1}", "Sauve. {0} ★ {1}", "Slot {0} ★ {1}", "Slot {0} ★ {1}", "Part. {0} ★ {1}", "Слот {0} ★ {1}", "Save {0} ★ {1}", "Zapis {0} ★ {1}", "本机档 {0} ★ {1}", "セーブ {0} ★ {1}", "저장 {0} ★ {1}", "本機檔 {0} ★ {1}" },
         // BrowseFree
         new[] { "Browse freely", "Explorer librement", "Esplora liberamente", "Frei stöbern", "Explorar libremente", "Свободный просмотр", "Explorar livremente", "Przeglądaj swobodnie", "自由浏览", "自由に見る", "자유 탐색", "自由瀏覽" },
+        // HideBrowser
+        new[] { "Hide browser", "Masquer la liste", "Nascondi elenco", "Ausblenden", "Ocultar lista", "Скрыть список", "Ocultar lista", "Ukryj listę", "隐藏速选", "一覧を隠す", "목록 숨기기", "隱藏速選" },
+        // ReturnBrowser
+        new[] { "Return to kitchens", "Revoir les cuisines", "Torna alle cucine", "Zurück zur Auswahl", "Volver a cocinas", "К списку кухонь", "Voltar às cozinhas", "Wróć do kuchni", "返回速选", "キッチン一覧に戻る", "주방 목록으로", "返回速選" },
         // PicksAndFavorites
         new[] { "Favorites & picks", "Favoris et suggestions", "Preferiti e proposte", "Favoriten & Tipps", "Favoritos y sugerencias", "Избранное и советы", "Favoritos e sugestões", "Ulubione i propozycje", "收藏与推荐", "お気に入りと提案", "즐겨찾기와 추천", "收藏與推薦" },
         // TeamPicks
