@@ -55,7 +55,7 @@ LevelBrowser stores DIY survival times alongside the regular DIY saves in `DIYLe
 
 Use the same LevelBrowser version for shared browsing, recommendations and independent save selection. The game host must also own the Steam lobby.
 
-- **Guests** follow the host by default. Press **Space / A** to browse independently, then press it on a level to suggest it. Press **Esc / B** to back out and resume following. Only the host can start a level.
+- **Guests** follow the host by default. Click **Browse freely** in the lower right or press **Space / A** to browse independently. Press **Space / A** on a level to suggest it. Press **Esc / B** to back out and resume following. Only the host can start a level.
 - **The lower-left back arrow** works like **Esc / B**. It returns free-browsing guests from a DIY kitchen list to the collection list and hides the browser while following the host. Guests can also click **Hide browser** in the upper left and use the rose-pink **Return to kitchens** button to resume. While hidden, guests use the game's save picker. The button disappears when the host closes the browser or the guest leaves the lobby.
 - **Host favorites** shows the host's current filter and order, including both official and DIY kitchens available locally. The heart in the source label marks a host favorite. The upper-right heart and **F / X** still refer to your own favorites. Browse freely to see your own list.
 - **DIY collections** follow the host's displayed order, including search results and read-only orange pins. Missing packs keep their positions as team-only cards. Free browsing restores your own catalog and pins.

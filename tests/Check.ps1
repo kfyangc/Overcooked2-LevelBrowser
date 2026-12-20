@@ -299,6 +299,12 @@ try {
         ($searchNav -contains 'searchButton') -and ($searchNav -contains 'clearSearch') -and
         ($searchNav -contains 'set_selectOnUp') -and ($searchNav -contains 'set_selectOnDown')) 'Collection grid navigates through search to the DIY tab'
     $slotRefresh=($panel.Methods | Where-Object Name -eq 'RefreshSlots').Body.Instructions.Operand.Name
+    $enterPaint=($panel.Methods | Where-Object Name -eq 'PaintEnter').Body.Instructions.Operand.Name
+    $enterClick=($panel.Methods | Where-Object Name -eq 'BrowseFromEnter').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($slotRefresh -contains 'get_CanStartFreeBrowse') -and
+        ($enterPaint -contains 'set_raycastTarget') -and ($enterPaint -contains 'enterBlocked') -and
+        ($enterClick -contains 'get_CanStartFreeBrowse') -and ($enterClick -contains 'ToggleFollow') -and
+        ($enterClick -contains 'PersonalAction')) 'The guest Browse freely button accepts clicks and switches modes without submitting a level'
     Assert-BrowserCheck (($slotRefresh -contains 'ShouldPromptGuest') -and ($slotRefresh -contains 'OpenSlots') -and
         ($slotRefresh -contains 'automaticRequest')) 'Guest refresh opens the local picker on a new launch request'
     Assert-BrowserCheck (($slotRefresh -contains 'RefreshPrompt') -and ($slotRefresh -contains 'RestoreFollowFocus') -and

@@ -453,7 +453,7 @@ namespace LevelBrowser
             void PaintEnterButton(bool hover)
             {
                 var target=Selected;
-                bool focus=!enterBlocked&&!browser.watching&&(target==enterButton.gameObject||(!target&&hover));
+                bool focus=!enterBlocked&&(browser.watching?hover:target==enterButton.gameObject||(!target&&hover));
                 headerFocused|=focus;
                 var theme=ThemeForMode(modeKind<0?0:modeKind);
                 if (enterBlocked)
@@ -560,6 +560,7 @@ namespace LevelBrowser
                         return;
                     }
                     if (button==chefButton) { PersonalAction(click); return; }
+                    if (button==enterButton&&browser.watching) { BrowseFromEnter(); return; }
                     if (browser.watching&&(button==CurrentCard||button==modeButton||!CurrentCard))
                         PersonalAction(()=>{
                             if (browser.guestRequest!=null||!browser.canBrowse) OpenSlots(false);
@@ -634,11 +635,17 @@ namespace LevelBrowser
                 return card;
             }
 
+            void BrowseFromEnter()
+            {
+                if (browser.CanStartFreeBrowse) PersonalAction(browser.ToggleFollow);
+            }
+
             void PaintEnter(bool blocked)
             {
+                // Following keeps keyboard and pad focus on the host's card.
                 enterBlocked=blocked;
-                bool canFocus=!blocked&&!browser.watching;
-                if (enterButton) enterButton.targetGraphic.raycastTarget=canFocus;
+                bool canFocus=!enterBlocked&&!browser.watching;
+                if (enterButton) enterButton.targetGraphic.raycastTarget=!enterBlocked;
                 if (enterFocusable!=canFocus)
                 {
                     enterFocusable=canFocus;

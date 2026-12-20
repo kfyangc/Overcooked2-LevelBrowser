@@ -12,6 +12,7 @@ namespace LevelBrowser
         readonly Dictionary<ulong,string> sentAnswers=new Dictionary<ulong,string>();
         bool freeBrowse,canBrowse;
         bool GuestView => watching||freeBrowse;
+        bool CanStartFreeBrowse => watching&&canBrowse&&guestRequest==null&&!Frozen;
         int guestMode;
 
         void ToggleFollow()

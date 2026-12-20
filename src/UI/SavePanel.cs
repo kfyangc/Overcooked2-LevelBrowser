@@ -151,10 +151,11 @@ namespace LevelBrowser
                 scoreDivider.Fill(theme.Divider,theme.Divider);
                 if (versionTable&&versionTable.activeSelf) PaintVersionTableTheme(theme);
                 saveStrip.SetActive(level!=null);
-                if (b.watching&&b.canBrowse&&(!CurrentCard||Diy&&level==null))
+                if (b.watching&&level==null)
                 {
-                    RestoreFollowFocus(CurrentCard??modeButton);
-                    Label(enterTitle,Words.Get(Word.BrowseFree));
+                    if (b.canBrowse) RestoreFollowFocus(CurrentCard??modeButton);
+                    Label(enterTitle,Words.Get(b.CanStartFreeBrowse?Word.BrowseFree:Word.FollowingHost));
+                    PaintEnter(!b.CanStartFreeBrowse);
                 }
                 if (level==null) { Label(status,""); return; }
                 bool approved=b.Approved(level);
@@ -198,10 +199,10 @@ namespace LevelBrowser
                 if (b.preparing) Label(enterTitle,b.waitingFor==0?Words.Get(Word.Preparing):
                     Words.Format(Word.WaitingForPlayer,b.waitingFor));
                 else if (b.watching) Label(enterTitle,b.SlotSubmitted?Words.Get(Word.ReadyWaiting):
-                    b.canBrowse&&b.guestRequest==null?Words.Get(Word.BrowseFree):
+                    b.CanStartFreeBrowse?Words.Get(Word.BrowseFree):
                     !approved?Words.Get(Word.ConfirmYourSlot):Words.Get(Word.FollowingHost));
                 else Label(enterTitle,!approved?Words.Get(Word.ChooseSave):unavailable??Words.Get(Word.Select));
-                PaintEnter(b.preparing||b.watching||(approved&&unavailable!=null));
+                PaintEnter(b.watching?!b.CanStartFreeBrowse:b.preparing||(approved&&unavailable!=null));
             }
         }
     }
