@@ -55,14 +55,14 @@ namespace LevelBrowser
                 overlay.name="LevelBrowserGuestReturn";
                 var title=Words.Get(Word.ReturnBrowser);
                 float width=title.Length<=6?216:300;
-                const float radius=22;
+                const float radius=22,top=36;
                 var blue=Rgb(0x3284ad);
                 var shade=Rgb(0x17557d);
                 // Extend the left corners beyond the canvas for a flush screen edge.
-                var depth=Box(overlay,"Depth",-radius,29,width+radius,58,radius,shade);
-                var face=Box(overlay,"ReturnBrowser",-radius,24,width+radius,58,radius,blue,Deep);
+                var depth=Box(overlay,"Depth",-radius,top+5,width+radius,58,radius,shade);
+                var face=Box(overlay,"ReturnBrowser",-radius,top,width+radius,58,radius,blue,Deep);
                 ChefHat(face.transform,radius+16,12,.56f);
-                var label=TextAt(face.transform,radius+68,0,width-86,58,28,title);
+                var label=TextAt(face.transform,radius+68,0,width-86,58,30,title);
                 label.color=Color.white;
                 face.raycastTarget=true;
                 face.gameObject.AddComponent<ReturnHover>().Paint=hover=>{
