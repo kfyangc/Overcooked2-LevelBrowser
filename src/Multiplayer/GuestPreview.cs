@@ -31,7 +31,7 @@ namespace LevelBrowser
                     if (reopen) Open();
                     return;
                 }
-                latestView=FavoriteView(true);
+                latestView=HostListView(true);
                 if (latestView.Length==0) latestView=HostView();
                 guestMode=(int)EffectiveMode(Target);
                 Close();

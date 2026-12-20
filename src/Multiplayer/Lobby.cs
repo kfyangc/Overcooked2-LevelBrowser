@@ -76,6 +76,7 @@ namespace LevelBrowser
             watching = false;
             guestRequest=null;
             sharedFavorites=null;
+            hostCollections=null;
             seenView = null;
         }
 
@@ -105,8 +106,8 @@ namespace LevelBrowser
                     lobby = id;
                     ResetScores();
                     sentView = sentScore = sentPrereq = sentCapability = null;
-                    sentFavorites=largeFavorites=localFavorites.Token=null;
-                    localFavorites.Packet=null;
+                    sentList=largeList=localList.Token=null;
+                    localList.Packet=null;
                     ResetDiyCatalogSync();
                     ResetTeam();
                     sentBrowse=null;
@@ -124,7 +125,7 @@ namespace LevelBrowser
                     if (GuestView) LeaveView();
                     Publish(BrowseKey,visible&&Owner&&panel!=null?((int)EffectiveMode(Target)).ToString():"",ref sentBrowse);
                     Publish(ViewKey,HostView(),ref sentView);
-                    Publish(FavoriteViewKey,FavoriteView(false),ref sentFavorites);
+                    Publish(ListViewKey,HostListView(false),ref sentList);
                     TraceLobby(owner,visible?"publishing":"idle");
                 }
                 else ReceiveView(owner);
@@ -236,6 +237,8 @@ namespace LevelBrowser
         {
             bool favoritesView=view.StartsWith("F|",StringComparison.Ordinal);
             if (!favoritesView) sharedFavorites=null;
+            if (view.StartsWith("L|",StringComparison.Ordinal)) return FollowCollections(view);
+            hostCollections=null;
             if (view.StartsWith("D|",StringComparison.Ordinal)||view.StartsWith("C|",StringComparison.Ordinal))
                 return FollowDiy(view);
             if (visible&&InDiy) panel.LeaveDiy();

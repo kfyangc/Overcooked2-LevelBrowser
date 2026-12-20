@@ -22,6 +22,7 @@ namespace LevelBrowser
             {
                 string key=Target?.Key;
                 sharedFavorites=null;
+                hostCollections=null;
                 watching=false;
                 freeBrowse=true;
                 mode=(Kind)guestMode;
@@ -52,6 +53,7 @@ namespace LevelBrowser
 
         void FollowUnavailable()
         {
+            hostCollections=null;
             sharedFavorites=null;
             if (!watching)
             {
@@ -69,7 +71,7 @@ namespace LevelBrowser
 
         void ReceiveView(CSteamID owner)
         {
-            string view=ReadFavoriteView(owner)??SteamMatchmaking.GetLobbyMemberData(lobby,owner,ViewKey);
+            string view=ReadListView(owner)??SteamMatchmaking.GetLobbyMemberData(lobby,owner,ViewKey);
             string state=SteamMatchmaking.GetLobbyMemberData(lobby,owner,BrowseKey);
             ApplyGuestView(owner,view,state);
         }
@@ -99,7 +101,7 @@ namespace LevelBrowser
             }
             string blocked=guestPickerOpen?"picker":!Owner?"missing-menu":!Owner.isActiveAndEnabled?"inactive-menu":
                 !mapRoot&&!FrontendReady?"frontend":!canBrowse&&string.IsNullOrEmpty(view)?"no-view":
-                view!=null&&view.Length>8000&&!view.StartsWith("F|",StringComparison.Ordinal)?"oversize":null;
+                view!=null&&view.Length>8000&&!IsListView(view)?"oversize":null;
             if (blocked!=null)
             {
                 TraceLobby(owner,blocked);

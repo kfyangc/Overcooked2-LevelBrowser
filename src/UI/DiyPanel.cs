@@ -276,6 +276,22 @@ namespace LevelBrowser
             void UpdateLibrary()
             {
                 int remote=RemotePlayers();
+                if (browser.watching&&browser.hostCollections!=null)
+                {
+                    // The host already applied search, compatibility sorting and pins.
+                    if (dirtyGrid)
+                    {
+                        displayed.Clear();
+                        displayed.AddRange(browser.hostCollections.Resolve(library.Sets));
+                        librarySignature=null;
+                    }
+                    foreach (var set in displayed)
+                    {
+                        if (set.Items.Count==0) MarkTeamOnly(set,remote);
+                        else set.Availability=browser.CheckDiyCollection(set,remote);
+                    }
+                    return;
+                }
                 displayed.Clear();
                 foreach (var set in library.Sets)
                 {
@@ -296,10 +312,7 @@ namespace LevelBrowser
                     foreach (var set in browser.RemoteOnlyCollections(library))
                     {
                         if (libraryQuery.Length!=0&&!set.Matches(libraryQuery)) continue;
-                        var r=browser.CheckDiyCollection(set,remote);
-                        r.Status=Words.Get(Word.FilterTeamOnly);
-                        r.Blocked=true;
-                        set.Availability=r;
+                        MarkTeamOnly(set,remote);
                         displayed.Add(set);
                     }
                 }
@@ -317,6 +330,13 @@ namespace LevelBrowser
                 }
                 else if (!dirtyGrid)
                     for(int i=localCount;i<displayed.Count;i++) diyCards[i].set=displayed[i];
+            }
+
+            void MarkTeamOnly(Collection set,int remote)
+            {
+                var r=set.Availability=browser.CheckDiyCollection(set,remote);
+                r.Status=Words.Get(Word.FilterTeamOnly);
+                r.Blocked=true;
             }
 
             void ToggleCollection(DiyCard card)
@@ -345,14 +365,14 @@ namespace LevelBrowser
                 Configure(c.title,24);
                 Place(c.title.transform,10,154,290,32);
                 c.photo=Box(t,"Kitchen",8,y+7,PhotoWidth,126,11,Deep);
+                var pin=c.pin=Box(t,"Pin",256,34,39,39,14,Deep);
+                var ink=Color.white;
+                Box(pin.transform,"Head",11,7,17,4,2,ink);
+                Box(pin.transform,"Body",14,10,11,10,1,ink);
+                Box(pin.transform,"Base",9,18,21,5,2,ink);
+                Box(pin.transform,"Point",18,22,3,11,1,ink);
                 if (!browser.watching)
                 {
-                    var pin=c.pin=Box(t,"Pin",256,34,39,39,14,Deep);
-                    var ink=Color.white;
-                    Box(pin.transform,"Head",11,7,17,4,2,ink);
-                    Box(pin.transform,"Body",14,10,11,10,1,ink);
-                    Box(pin.transform,"Base",9,18,21,5,2,ink);
-                    Box(pin.transform,"Point",18,22,3,11,1,ink);
                     pin.raycastTarget=true;
                     pin.gameObject.AddComponent<PointerAction>().Click=()=>Guard(()=>ToggleCollection(c));
                 }
@@ -371,13 +391,11 @@ namespace LevelBrowser
                 bool local=c.item!=null;
                 c.teamOnly.gameObject.SetActive(!local);
                 c.counter.transform.parent.gameObject.SetActive(local);
-                if (c.pin) c.pin.gameObject.SetActive(local);
+                bool pinned=browser.watching?browser.hostCollections?.Pins.Contains(c.set.PinKey)==true:
+                    browser.collectionPins.Contains(c.set.PinKey);
+                c.pin.gameObject.SetActive(browser.watching?pinned:local);
+                c.pin.Fill(pinned?Amber:Rgb(0x539bbf),pinned?Rust:Deep);
                 if (!local) return;
-                if (c.pin)
-                {
-                    bool pinned=browser.collectionPins.Contains(c.set.PinKey);
-                    c.pin.Fill(pinned?Amber:Rgb(0x539bbf),pinned?Rust:Deep);
-                }
                 int total=c.set.Items.Count;
                 Label(c.counter,libraryQuery.Length==0?Words.Levels(total,false):
                     Words.Format(Word.LevelRatio,c.set.Search(libraryQuery).Count,total));
@@ -385,6 +403,7 @@ namespace LevelBrowser
 
             void RebuildDiy()
             {
+                encodedCollections=null;
                 var source=FocusedSource;
                 CancelPreview();
                 bool editing=search.isFocused||Selected==search.gameObject;

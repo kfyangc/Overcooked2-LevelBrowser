@@ -49,6 +49,14 @@ namespace LevelBrowser
                 int n=entry[pos+1]-'0';
                 if (n>=0&&n<=4) diyStars[entry.Substring(0,pos)]=n;
             }
+            if (!EnsureGuestPanel()) return false;
+            bool ok=panel.GoToKitchen(parts[1],parts[0]=="C");
+            if (ok) seenView=view;
+            return ok;
+        }
+
+        bool EnsureGuestPanel()
+        {
             if (!watching||!visible)
             {
                 ReadCatalog();
@@ -57,10 +65,7 @@ namespace LevelBrowser
                 SelectGroup(1);
                 Show();
             }
-            if (!visible||panel==null) return false;
-            bool ok=panel.GoToKitchen(parts[1],parts[0]=="C");
-            if (ok) seenView=view;
-            return ok;
+            return visible&&panel!=null;
         }
 
         sealed partial class NativePanel

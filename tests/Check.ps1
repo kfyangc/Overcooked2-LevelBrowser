@@ -287,6 +287,12 @@ try {
         ($input.Operand.Name -notcontains 'SwitchSource')) 'Text entry suppresses save and favorite shortcuts'
     $searchNav=($panel.Methods | Where-Object Name -eq 'DiyNavigationTarget').Body.Instructions.Operand.Name
     $libraryCalls=($panel.Methods | Where-Object Name -eq 'UpdateLibrary').Body.Instructions.Operand.Name
+    $listCalls=($panel.Methods | Where-Object Name -eq 'CollectionList').Body.Instructions.Operand.Name
+    $followCalls=($browser.Methods | Where-Object Name -eq 'Follow').Body.Instructions.Operand.Name
+    $bindCalls=($panel.Methods | Where-Object Name -eq 'BindCollection').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($listCalls -contains 'displayed') -and ($listCalls -contains 'collectionPins') -and
+        ($followCalls -contains 'FollowCollections') -and ($libraryCalls -contains 'Resolve') -and
+        ($bindCalls -contains 'hostCollections') -and ($bindCalls -contains 'Pins')) 'Host shares displayed order and guest renders host pin markers'
     Assert-BrowserCheck (($panel.Fields.Name -notcontains 'filterTitle') -and ($panel.Fields.Name -notcontains 'filter') -and
         ($libraryCalls -contains 'Sets') -and ($libraryCalls -contains 'RemoteOnlyCollections')) 'DIY library combines local and team-only collections without a compatibility filter'
     Assert-BrowserCheck (
@@ -1169,10 +1175,12 @@ foreach ($kind in 'C','T','F') {
     $setDoc.Invoke($sender,@([char]$kind,$payload))
     $token = $doc.GetField('Token',$flags).GetValue($sender)
     if ($kind -eq 'F') {
-        $readFavoriteToken=$plugin.GetType('LevelBrowser.Browser').GetMethod('FavoriteToken',$flags)
-        Assert-BrowserCheck ($readFavoriteToken.Invoke($null,@("F|2|0|0|5|$token")) -ceq $token -and
-            $readFavoriteToken.Invoke($null,@("F|9|0|2|1|$token")) -ceq $token -and
-            $null -eq $readFavoriteToken.Invoke($null,@('F|0|0|0|-1|0|0|||'))) 'Cursor moves reuse a large favorites document and inline lists require no transfer'
+        $readListToken=$plugin.GetType('LevelBrowser.Browser').GetMethod('ListToken',$flags)
+        Assert-BrowserCheck ($readListToken.Invoke($null,@("F|2|0|0|5|$token")) -ceq $token -and
+            $readListToken.Invoke($null,@("F|9|0|2|1|$token")) -ceq $token -and
+            $null -eq $readListToken.Invoke($null,@('F|0|0|0|-1|0|0|||'))) 'Cursor moves reuse a large favorites document and inline lists require no transfer'
+        Assert-BrowserCheck ($readListToken.Invoke($null,@("L|3|0|0|10|$token")) -ceq $token -and
+            $null -eq $readListToken.Invoke($null,@('L|0|0|0|0|'))) 'Collection order can use the same document transfer as favorites'
     }
     $packet = $doc.GetField('Packet',$flags).GetValue($sender)
     Assert-BrowserCheck ($token.Length -eq 33 -and $validDoc.Invoke($null,@($token,[char]$kind))) "$kind advertises only a fixed-size revision"
@@ -1279,6 +1287,9 @@ $pinnedSets = [Activator]::CreateInstance($pinFirst.GetParameters()[1].Parameter
 foreach ($id in 'pack,a','pack,b','pack,c','pack,d') {
     $set = [Activator]::CreateInstance($entrySet.GetType(),$true)
     $token = $collectionKey.Invoke($null,@($id))
+    $identity=[Activator]::CreateInstance($idType,$flags,$null,@('',$id,'Chef',$id,''),$null)
+    $set.GetType().GetField('Identity',$flags).SetValue($set,$identity)
+    $set.GetType().GetField('Name',$flags).SetValue($set,$id)
     $set.GetType().GetField('PinKey',$flags).SetValue($set,$token)
     $collections.Add($set)
 }
@@ -1291,10 +1302,48 @@ Assert-BrowserCheck ($lookup.Invoke($null,@([string[]]@($packKey),$available,0))
 $pinFirst.Invoke($null,@($collections,$pinnedSets))
 Assert-BrowserCheck ($collections[0] -eq $original[1] -and $collections[1] -eq $original[3] -and
     $collections[2] -eq $original[0] -and $collections[3] -eq $original[2]) 'Pinning preserves relative availability order within both groups'
+$libraryView=$plugin.GetType('LevelBrowser.CollectionView')
+Assert-BrowserCheck ($null -ne $libraryView) 'Collection view shares both host order and pins'
+$encodeCollections=$libraryView.GetMethod('Encode',$flags)
+$decodeCollections=$libraryView.GetMethod('Decode',$flags)
+$resolveCollections=$libraryView.GetMethod('Resolve',$flags)
+$payload=$encodeCollections.Invoke($null,@($collections,$pinnedSets))
+$hostList=$decodeCollections.Invoke($null,@($payload))
+$guestSets=[Activator]::CreateInstance($collections.GetType())
+foreach ($i in 2,0,1) { $guestSets.Add($original[$i]) }
+$followed=$resolveCollections.Invoke($hostList,(,$guestSets))
+Assert-BrowserCheck ($followed.Count -eq 4 -and $followed[0] -eq $original[1] -and
+    $followed[2] -eq $original[0] -and $followed[3] -eq $original[2]) 'Guest follows pinned and unpinned rows despite reversed local load order'
+Assert-BrowserCheck ($followed[1].GetType().GetField('Name',$flags).GetValue($followed[1]) -ceq 'pack,d' -and
+    $followed[1].GetType().GetField('Items',$flags).GetValue($followed[1]).Count -eq 0) 'Missing host pack keeps its exact position as a read-only card'
+Assert-BrowserCheck ($guestSets.Count -eq 3 -and $guestSets[0] -eq $original[2] -and
+    $hostList.Pins.Count -eq 2 -and $hostList.Pins.Contains($collectionKey.Invoke($null,@('pack,d')))) 'Host pins remain separate from local catalog and include missing packs'
+Assert-BrowserCheck ($null -eq $decodeCollections.Invoke($null,@('bad data'))) 'Malformed collection view is rejected'
+$emptyView=$decodeCollections.Invoke($null,@(''))
+Assert-BrowserCheck ($resolveCollections.Invoke($emptyView,(,$guestSets)).Count -eq 0) 'Empty host search stays empty even when the guest has local packs'
+$subset=$collections.GetRange(0,1)
+$searchView=$decodeCollections.Invoke($null,@($encodeCollections.Invoke($null,@($subset,$pinnedSets))))
+$searchRows=$resolveCollections.Invoke($searchView,(,$guestSets))
+Assert-BrowserCheck ($searchRows.Count -eq 1 -and $searchRows[0] -eq $original[1]) 'Host search controls the followed collection list'
+$versionField=$entrySet.GetType().GetField('Version',$flags)
+$versionField.SetValue($original[1],'2')
+$second=[Activator]::CreateInstance($entrySet.GetType(),$true)
+foreach ($name in 'Identity','PinKey','Name') {
+    $field=$entrySet.GetType().GetField($name,$flags)
+    $field.SetValue($second,$field.GetValue($original[1]))
+}
+$versionField.SetValue($second,'1')
+$subset.Insert(0,$second)
+$versionView=$decodeCollections.Invoke($null,@($encodeCollections.Invoke($null,@($subset,$pinnedSets))))
+$versionRows=$resolveCollections.Invoke($versionView,(,$guestSets))
+Assert-BrowserCheck ($versionRows.Count -eq 2 -and $versionRows[0] -ne $original[1] -and
+    $versionRows[1] -eq $original[1]) 'Multiple versions reserve exact matches before matching a shared UID'
 $collections.Clear()
 $collections.Add($original[0])
 $collections.Add($original[1])
 [void]$pinnedSets.Remove($collectionKey.Invoke($null,@('pack,b')))
+$unpinnedView=$decodeCollections.Invoke($null,@($encodeCollections.Invoke($null,@($collections,$pinnedSets))))
+Assert-BrowserCheck ($unpinnedView.Pins.Count -eq 0 -and $hostList.Pins.Count -eq 2) 'Unpin replaces the shared markers without mutating previous views'
 $pinFirst.Invoke($null,@($collections,$pinnedSets))
 Assert-BrowserCheck ($collections.Count -eq 2 -and $collections[0] -eq $original[0]) 'Unpin restores catalog order and hidden pinned packs stay filtered out'
 $items = $entrySet.GetType().GetField('Items',$flags).GetValue($entrySet)

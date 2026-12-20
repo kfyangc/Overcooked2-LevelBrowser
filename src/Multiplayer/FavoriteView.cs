@@ -2,16 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using GameModes;
-using Steamworks;
 using UnityEngine;
 
 namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        const string FavoriteViewKey=Channel+"favorites.p1";
-        readonly RoomDocument localFavorites=new RoomDocument();
-        string sentFavorites,largeFavorites;
         FavoriteSnapshot sharedFavorites;
         bool MissingHostFavorite => watching&&group==0&&sharedFavorites!=null&&
             sharedFavorites.SelectedKey!=null&&(rows.Count==0||rows[index].Key!=sharedFavorites.SelectedKey);
@@ -25,16 +21,8 @@ namespace LevelBrowser
             public Dictionary<string,CardState> Cards;
         }
 
-        // Only the displayed list is shared. Keep the cursor separate so scrolling
-        // through a long list never invalidates its in-flight document.
         string FavoriteView(bool preview)
         {
-            if (!visible||!Owner||group!=0||InDiy||TeamPage)
-            {
-                largeFavorites=localFavorites.Token=null;
-                localFavorites.Packet=null;
-                return "";
-            }
             int slot=rows.Exists(l=>l.IsDiy)?LocalSlot(15):0;
             int total=Target?.IsDiy==true?diyCatalog.StarTotal(Target.DiySet,slot):-1;
             string header="F|"+index+"|"+(int)EffectiveMode(Target)+"|"+top+"|"+total+"|";
@@ -43,33 +31,7 @@ namespace LevelBrowser
                 stars.Append(row.IsDiy?diyCatalog.Stars(row.Kitchen,slot):0);
             string data=favoriteFilter+"|"+slot+"|"+string.Join(",",rows.ConvertAll(l=>l.Key).ToArray())+
                 "|"+stars+"|"+EncodeCards();
-            if (preview||header.Length+data.Length<=7800) return header+data;
-            if (largeFavorites!=data)
-            {
-                largeFavorites=data;
-                localFavorites.Set('F',data);
-                if (localFavorites.Packet==null) Logger.LogWarning("[Favorites] List exceeds room document limit");
-            }
-            return localFavorites.Packet==null?"":header+localFavorites.Token;
-        }
-
-        static string FavoriteToken(string view)
-        {
-            if (string.IsNullOrEmpty(view)||!view.StartsWith("F|",StringComparison.Ordinal)) return null;
-            string token=view.Substring(view.LastIndexOf('|')+1);
-            return RoomDocument.Valid(token,'F')?token:null;
-        }
-
-        string ReadFavoriteView(CSteamID owner)
-        {
-            string view=SteamMatchmaking.GetLobbyMemberData(lobby,owner,FavoriteViewKey);
-            if (string.IsNullOrEmpty(view)||view.Length>8000||!view.StartsWith("F|",StringComparison.Ordinal)) return null;
-            string token=FavoriteToken(view);
-            if (token==null) return view;
-            TransferPeer peer;
-            if (!transferPeers.TryGetValue(owner.m_SteamID,out peer)||peer.Favorites.Token!=token||
-                !peer.Favorites.Complete) return null;
-            return view.Substring(0,view.Length-token.Length)+peer.FavoriteData;
+            return ListPayload(header,data,preview);
         }
 
         static FavoriteSnapshot DecodeFavorites(string data)
