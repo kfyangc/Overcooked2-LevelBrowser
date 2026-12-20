@@ -169,13 +169,14 @@ namespace LevelBrowser
             {
                 modeEnabled=enabled;
                 modeButton.targetGraphic.raycastTarget=enabled;
+                if (browser.watching) return;
                 var last=sources[sources.Count-1];
                 var tab=last.navigation;
                 if (chefButton) LinkChef(enabled);
                 tab.selectOnRight=chefButton?chefButton:enabled?modeButton:null;
                 last.navigation=tab;
                 var source=sources[Source];
-                modeButton.navigation=browser.watching?new Navigation { mode=Navigation.Mode.None }:new Navigation {
+                modeButton.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,selectOnLeft=chefButton?chefButton:source,
                     selectOnDown=Diy?searchButton:FavoriteNavigationTarget()
                 };

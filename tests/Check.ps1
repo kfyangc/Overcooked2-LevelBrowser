@@ -328,9 +328,19 @@ try {
         ($enterClick -contains 'PersonalAction')) 'The guest Browse freely button accepts clicks and switches modes without submitting a level'
     Assert-BrowserCheck (($slotRefresh -contains 'ShouldPromptGuest') -and ($slotRefresh -contains 'OpenSlots') -and
         ($slotRefresh -contains 'automaticRequest')) 'Guest refresh opens the local picker on a new launch request'
-    Assert-BrowserCheck (($slotRefresh -contains 'RefreshPrompt') -and ($slotRefresh -contains 'RestoreFollowFocus') -and
+    Assert-BrowserCheck (($slotRefresh -contains 'RefreshPrompt') -and ($refreshOrder -match 'UpdateTeam .*RestoreFollowFocus .*PaintCurrentCard') -and
         ($slotRefresh -notcontains 'ButtonOf')) 'Guest and exit focus stay outside the details panel'
     $repair=($panel.Methods | Where-Object Name -eq 'RestoreFollowFocus').Body.Instructions
+    $followNav=($panel.Methods | Where-Object Name -eq 'LinkFollowActions').Body.Instructions.Operand.Name
+    $focusTest=($panel.Methods | Where-Object Name -eq 'ActionFocused').Body.Instructions.Operand.Name
+    $followGate=($panel.Methods | Where-Object Name -eq 'FollowActionAvailable').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($repair.Operand.Name -contains 'LinkFollowActions') -and
+        ($followNav -contains 'enterButton') -and ($followNav -contains 'set_selectOnRight') -and
+        ($followNav -contains 'settingsButton') -and ($followNav -contains 'bannerAction') -and
+        ($followNav -notcontains 'sources')) 'Following links the host card to guest actions and skips read-only tabs'
+    Assert-BrowserCheck (($paintEnter -contains 'ActionFocused') -and ($focusTest -contains 'FollowActionAvailable') -and
+        ($repair.Operand.Name -contains 'FollowActionAvailable') -and ($followNav -contains 'FollowActionAvailable') -and
+        ($followGate -contains 'get_CanStartFreeBrowse') -and ($followGate -contains 'IsInteractable')) 'Guest hover and keyboard focus share action availability'
     $setter=$repair | Where-Object { $_.Operand.Name -eq 'SetSelectedGameObject' }
     Assert-BrowserCheck (($repair.Operand.Name -contains 'followPointer') -and ($setter.Operand.Parameters.Count -eq 2) -and
         ($repair.Operand.Name -contains 'SetLastSelected') -and ($slotRefresh -notcontains 'FocusCard') -and
@@ -381,6 +391,11 @@ try {
     $dismiss=($panel.Methods | Where-Object Name -eq 'DismissPrompt').Body.Instructions.Operand.Name
     $buildPanel=($panel.Methods | Where-Object Name -eq 'Build').Body.Instructions.Operand.Name
     $gear=($panel.Methods | Where-Object Name -eq 'CreateSettingsButton').Body.Instructions
+    $settingsLayout=($panel.Methods | Where-Object Name -eq 'CreateSettingsPrompt').Body.Instructions.Operand.Name
+    $settingsPaint=($panel.Methods | Where-Object Name -eq 'PaintSettings').Body.Instructions.Operand.Name
+    $rangeLayout=($panel.Methods | Where-Object Name -eq 'CreateRandomPrompt').Body.Instructions.Operand
+    Assert-BrowserCheck ((@($settingsLayout | Where-Object {$_ -eq 'AddSetting'}).Count -eq 4) -and
+        ($settingsPaint -notcontains 'settingsAutoStart') -and ($rangeLayout -contains 'RandomAutoStart')) 'Auto-start appears only in random range within the browser'
     $loadSettings=($panel.Methods | Where-Object Name -eq 'OpenSettings').Body.Instructions.Operand.Name
     $saveSettings=($panel.Methods | Where-Object Name -eq 'ApplySettings').Body.Instructions.Operand.Name
     $refreshPrompt=($panel.Methods | Where-Object Name -eq 'RefreshPrompt').Body.Instructions.Operand.Name

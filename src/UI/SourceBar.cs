@@ -27,6 +27,15 @@ namespace LevelBrowser
             const int TabFontSize=24;
             static readonly Color TabHoverTop=Rgb(0xffb745),TabHoverBottom=Rgb(0xff8628);
             bool headerFocused;
+            bool ActionFocused(T17Button button,bool hover)
+            {
+                var target=Selected;
+                if (PromptOpen&&!button.transform.IsChildOf(activePrompt.transform)) return false;
+                if (browser.watching&&!PromptOpen)
+                    return (hover||target==button.gameObject)&&FollowActionAvailable(button);
+                return target==button.gameObject||((!target||button==bannerAction)&&hover);
+            }
+
             T17Button Tab(Transform parent,string name,string label,float x,float y,float width,
                 bool primary,Func<bool> active,Action click,bool inline=false,float height=0,float radius=0)
             {
@@ -48,8 +57,7 @@ namespace LevelBrowser
                     if (button==modeButton)
                     {
                         bool show=modeKind>=0;
-                        var selectedTarget=Selected;
-                        bool focusMode=modeEnabled&&(selectedTarget==button.gameObject||(!selectedTarget&&hover));
+                        bool focusMode=modeEnabled&&ActionFocused(button,hover);
                         headerFocused|=focusMode;
                         face.enabled=show;
                         shadow.enabled=show&&modeEnabled;
@@ -68,8 +76,7 @@ namespace LevelBrowser
                         title.color=ink;
                         return;
                     }
-                    var target=Selected;
-                    bool focus=target==button.gameObject||((!target||button==bannerAction)&&hover);
+                    bool focus=ActionFocused(button,hover);
                     var state=ResolveTab(active(),focus);
                     headerFocused|=focus;
                     bool orange=state==TabState.Focused;
@@ -135,6 +142,54 @@ namespace LevelBrowser
                 else if (Diy ? !dirtyGrid : bound==browser.rows) FocusCard();
             }
 
+            bool FollowActionAvailable(T17Button button)
+            {
+                if (!button||!button.isActiveAndEnabled||!button.IsInteractable()||
+                    !CanActLocally||browser.guestRequest!=null) return false;
+                if (button==enterButton) return !enterBlocked&&browser.CanStartFreeBrowse;
+                if (button==modeButton) return modeEnabled&&browser.CanStartFreeBrowse;
+                if (button==chefButton) return chefMenu&&Owner.CurrentGamepadUser!=null;
+                return button==settingsButton||button==bannerAction;
+            }
+
+            readonly List<T17Button> followHeader=new List<T17Button>(4);
+
+            void AddFollowAction(T17Button button)
+            {
+                if (FollowActionAvailable(button)) followHeader.Add(button);
+                else if (button) button.navigation=new Navigation { mode=Navigation.Mode.None };
+            }
+
+            // Follow mode skips the host's read-only tabs and grid.
+            T17Button LinkFollowActions()
+            {
+                followHeader.Clear();
+                AddFollowAction(bannerAction);
+                AddFollowAction(settingsButton);
+                AddFollowAction(chefButton);
+                AddFollowAction(modeButton);
+                var card=CurrentCard;
+                var browse=FollowActionAvailable(enterButton)?enterButton:null;
+                var first=followHeader.Count>0?followHeader[0]:null;
+                var last=followHeader.Count>0?followHeader[followHeader.Count-1]:null;
+                for (int i=0;i<followHeader.Count;i++)
+                    followHeader[i].navigation=new Navigation {
+                        mode=Navigation.Mode.Explicit,
+                        selectOnLeft=i>0?followHeader[i-1]:null,
+                        selectOnRight=i+1<followHeader.Count?followHeader[i+1]:null,
+                        selectOnDown=followHeader[i]==modeButton&&browse?browse:card??browse
+                    };
+                if (card) card.navigation=new Navigation {
+                    mode=Navigation.Mode.Explicit,selectOnRight=browse,
+                    selectOnUp=followHeader.Contains(settingsButton)?settingsButton:first
+                };
+                enterButton.navigation=new Navigation {
+                    mode=browse?Navigation.Mode.Explicit:Navigation.Mode.None,
+                    selectOnLeft=card,selectOnUp=last
+                };
+                return card??browse??first;
+            }
+
             void LinkEnter()
             {
                 if (!enterButton) return;
@@ -159,15 +214,16 @@ namespace LevelBrowser
 
             void LinkSources()
             {
+                if (browser.watching) return;
                 var down=Diy?DiyNavigationTarget():FavoriteNavigationTarget();
                 settingsButton.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,selectOnRight=sources[0],
                     selectOnLeft=bannerAction,
-                    selectOnDown=browser.watching?CurrentCard:down
+                    selectOnDown=down
                 };
                 if (!Diy||browser.GuestView)
                     bannerAction.navigation=new Navigation {
-                        mode=Navigation.Mode.Explicit,selectOnRight=settingsButton,selectOnDown=browser.watching?CurrentCard:down
+                        mode=Navigation.Mode.Explicit,selectOnRight=settingsButton,selectOnDown=down
                     };
                 for(int i=0;i<sources.Count;i++)
                     sources[i].navigation=new Navigation {

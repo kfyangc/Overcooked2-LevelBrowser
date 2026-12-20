@@ -57,9 +57,13 @@ namespace LevelBrowser
             T17EventSystem followEvents;
             PointerEventData followPointer;
 
-            void RestoreFollowFocus(T17Button target)
+            void RestoreFollowFocus()
             {
-                if (interrupted||Selected==target.gameObject||Selected==settingsButton.gameObject||Selected==bannerAction.gameObject) return;
+                if (InputBlocked||PromptOpen) return;
+                var target=LinkFollowActions();
+                var selected=Selected;
+                if (!target||selected==target.gameObject||
+                    (selected&&FollowActionAvailable(selected.GetComponent<T17Button>()))) return;
                 // Mouse motion clears native selection. The queued setter would
                 // replay T17Button's navigation sound on every LateUpdate.
                 var events=Owner.CachedEventSystem;
@@ -125,9 +129,11 @@ namespace LevelBrowser
                 else OpenSlots(true);
             }
 
+            bool CanActLocally => open&&browser.visible&&!browser.mapLaunching&&!browser.Frozen&&!browser.SlotSubmitted&&!InputBlocked;
+
             void PersonalAction(Action action)
             {
-                if (!open||!browser.visible||browser.mapLaunching||browser.Frozen||browser.SlotSubmitted||InputBlocked) return;
+                if (!CanActLocally) return;
                 try { action(); }
                 catch(Exception e) { browser.PanelFailed("Slot",e); }
             }
@@ -170,7 +176,6 @@ namespace LevelBrowser
                 saveStrip.SetActive(level!=null);
                 if (b.watching&&level==null)
                 {
-                    if (b.canBrowse) RestoreFollowFocus(CurrentCard??modeButton);
                     Label(enterTitle,Words.Get(b.CanStartFreeBrowse?Word.BrowseFree:Word.FollowingHost));
                     PaintEnter(!b.CanStartFreeBrowse);
                 }
@@ -187,7 +192,6 @@ namespace LevelBrowser
                 }
                 saveBar.Fill(theme.Strip,theme.Strip);
                 int dlc=level.StorageId,slot=b.LocalSlot(dlc);
-                if (b.watching&&CurrentCard) RestoreFollowFocus(CurrentCard);
                 Label(mine,Words.Format(Word.MySave,slot+1));
                 string summary="";
                 for(int p=0;p<4;p++)

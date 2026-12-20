@@ -80,16 +80,15 @@ namespace LevelBrowser
 
             void CreateSettingsPrompt()
             {
-                const float footer=800;
+                const float footer=674;
                 var t=CreatePrompt(Menu.transform.Find("CardBoard"),"BrowserSettings",
                     Words.Get(Word.Kitchens)+" · "+Words.Get(Word.Settings),footer+94,out settingsPrompt,1400);
                 AddSetting(t,TextKey.InitialFocusName,TextKey.InitialFocusDesc,
                     ()=>settingsFocus=(EntryFocus)StepTab((int)settingsFocus,1,4));
                 AddSetting(t,TextKey.StoryEntryAtTopName,TextKey.StoryEntryAtTopDesc,()=>settingsTop=!settingsTop);
                 AddSetting(t,TextKey.SkipExitConfirmationName,TextKey.SkipExitConfirmationDesc,()=>settingsSkip=!settingsSkip);
-                AddSetting(t,TextKey.RandomAutoStartName,TextKey.RandomAutoStartDesc,()=>settingsAutoStart=!settingsAutoStart);
                 AddSetting(t,TextKey.EarlyFourStarsName,TextKey.EarlyFourStarsDesc,()=>settingsStars=!settingsStars);
-                settingsRangeButton=Option(t,"Range","",44,720,1312,()=>OpenRange(false));
+                settingsRangeButton=Option(t,"Range","",44,footer-80,1312,()=>OpenRange(false));
                 settingsRows.Add(settingsRangeButton);
                 settingsCancel=Option(t,"Cancel",Words.Get(Word.Cancel),350,footer,340,DismissPrompt);
                 settingsApply=Option(t,"Apply",Words.Get(Word.Select),710,footer,340,ApplySettings,()=>true);
@@ -131,7 +130,7 @@ namespace LevelBrowser
             void PaintSettings()
             {
                 var values=new[]{ConfigSettings.FormatEntryFocus(Words.Language,settingsFocus)+"  ›",
-                    SwitchText(settingsTop),SwitchText(settingsSkip),SwitchText(settingsAutoStart),SwitchText(settingsStars)};
+                    SwitchText(settingsTop),SwitchText(settingsSkip),SwitchText(settingsStars)};
                 for (int i=0;i<values.Length;i++)
                     Label(Require<T17Text>(settingsRows[i].transform,"Title"),values[i]);
                 if (settingsRangeButton)

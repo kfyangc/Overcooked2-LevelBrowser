@@ -464,8 +464,7 @@ namespace LevelBrowser
 
             void PaintEnterButton(bool hover)
             {
-                var target=Selected;
-                bool focus=!enterBlocked&&(browser.watching?hover:target==enterButton.gameObject||(!target&&hover));
+                bool focus=!enterBlocked&&ActionFocused(enterButton,hover);
                 headerFocused|=focus;
                 var theme=ThemeForMode(modeKind<0?0:modeKind);
                 if (enterBlocked)
@@ -571,9 +570,10 @@ namespace LevelBrowser
                         if (button.transform.IsChildOf(activePrompt.transform)) Guard(click,true);
                         return;
                     }
+                    if (browser.watching&&button!=CurrentCard&&!FollowActionAvailable(button)) return;
                     if (button==chefButton||button==settingsButton||button==bannerAction) { PersonalAction(click); return; }
                     if (button==enterButton&&browser.watching) { BrowseFromEnter(); return; }
-                    if (browser.watching&&(button==CurrentCard||button==modeButton||!CurrentCard))
+                    if (browser.watching&&(button==CurrentCard||button==modeButton))
                         PersonalAction(()=>{
                             if (browser.guestRequest!=null||!browser.canBrowse) OpenSlots(false);
                             else browser.ToggleFollow();
@@ -654,16 +654,15 @@ namespace LevelBrowser
 
             void PaintEnter(bool blocked)
             {
-                // Following keeps keyboard and pad focus on the host's card.
                 enterBlocked=blocked;
-                bool canFocus=!enterBlocked&&!browser.watching;
+                bool canFocus=!enterBlocked;
                 if (enterButton) enterButton.targetGraphic.raycastTarget=!enterBlocked;
                 if (enterFocusable!=canFocus)
                 {
                     enterFocusable=canFocus;
                     if (open) LinkColumns();
                 }
-                if (!canFocus&&open&&enterButton&&Selected==enterButton.gameObject) FocusCard();
+                if (!canFocus&&!browser.watching&&open&&enterButton&&Selected==enterButton.gameObject) FocusCard();
             }
 
             void CreateLevels(bool live)
@@ -789,9 +788,7 @@ namespace LevelBrowser
                 for(int i=0;i<levels.Count;i++)
                 {
                     int down=NextRowIndex(i,levels.Count,Columns);
-                    levels[i].navigation=browser.watching?new Navigation {
-                        mode=Navigation.Mode.Explicit,selectOnUp=settingsButton
-                    }:new Navigation {
+                    levels[i].navigation=browser.watching?new Navigation { mode=Navigation.Mode.None }:new Navigation {
                         mode=Navigation.Mode.Explicit,
                         selectOnUp=i>=Columns?levels[i-Columns]:up,
                         selectOnDown=down>=0?levels[down]:null,
@@ -895,6 +892,7 @@ namespace LevelBrowser
                 RefreshLevelControls();
                 RefreshSlots();
                 UpdateTeam();
+                if (browser.watching) RestoreFollowFocus();
                 headerFocused=PromptOpen||Typing;
                 foreach (var paint in paintTabs) paint();
                 PaintCurrentCard();
@@ -944,8 +942,7 @@ namespace LevelBrowser
                     Label(heading,current==null?Words.Get(Word.Favorites):current.Pack.Name+"  "+current.Name);
                     Label(note,b.MissingHostFavorite?Words.Get(Word.MissingKitchen):
                         current==null?"":state.Locked?Hint(current,state):Words.Get(Word.SharedLocalSaves));
-                    bool blocked=current==null || state.Locked || b.watching;
-                    PaintEnter(blocked);
+                    if (!b.watching) PaintEnter(current==null||state.Locked);
                     Label(enterTitle,current==null?"":state.Locked?Words.Get(Word.Locked):Words.Get(Word.Select));
                 }
             }
