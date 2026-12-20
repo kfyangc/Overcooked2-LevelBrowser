@@ -84,7 +84,7 @@ namespace LevelBrowser
             {
                 var b = instance;
                 if (!b || b.root != __instance || !b.visible || b.panel == null || b.panel.ChangingChef) return true;
-                if (!b.mapLaunching&&!b.panel.HideFromBackArrow()) b.panel.Menu.InvokeNavigateOnUICancel();
+                if (!b.mapLaunching) b.panel.Menu.InvokeNavigateOnUICancel();
                 return false;
             }
         }

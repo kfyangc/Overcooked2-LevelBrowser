@@ -311,9 +311,12 @@ try {
     $back=($panel.Methods | Where-Object Name -eq 'Back').Body.Instructions.Operand.Name
     foreach ($patch in 'CancelBrowser','CancelMapPanel') {
         $arrow=(($browser.NestedTypes | Where-Object Name -eq $patch).Methods | Where-Object Name -eq 'Prefix').Body.Instructions.Operand.Name
-        Assert-BrowserCheck ($arrow -contains 'HideFromBackArrow') "$patch routes the native back arrow to guest hide"
+        $route=if ($patch -eq 'CancelBrowser') { 'InvokeNavigateOnUICancel' } else { 'Back' }
+        Assert-BrowserCheck (($arrow -contains $route) -and ($arrow -notcontains 'HideFromBackArrow') -and
+            ($arrow -notcontains 'HideGuest')) "$patch shares the contextual cancel action with Esc and B"
     }
     Assert-BrowserCheck (($back -contains 'HideGuest') -and ($back -contains 'ToggleFollow')) 'Follow cancel hides and free browse can resume following'
+    Assert-BrowserCheck (($back -join ' ') -match 'watching .*HideGuest .*openedSet .*OpenLibrary .*freeBrowse .*ToggleFollow') 'Free browsing returns to collections before resuming host follow'
     $hideValues=($panel.Methods | Where-Object Name -eq 'HideGuest').Body.Instructions.Operand
     Assert-BrowserCheck (($hideValues -contains 0xe83e78) -and ($hideValues -contains 0xa51b4d) -and
         ($hideValues -contains 'Fill')) 'Return button uses a rose fill and dark shadow'

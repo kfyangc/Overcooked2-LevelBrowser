@@ -161,7 +161,7 @@ namespace LevelBrowser
             {
                 var b=instance;
                 if (!b || !b.visible || b.mapRoot!=__instance || b.panel?.ChangingChef==true) return true;
-                if (!b.mapLaunching&&b.panel!=null&&!b.panel.HideFromBackArrow()) b.panel.Back();
+                if (!b.mapLaunching) b.panel?.Back();
                 return false;
             }
         }

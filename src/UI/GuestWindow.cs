@@ -34,13 +34,6 @@ namespace LevelBrowser
 
         sealed partial class NativePanel
         {
-            internal bool HideFromBackArrow()
-            {
-                if (!browser.GuestView||PromptOpen||Typing) return false;
-                PersonalAction(HideGuest);
-                return true;
-            }
-
             void CreateGuestHide(Transform banner,float width)
             {
                 var hide=Box(banner,"HideBrowser",136,54,width,38,16,Deep);
