@@ -1,7 +1,17 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace LevelBrowser
 {
+    // This overlay outlives the menu. Keep native menu selection and submit untouched.
+    internal sealed class ReturnHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        internal System.Action<bool> Paint;
+        public void OnPointerEnter(PointerEventData data) => Paint(true);
+        public void OnPointerExit(PointerEventData data) => Paint(false);
+        void OnDisable() => Paint?.Invoke(false);
+    }
+
     public sealed partial class Browser
     {
         Transform guestReturn;
@@ -34,14 +44,6 @@ namespace LevelBrowser
 
         sealed partial class NativePanel
         {
-            void CreateGuestHide(Transform banner,float width)
-            {
-                var hide=Box(banner,"HideBrowser",136,54,width,38,16,Deep);
-                TextAt(hide.transform,6,0,width-12,38,23,Words.Get(Word.HideBrowser)).color=Color.white;
-                PersonalButton(hide,HideGuest);
-                paintTabs.Add(()=>hide.gameObject.SetActive(browser.guestRequest==null));
-            }
-
             void HideGuest()
             {
                 if (!browser.GuestView||(Host&&!browser.previewGuest)||browser.guestRequest!=null||browser.guestReturn) return;
@@ -51,12 +53,19 @@ namespace LevelBrowser
                 browser.pollAfter=0;
                 var overlay=browser.guestReturn=browser.MapCanvas();
                 overlay.name="LevelBrowserGuestReturn";
-                Box(overlay,"Depth",30,35,290,58,22,Rgb(0xa51b4d));
+                var rose=Rgb(0xe83e78);
+                var shade=Rgb(0xa51b4d);
+                var depth=Box(overlay,"Depth",30,35,290,58,22,shade);
                 var face=Box(overlay,"ReturnBrowser",30,30,290,58,22,Color.white);
-                Box(face.transform,"Fill",3,3,284,52,19,Rgb(0xe83e78));
-                var label=TextAt(face.transform,12,0,266,58,27,Words.Get(Word.ReturnBrowser));
+                var fill=Box(face.transform,"Fill",3,3,284,52,19,rose,Rgb(0xd32a63));
+                var label=TextAt(face.transform,12,0,266,58,TabFontSize,Words.Get(Word.ReturnBrowser));
                 label.color=Color.white;
                 face.raycastTarget=true;
+                face.gameObject.AddComponent<ReturnHover>().Paint=hover=>{
+                    if (!fill||!depth) return;
+                    fill.Fill(hover?TabHoverTop:rose,hover?TabHoverBottom:Rgb(0xd32a63));
+                    depth.Fill(hover?Rust:shade,hover?Rust:shade);
+                };
                 // Recheck the current owner and view in Poll before opening anything.
                 face.gameObject.AddComponent<PointerAction>().Click=()=>{
                     browser.restoreGuest=true;

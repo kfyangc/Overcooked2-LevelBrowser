@@ -14,7 +14,7 @@ namespace LevelBrowser
         {
             const int PageSize=12;
             T17Button officialTab,diyTab;
-            T17Button randomButton,rangeButton,allSets,noSets,previousPage,nextPage,cancelRange,applyRange;
+            T17Button bannerAction,rangeButton,allSets,noSets,previousPage,nextPage,cancelRange,applyRange;
             readonly T17Button[] rangeRows=new T17Button[PageSize];
             readonly T17Text[] rangeLabels=new T17Text[PageSize];
             readonly List<KeyValuePair<string,string>> officialSets=new List<KeyValuePair<string,string>>();
@@ -23,25 +23,38 @@ namespace LevelBrowser
             List<KeyValuePair<string,string>> rangeSets => officialRange?officialSets:customSets;
             readonly HashSet<string> draft=new HashSet<string>();
             GameObject rangePrompt;
-            T17Text rangeStatus,pageNumber,autoStartLabel,randomTitle;
+            T17Text rangeStatus,pageNumber,autoStartLabel,bannerActionTitle;
             bool draftAutoStart;
             int rangePage;
 
             void CreateRandomActions()
             {
                 var bar=bannerTitle.transform.parent;
-                randomButton=Tab(bar,"Random",Words.Get(Word.RandomLevel),136,52,BannerActionWidth,
-                    true,()=>true,DrawKitchen,height:39,radius:16);
-                randomTitle=Require<T17Text>(randomButton.transform,"Title");
+                bannerAction=Tab(bar,"BannerAction","",136,52,BannerActionWidth,
+                    true,()=>true,InvokeBannerAction,height:39,radius:16);
+                bannerActionTitle=Require<T17Text>(bannerAction.transform,"Title");
+                RefreshBannerAction();
                 if (HasDiy) rangeButton=Tab(diyBar.transform,"Range","",751,0,265,true,()=>false,()=>OpenRange(false));
                 RefreshRandomActions();
+            }
+
+            void InvokeBannerAction()
+            {
+                if (browser.GuestView) HideGuest();
+                else DrawKitchen();
+            }
+
+            void RefreshBannerAction()
+            {
+                bool show=!browser.GuestView||browser.guestRequest==null;
+                if (bannerAction.gameObject.activeSelf!=show) bannerAction.gameObject.SetActive(show);
+                Label(bannerActionTitle,Words.Get(browser.GuestView?Word.HideBrowser:
+                    browser.randomAutoStart.Value?Word.RandomLevel:Word.RandomPick));
             }
 
             void RefreshRandomActions()
             {
                 bool show=!browser.GuestView;
-                randomButton.gameObject.SetActive(show);
-                LayoutBanner(show);
                 if (!rangeButton) return;
                 rangeButton.gameObject.SetActive(show);
                 Place(summary.transform,10,0,show?720:SearchX-Left-30,55);
@@ -207,7 +220,7 @@ namespace LevelBrowser
                 browser.randomPool.Selected=selected;
                 RefreshRandomActions();
                 DismissPrompt();
-                if (!InputBlocked) Owner.CachedEventSystem.SetSelectedGameObject(randomButton.gameObject);
+                if (!InputBlocked) Owner.CachedEventSystem.SetSelectedGameObject(bannerAction.gameObject);
             }
 
             int RangePages => Math.Max(1,(rangeSets.Count+PageSize-1)/PageSize);

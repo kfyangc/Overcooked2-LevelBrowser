@@ -24,6 +24,8 @@ namespace LevelBrowser
             T17Button FocusedSource => !browser.watching && Selected==sources[Source].gameObject ? sources[Source] : null;
             int lastOfficial=1;
 
+            const int TabFontSize=24;
+            static readonly Color TabHoverTop=Rgb(0xffb745),TabHoverBottom=Rgb(0xff8628);
             bool headerFocused;
             T17Button Tab(Transform parent,string name,string label,float x,float y,float width,
                 bool primary,Func<bool> active,Action click,bool inline=false,float height=0,float radius=0)
@@ -34,7 +36,7 @@ namespace LevelBrowser
                 var face=Face(button,width,h,radius>0?radius:primary?28:13,Ice,Ice,Deep);
                 var shadow=button.transform.Find("Depth").GetComponent<PanelGraphic>();
                 var title=Require<T17Text>(button.transform,"Title");
-                Configure(title,24);
+                Configure(title,TabFontSize);
                 title.horizontalOverflow=HorizontalWrapMode.Wrap;
                 Place(title.transform,6,1,width-12,h-2);
                 Label(title,label);
@@ -54,7 +56,7 @@ namespace LevelBrowser
                         if (!show) { title.color=Ink; hover=false; return; }
                         if (focusMode)
                         {
-                            face.Fill(Rgb(0xffb745),Rgb(0xff8628));
+                            face.Fill(TabHoverTop,TabHoverBottom);
                             shadow.Fill(Rust,Rust);
                             title.color=Color.white;
                             return;
@@ -67,15 +69,15 @@ namespace LevelBrowser
                         return;
                     }
                     var target=Selected;
-                    bool focus=target==button.gameObject||(!target&&hover);
+                    bool focus=target==button.gameObject||((!target||button==bannerAction)&&hover);
                     var state=ResolveTab(active(),focus);
                     headerFocused|=focus;
                     bool orange=state==TabState.Focused;
                     bool blue=state==TabState.Selected;
                     if (button==searchButton&&!orange) face.Fill(Color.white,Color.white);
                     else if (inline&&!orange) face.Fill(Color.clear,Color.clear);
-                    else face.Fill(orange?Rgb(0xffb745):blue?Rgb(0x3284ad):Rgb(0xb9e4f4),
-                        orange?Rgb(0xff8628):blue?Deep:Rgb(0xa5d8ed));
+                    else face.Fill(orange?TabHoverTop:blue?Rgb(0x3284ad):Rgb(0xb9e4f4),
+                        orange?TabHoverBottom:blue?Deep:Rgb(0xa5d8ed));
                     if (inline) shadow.enabled=false;
                     var depth=orange?Rust:blue?Rgb(0x17557d):Rgb(0x84bdd6);
                     shadow.Fill(depth,depth);
@@ -160,12 +162,12 @@ namespace LevelBrowser
                 var down=Diy?DiyNavigationTarget():FavoriteNavigationTarget();
                 settingsButton.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,selectOnRight=sources[0],
-                    selectOnLeft=!browser.GuestView?randomButton:null,
+                    selectOnLeft=bannerAction,
                     selectOnDown=browser.watching?CurrentCard:down
                 };
-                if (!Diy&&!browser.GuestView)
-                    randomButton.navigation=new Navigation {
-                        mode=Navigation.Mode.Explicit,selectOnRight=settingsButton,selectOnDown=down
+                if (!Diy||browser.GuestView)
+                    bannerAction.navigation=new Navigation {
+                        mode=Navigation.Mode.Explicit,selectOnRight=settingsButton,selectOnDown=browser.watching?CurrentCard:down
                     };
                 for(int i=0;i<sources.Count;i++)
                     sources[i].navigation=new Navigation {
@@ -190,15 +192,15 @@ namespace LevelBrowser
             {
                 var down=levels.Count==0?null:levels[diyIndex];
                 var clear=ButtonOf(clearSearch).GetComponent<T17Button>();
-                bool random=randomButton.gameObject.activeSelf;
+                bool random=!browser.GuestView;
                 if (random)
                 {
-                    randomButton.navigation=new Navigation {
+                    bannerAction.navigation=new Navigation {
                         mode=Navigation.Mode.Explicit,selectOnRight=settingsButton,
                         selectOnUp=diyButton,selectOnDown=rangeButton
                     };
                     rangeButton.navigation=new Navigation {
-                        mode=Navigation.Mode.Explicit,selectOnLeft=randomButton,selectOnRight=searchButton,
+                        mode=Navigation.Mode.Explicit,selectOnLeft=bannerAction,selectOnRight=searchButton,
                         selectOnUp=diyButton,selectOnDown=down
                     };
                 }
@@ -210,7 +212,7 @@ namespace LevelBrowser
                     mode=Navigation.Mode.Explicit,selectOnLeft=searchButton,
                     selectOnUp=diyButton,selectOnDown=down
                 };
-                return random?randomButton:searchButton;
+                return random?bannerAction:searchButton;
             }
 
             bool Typing => Diy&&(search.isFocused||Selected==search.gameObject||searchEnded==Time.frameCount);

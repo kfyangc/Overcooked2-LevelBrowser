@@ -59,7 +59,7 @@ namespace LevelBrowser
 
             void RestoreFollowFocus(T17Button target)
             {
-                if (interrupted||Selected==target.gameObject||Selected==settingsButton.gameObject) return;
+                if (interrupted||Selected==target.gameObject||Selected==settingsButton.gameObject||Selected==bannerAction.gameObject) return;
                 // Mouse motion clears native selection. The queued setter would
                 // replay T17Button's navigation sound on every LateUpdate.
                 var events=Owner.CachedEventSystem;

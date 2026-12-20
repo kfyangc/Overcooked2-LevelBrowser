@@ -307,7 +307,7 @@ try {
         $drawCalls -notcontains 'LaunchPrepared') 'Random host start resolves the chosen card then uses normal confirmation'
     Assert-BrowserCheck ($rangeCalls -contains 'Selected' -and $rangeCalls -contains 'DismissPrompt' -and
         $rangeCalls -notcontains 'Confirm' -and $rangeCalls -notcontains 'DrawKitchen') 'Applying a random range never launches a level'
-    Assert-BrowserCheck ($searchNav -contains 'randomButton' -and $searchNav -contains 'rangeButton') 'DIY navigation reaches both random controls'
+    Assert-BrowserCheck ($searchNav -contains 'bannerAction' -and $searchNav -contains 'rangeButton') 'DIY navigation reaches both random controls'
     $listCalls=($panel.Methods | Where-Object Name -eq 'CollectionList').Body.Instructions.Operand.Name
     $followCalls=($browser.Methods | Where-Object Name -eq 'Follow').Body.Instructions.Operand.Name
     $bindCalls=($panel.Methods | Where-Object Name -eq 'BindCollection').Body.Instructions.Operand.Name
@@ -345,6 +345,17 @@ try {
     Assert-BrowserCheck (($back -contains 'HideGuest') -and ($back -contains 'ToggleFollow')) 'Follow cancel hides and free browse can resume following'
     Assert-BrowserCheck (($back -join ' ') -match 'watching .*HideGuest .*openedSet .*OpenLibrary .*freeBrowse .*ToggleFollow') 'Free browsing returns to collections before resuming host follow'
     $hideValues=($panel.Methods | Where-Object Name -eq 'HideGuest').Body.Instructions.Operand
+    $bannerCreate=($panel.Methods | Where-Object Name -eq 'CreateRandomActions').Body.Instructions.Operand.Name
+    $bannerClick=($panel.Methods | Where-Object Name -eq 'InvokeBannerAction').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($bannerCreate -contains 'Tab') -and ($bannerCreate -contains 'InvokeBannerAction') -and
+        ($bannerClick -contains 'get_GuestView') -and ($bannerClick -contains 'HideGuest') -and
+        ($bannerClick -contains 'DrawKitchen')) 'Guest hide and host random share the same banner button'
+    $returnHover=$module.GetType('LevelBrowser.ReturnHover')
+    Assert-BrowserCheck (($returnHover.BaseType.Name -eq 'MonoBehaviour') -and
+        ($returnHover.Interfaces.InterfaceType.Name -contains 'IPointerEnterHandler') -and
+        ($returnHover.Interfaces.InterfaceType.Name -contains 'IPointerExitHandler') -and
+        ($returnHover.Methods.Name -contains 'OnDisable') -and
+        ($hideValues.FullName -match 'AddComponent<LevelBrowser.ReturnHover>')) 'Return overlay responds to hover without becoming a menu selectable'
     Assert-BrowserCheck (($hideValues -contains 0xe83e78) -and ($hideValues -contains 0xa51b4d) -and
         ($hideValues -contains 'Fill')) 'Return button uses a rose fill and dark shadow'
     Assert-BrowserCheck (($hideOps -contains 'TextAt') -and ($hideOps -notcontains 'set_fontStyle')) 'Return label keeps the native caption font style'

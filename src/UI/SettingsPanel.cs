@@ -21,15 +21,10 @@ namespace LevelBrowser
             bool settingsTop,settingsSkip,settingsAutoStart,settingsStars,rangeFromSettings;
             HashSet<string> settingsRange;
 
-            void LayoutBanner(bool random)
-            {
-                bool split=random||browser.GuestView;
-                Place(bannerTitle.transform,136,4,BannerActionWidth,split?46:90);
-                bannerTitle.resizeTextMaxSize=split?38:52;
-            }
-
             void CreateSettingsButton()
             {
+                Place(bannerTitle.transform,136,4,BannerActionWidth,46);
+                bannerTitle.resizeTextMaxSize=38;
                 settingsButton=Tab(bannerTitle.transform.parent,"Settings","",BannerWidth-GearSize-GearInset,6,
                     GearSize,true,()=>true,OpenSettings,height:GearSize,radius:22);
                 Box(settingsButton.transform,"Gear",17,17,50,50,0,Color.white,null,PanelGraphic.Shape.Gear);

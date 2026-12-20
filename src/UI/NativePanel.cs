@@ -173,12 +173,9 @@ namespace LevelBrowser
                 Box(t,"Hat",50,16,46,47,23,Color.white);
                 Box(t,"Hat",74,29,39,39,20,Color.white);
                 Box(t,"Seam",48,65,50,4,2,Rgb(0x35acca));
-                bool guest=browser.GuestView;
                 bannerTitle=TextAt(t,136,4,200,90,52,bannerText);
                 bannerTitle.alignment=TextAnchor.MiddleLeft;
                 bannerTitle.color=Color.white;
-                LayoutBanner(false);
-                if (guest) CreateGuestHide(t,BannerActionWidth);
                 BindLegend(board);
                 return board;
             }
@@ -574,7 +571,7 @@ namespace LevelBrowser
                         if (button.transform.IsChildOf(activePrompt.transform)) Guard(click,true);
                         return;
                     }
-                    if (button==chefButton||button==settingsButton) { PersonalAction(click); return; }
+                    if (button==chefButton||button==settingsButton||button==bannerAction) { PersonalAction(click); return; }
                     if (button==enterButton&&browser.watching) { BrowseFromEnter(); return; }
                     if (browser.watching&&(button==CurrentCard||button==modeButton||!CurrentCard))
                         PersonalAction(()=>{
@@ -887,7 +884,7 @@ namespace LevelBrowser
             {
                 if (!open || !Owner.CachedEventSystem) return;
                 if (ChangingChef) return;
-                Label(randomTitle,Words.Get(browser.randomAutoStart.Value?Word.RandomLevel:Word.RandomPick));
+                RefreshBannerAction();
                 RestoreChefFocus();
                 // Chat can disable menu input while the host keeps navigating.
                 SyncInput();
