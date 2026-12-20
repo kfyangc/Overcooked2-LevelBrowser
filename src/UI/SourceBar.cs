@@ -160,9 +160,13 @@ namespace LevelBrowser
                 var down=Diy?DiyNavigationTarget():FavoriteNavigationTarget();
                 settingsButton.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,selectOnRight=sources[0],
-                    selectOnLeft=Diy&&!browser.GuestView?randomButton:null,
+                    selectOnLeft=!browser.GuestView?randomButton:null,
                     selectOnDown=browser.watching?CurrentCard:down
                 };
+                if (!Diy&&!browser.GuestView)
+                    randomButton.navigation=new Navigation {
+                        mode=Navigation.Mode.Explicit,selectOnRight=settingsButton,selectOnDown=down
+                    };
                 for(int i=0;i<sources.Count;i++)
                     sources[i].navigation=new Navigation {
                         mode=Navigation.Mode.Explicit,

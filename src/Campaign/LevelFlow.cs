@@ -91,6 +91,11 @@ namespace LevelBrowser
         bool CanLaunch(Level level,LaunchRequest launch,bool confirming)
         {
             if (level.IsDiy) return panel.CheckCollection(level,launch,confirming);
+            return CanLaunchOfficial(level);
+        }
+
+        bool CanLaunchOfficial(Level level)
+        {
             if (Card(level).Locked) return false;
             var save=GetSlots(level.Pack).Saves[PreviewSlot(level.Pack)];
             var scene=level.SceneAt(save);

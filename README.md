@@ -43,9 +43,9 @@ Move up from the first row to reach the filters and tabs. Moving between tabs sw
 
 To search, select the DIY search field or click it, type a query and press Enter. Open a matching set to see the matching levels. Click **×** to see the entire set. Going back restores the outer search.
 
-Solo players and hosts can use **Start random level** below the upper-left title on the DIY page. **Level pool** lets you select one or more sets. All local sets are included by default. Confirming the pool saves it until the game restarts without starting a level.
+Solo players and hosts can use **Start random level** below the upper-left title. In the gear menu, open **Level pool** → **Official levels** to select Story Mode and individual owned DLC packs. Official packs start unchecked and local DIY sets start checked. **Select all** and **Clear all** affect only the current tab. Clear the DIY tab for an official-only pool. Your selection lasts until the game restarts.
 
-Each eligible kitchen has an equal chance, excluding the previous draw when alternatives exist. Drawing clears the search and by default follows the usual start flow, including any save or version prompts. Known missing kitchens are excluded, pending catalogs block the draw, and unreported catalogs do not restrict it.
+Each eligible kitchen has an equal chance, excluding the previous draw when alternatives exist. Official kitchens must be playable with the previewed save and current player count. Throne rooms are excluded. Drawing clears the search and by default follows the usual start flow, including any save or version prompts. Missing or syncing DIY kitchens are excluded, and unreported catalogs do not restrict the draw.
 
 To review the pick before starting, turn off **Start after random pick** in **Level pool** and confirm. **Pick random level** then selects a kitchen so you can draw again or start manually. This setting persists across restarts as `RandomAutoStart` in `[Browser]` and defaults to `true`.
 
@@ -73,7 +73,7 @@ Use the same LevelBrowser version for shared browsing, recommendations and indep
 
 ## Configuration
 
-Use the gear on the upper-left title panel to change your local settings, including while following a host. Confirm to save or cancel to discard changes. With DIYLevel installed, you can also edit your level pool here. A guest's choices do not change the host's settings or pool.
+Use the gear on the upper-left title panel to change your local settings and level pool, including while following a host. Confirm to save or cancel to discard changes. A guest's choices do not change the host's settings or pool.
 
 Edit `[Browser]` in `BepInEx/config/oc2.levelbrowser.cfg`. The `InitialFocus` setting applies when opening the browser from the main menu. Returning from a level or following a host preserves the relevant selection.
 

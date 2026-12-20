@@ -8,15 +8,19 @@ namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        readonly DiyRandom randomPool=new DiyRandom();
+        readonly RandomPool randomPool=new RandomPool();
 
         sealed partial class NativePanel
         {
-            const int PageSize=14;
+            const int PageSize=12;
+            T17Button officialTab,diyTab;
             T17Button randomButton,rangeButton,allSets,noSets,previousPage,nextPage,cancelRange,applyRange;
             readonly T17Button[] rangeRows=new T17Button[PageSize];
             readonly T17Text[] rangeLabels=new T17Text[PageSize];
-            readonly List<Collection> rangeSets=new List<Collection>();
+            readonly List<KeyValuePair<string,string>> officialSets=new List<KeyValuePair<string,string>>();
+            readonly List<KeyValuePair<string,string>> customSets=new List<KeyValuePair<string,string>>();
+            bool officialRange;
+            List<KeyValuePair<string,string>> rangeSets => officialRange?officialSets:customSets;
             readonly HashSet<string> draft=new HashSet<string>();
             GameObject rangePrompt;
             T17Text rangeStatus,pageNumber,autoStartLabel,randomTitle;
@@ -29,31 +33,54 @@ namespace LevelBrowser
                 randomButton=Tab(bar,"Random",Words.Get(Word.RandomLevel),136,52,BannerActionWidth,
                     true,()=>true,DrawKitchen,height:39,radius:16);
                 randomTitle=Require<T17Text>(randomButton.transform,"Title");
-                rangeButton=Tab(diyBar.transform,"Range","",751,0,265,true,()=>false,()=>OpenRange(false));
+                if (HasDiy) rangeButton=Tab(diyBar.transform,"Range","",751,0,265,true,()=>false,()=>OpenRange(false));
+                RefreshRandomActions();
             }
 
             void RefreshRandomActions()
             {
-                bool show=Diy&&!browser.GuestView;
+                bool show=!browser.GuestView;
                 randomButton.gameObject.SetActive(show);
-                rangeButton.gameObject.SetActive(show);
                 LayoutBanner(show);
+                if (!rangeButton) return;
+                rangeButton.gameObject.SetActive(show);
                 Place(summary.transform,10,0,show?720:SearchX-Left-30,55);
                 Label(Require<T17Text>(rangeButton.transform,"Title"),RangeCaption(browser.randomPool.Selected));
             }
 
             void DrawKitchen()
             {
-                if (!Diy||browser.GuestView||!Host||browser.Frozen) return;
+                if (browser.GuestView||!Host||browser.Frozen) return;
+                var official=RandomPool.OfficialCandidates(browser.packs,browser.randomPool.Selected,browser.CanLaunchOfficial);
                 var peers=new List<DiyCatalogSnapshot>();
                 for (int i=0;i<Players;i++)
                     if (!LocalColumn(i)) peers.Add(browser.RemoteCatalogSnapshot(browser.PeerSteamId(i)));
-                if (library.Refresh()) OpenLibrary();
-                string key=browser.randomPool.Draw(library.Sets,peers);
+                if (HasDiy)
+                {
+                    if (library==null) browser.diyCatalog=new DiyLibrary();
+                    if (library.Refresh()&&Diy) OpenLibrary();
+                }
+                string key=browser.randomPool.Draw(library?.Sets,peers,official);
                 if (key==null) { OpenRange(true); return; }
-                ClearDiySearch();
-                dirtyGrid=true;
-                if (!GoToKitchen(key)||TargetKitchen?.Key!=key) { OpenRange(true); return; }
+                if (key.StartsWith("diy:",StringComparison.Ordinal))
+                {
+                    ClearDiySearch();
+                    dirtyGrid=true;
+                    if (!GoToKitchen(key)) { OpenRange(true); return; }
+                }
+                else
+                {
+                    var level=browser.FindKitchen(key);
+                    if (level==null) return;
+                    lastOfficial=browser.packs.IndexOf(level.Pack);
+                    Official(lastOfficial);
+                    Rebind();
+                    browser.index=browser.rows.IndexOf(level);
+                    browser.KeepVisible();
+                    LinkSources();
+                    Focus();
+                }
+                if (browser.Target?.Key!=key) return;
                 browser.pollAfter=0;
                 if (browser.randomAutoStart.Value) Confirm();
             }
@@ -61,13 +88,16 @@ namespace LevelBrowser
             void CreateRandomPrompt(Transform board)
             {
                 var t=CreatePrompt(board,"RandomRange",Words.Get(Word.RandomRange),898,out rangePrompt,1100);
-                rangeStatus=TextAt(t,278,81,544,57,24);
-                allSets=Option(t,"All",Words.Get(Word.SelectAll),36,81,224,()=>SetAll(true));
-                noSets=Option(t,"None",Words.Get(Word.SelectNone),840,81,224,()=>SetAll(false));
+                officialTab=Option(t,"Official","",36,81,HasDiy?506:1028,()=>SwitchRange(true),()=>officialRange);
+                diyTab=Option(t,"DIY","",558,81,506,()=>SwitchRange(false),()=>!officialRange);
+                diyTab.gameObject.SetActive(HasDiy);
+                rangeStatus=TextAt(t,278,151,544,57,24);
+                allSets=Option(t,"All",Words.Get(Word.SelectAll),36,151,224,()=>SetAll(true));
+                noSets=Option(t,"None",Words.Get(Word.SelectNone),840,151,224,()=>SetAll(false));
                 for (int i=0;i<PageSize;i++)
                 {
                     int row=i;
-                    var button=rangeRows[i]=Option(t,"Set"+i,"",36+i%2*522,158+i/2*70,506,
+                    var button=rangeRows[i]=Option(t,"Set"+i,"",36+i%2*522,228+i/2*70,506,
                         ()=>ToggleRange(row),()=>RangeSelected(row));
                     rangeLabels[i]=Require<T17Text>(button.transform,"Title");
                     rangeLabels[i].alignment=TextAnchor.MiddleLeft;
@@ -93,47 +123,70 @@ namespace LevelBrowser
             void OpenRange(bool noMatch)
             {
                 bool nested=activePrompt==settingsPrompt&&PromptOpen;
-                if (!nested&&(!Diy||browser.GuestView||!Host||browser.Frozen)) return;
-                if (library==null) { browser.diyCatalog=new DiyLibrary(); library.Refresh(); }
-                if (!rangePrompt) CreateRandomPrompt(diyBar.transform.parent);
+                if (!nested&&(browser.GuestView||!Host||browser.Frozen)) return;
+                if (HasDiy)
+                {
+                    if (library==null) browser.diyCatalog=new DiyLibrary();
+                    if (library.Refresh()&&Diy) OpenLibrary();
+                }
+                if (!rangePrompt) CreateRandomPrompt(Menu.transform.Find("CardBoard"));
                 draftAutoStart=nested?settingsAutoStart:browser.randomAutoStart.Value;
                 var selected=nested?settingsRange:browser.randomPool.Selected;
                 PaintAutoStart();
-                rangeSets.Clear();
+                officialSets.Clear();
+                customSets.Clear();
                 draft.Clear();
+                foreach (var pack in browser.packs)
+                {
+                    if (pack.Id==Pack.FavoritesPackId||!pack.Owned) continue;
+                    string key=RandomPool.OfficialKey(pack);
+                    var row=new KeyValuePair<string,string>(key,pack.Id==-1?pack.Name:"DLC · "+pack.Name);
+                    if (pack.Id==-1) officialSets.Insert(0,row);
+                    else officialSets.Add(row);
+                    if (selected!=null&&selected.Contains(key)) draft.Add(key);
+                }
                 var seen=new HashSet<string>();
-                foreach (var set in library.Sets)
+                var sets=library==null?new List<Collection>():new List<Collection>(library.Sets);
+                PinnedFirst(sets,browser.collectionPins);
+                foreach (var set in sets)
                 {
                     if (!seen.Add(set.PinKey)) continue;
-                    rangeSets.Add(set);
+                    customSets.Add(new KeyValuePair<string,string>(set.PinKey,set.Name));
                     if (selected==null||selected.Contains(set.PinKey))
                         draft.Add(set.PinKey);
                 }
-                PinnedFirst(rangeSets,browser.collectionPins);
+                officialRange=!Diy||customSets.Count==0;
                 rangePage=0;
                 RefreshRange();
                 if (noMatch) Label(rangeStatus,Words.Get(Word.NoRandomLevel));
                 rangeFromSettings=nested;
                 if (nested) settingsPrompt.SetActive(false);
-                ShowPrompt(rangePrompt,rangeSets.Count==0?cancelRange:rangeRows[0]);
+                ShowPrompt(rangePrompt,rangeSets.Count==0?officialTab:rangeRows[0]);
+            }
+
+            void SwitchRange(bool official)
+            {
+                officialRange=official;
+                rangePage=0;
+                RefreshRange();
             }
 
             void SetAll(bool include)
             {
-                draft.Clear();
-                if (include) foreach (var set in rangeSets) draft.Add(set.PinKey);
+                foreach (var set in rangeSets)
+                    if (include) draft.Add(set.Key); else draft.Remove(set.Key);
                 RefreshRange();
             }
 
             bool RangeSelected(int row)
             {
                 int i=rangePage*PageSize+row;
-                return i<rangeSets.Count&&draft.Contains(rangeSets[i].PinKey);
+                return i<rangeSets.Count&&draft.Contains(rangeSets[i].Key);
             }
 
             void ToggleRange(int row)
             {
-                string key=rangeSets[rangePage*PageSize+row].PinKey;
+                string key=rangeSets[rangePage*PageSize+row].Key;
                 if (!draft.Add(key)) draft.Remove(key);
                 RefreshRange();
             }
@@ -141,7 +194,8 @@ namespace LevelBrowser
             void ApplyRange()
             {
                 if (draft.Count==0) { Label(rangeStatus,Words.Get(Word.EmptyRange)); return; }
-                var selected=draft.Count==rangeSets.Count?null:new HashSet<string>(draft);
+                var selected=draft.Count==customSets.Count&&customSets.TrueForAll(s=>draft.Contains(s.Key))
+                    ?null:new HashSet<string>(draft);
                 if (rangeFromSettings)
                 {
                     settingsAutoStart=draftAutoStart;
@@ -166,19 +220,22 @@ namespace LevelBrowser
 
             void RefreshRange()
             {
-                Label(rangeStatus,Words.Get(Word.Collections)+"   "+draft.Count+" / "+rangeSets.Count);
+                int officialCount=officialSets.FindAll(s=>draft.Contains(s.Key)).Count;
+                Label(Require<T17Text>(officialTab.transform,"Title"),Words.Get(Word.OfficialLevels)+"   "+officialCount+" / "+officialSets.Count);
+                Label(Require<T17Text>(diyTab.transform,"Title"),Words.Get(Word.DiyLevels)+"   "+(draft.Count-officialCount)+" / "+customSets.Count);
+                Label(rangeStatus,officialRange?Words.Get(Word.OfficialLevels):Words.Get(Word.Collections));
                 bool pages=RangePages>1;
                 previousPage.gameObject.SetActive(pages);
                 nextPage.gameObject.SetActive(pages);
                 Label(pageNumber,(rangePage+1)+" / "+RangePages);
-                var buttons=new List<T17Button>{allSets,noSets};
+                var buttons=new List<T17Button>{officialTab,HasDiy?diyTab:null,allSets,noSets};
                 for (int i=0;i<PageSize;i++)
                 {
                     int n=rangePage*PageSize+i;
                     rangeRows[i].gameObject.SetActive(n<rangeSets.Count);
                     if (n>=rangeSets.Count) continue;
                     var set=rangeSets[n];
-                    Label(rangeLabels[i],(RangeSelected(i)?"✓  ":"–  ")+set.Name);
+                    Label(rangeLabels[i],(RangeSelected(i)?"✓  ":"–  ")+set.Value);
                     buttons.Add(rangeRows[i]);
                 }
                 if (buttons.Count%2!=0) buttons.Add(null);

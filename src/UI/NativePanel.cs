@@ -330,6 +330,7 @@ namespace LevelBrowser
                 CreateDetails(board);
                 CreateFavoriteFilters(board);
                 if (HasDiy) CreateLibraryBar(board);
+                CreateRandomActions();
                 CreateTeam(board);
                 CreatePrompts(board);
             }
@@ -886,6 +887,7 @@ namespace LevelBrowser
             {
                 if (!open || !Owner.CachedEventSystem) return;
                 if (ChangingChef) return;
+                Label(randomTitle,Words.Get(browser.randomAutoStart.Value?Word.RandomLevel:Word.RandomPick));
                 RestoreChefFocus();
                 // Chat can disable menu input while the host keeps navigating.
                 SyncInput();

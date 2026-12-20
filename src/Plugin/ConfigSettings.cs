@@ -141,18 +141,18 @@ namespace LevelBrowser
             },
             // RandomAutoStartDesc
             new[] {
-                "Start the selected DIY level after drawing. Turn off to review the pick or draw again.",
-                "Lance le niveau DIY tiré au sort. Désactivez pour vérifier le choix ou relancer le tirage.",
-                "Avvia il livello DIY estratto. Disattiva per controllare il risultato o ripetere il sorteggio.",
-                "Startet das ausgeloste DIY-Level. Deaktivieren, um die Auswahl zu prüfen oder erneut zu würfeln.",
-                "Inicia el nivel DIY sorteado. Desactiva para revisar la selección o volver a sortear.",
-                "Запускать выбранный случайно уровень DIY. Отключите для просмотра или повторного выбора.",
-                "Inicia a fase DIY sorteada. Desative para conferir a escolha ou sortear novamente.",
-                "Uruchamia wylosowany poziom DIY. Wyłącz, aby sprawdzić wybór lub losować ponownie.",
-                "抽中 DIY 关卡后进入正常开局流程。关闭后只选中关卡，可重抽或手动确认。",
-                "抽選したDIYステージを開始します。オフにすると、結果を確認してから再抽選や開始ができます。",
-                "추첨한 DIY 레벨을 시작합니다. 끄면 결과를 확인하고 다시 뽑거나 직접 시작할 수 있습니다.",
-                "抽中 DIY 關卡後進入正常開局流程。關閉後只選取關卡，可重抽或手動確認。"
+                "Start the selected level after drawing. Turn off to review the pick or draw again.",
+                "Lance le niveau tiré au sort. Désactivez pour vérifier le choix ou relancer le tirage.",
+                "Avvia il livello estratto. Disattiva per controllare il risultato o ripetere il sorteggio.",
+                "Startet das ausgeloste Level. Deaktivieren, um die Auswahl zu prüfen oder erneut zu würfeln.",
+                "Inicia el nivel sorteado. Desactiva para revisar la selección o volver a sortear.",
+                "Запускать выбранный случайно уровень. Отключите для просмотра или повторного выбора.",
+                "Inicia a fase sorteada. Desative para conferir a escolha ou sortear novamente.",
+                "Uruchamia wylosowany poziom. Wyłącz, aby sprawdzić wybór lub losować ponownie.",
+                "抽中关卡后进入正常开局流程。关闭后只选中关卡，可重抽或手动确认。",
+                "抽選したステージを開始します。オフにすると、結果を確認してから再抽選や開始ができます。",
+                "추첨한 레벨을 시작합니다. 끄면 결과를 확인하고 다시 뽑거나 직접 시작할 수 있습니다.",
+                "抽中關卡後進入正常開局流程。關閉後只選取關卡，可重抽或手動確認。"
             },
             // EarlyFourStarsName
             new[] {

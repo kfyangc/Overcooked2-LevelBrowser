@@ -303,7 +303,7 @@ try {
         $drawConfirm.Previous.Previous.OpCode.FlowControl -eq 'Cond_Branch') 'Random preview selects the card before the auto-start gate'
     Assert-BrowserCheck (($rangeCalls -contains 'draftAutoStart') -and ($rangeCalls -contains 'set_Value') -and
         (($panel.Methods | Where-Object Name -eq 'DismissPrompt').Body.Instructions.Operand.Name -notcontains 'randomAutoStart')) 'Only applying the range saves the toggle'
-    Assert-BrowserCheck (($drawCalls -join ' ') -match 'get_GuestView .*get_Host .*Draw .*GoToKitchen .*get_TargetKitchen .*Confirm' -and
+    Assert-BrowserCheck (($drawCalls -join ' ') -match 'get_GuestView .*get_Host .*Draw .*GoToKitchen .*get_Target .*Confirm' -and
         $drawCalls -notcontains 'LaunchPrepared') 'Random host start resolves the chosen card then uses normal confirmation'
     Assert-BrowserCheck ($rangeCalls -contains 'Selected' -and $rangeCalls -contains 'DismissPrompt' -and
         $rangeCalls -notcontains 'Confirm' -and $rangeCalls -notcontains 'DrawKitchen') 'Applying a random range never launches a level'
@@ -1211,13 +1211,41 @@ $pNoVer = $resolve.Invoke($null,@($roundTrip,$eEmpty.GetType().GetField('Identit
 $pMissing = $resolve.Invoke($null,@($roundTrip,[Activator]::CreateInstance($idType,$flags,$null,@('测试合集','Test Pack','Chef','other','v1'),$null),$null))
 $pLoading = $resolve.Invoke($null,@([Activator]::CreateInstance($snapType,$flags,$null,@($true,$null),$null),$id1,$null))
 $pUnrep = $resolve.Invoke($null,@($null,$id1,$null))
-$randomType=$plugin.GetType('LevelBrowser.DiyRandom',$true)
+$randomType=$plugin.GetType('LevelBrowser.RandomPool',$true)
 $randomPool=[Activator]::CreateInstance($randomType,$true)
 $candidates=$randomType.GetMethod('Candidates',$flags)
 $draw=$randomType.GetMethod('Draw',$flags)
 $selection=$randomType.GetField('Selected',$flags)
 $peers=[Activator]::CreateInstance($candidates.GetParameters()[2].ParameterType)
 $chosen=[Activator]::CreateInstance($selection.FieldType)
+$officialCandidates=$randomType.GetMethod('OfficialCandidates',$flags)
+$officialPacks=[Activator]::CreateInstance($officialCandidates.GetParameters()[0].ParameterType)
+$poolLevelType=$level.GetType()
+$poolPackType=$pack.GetType()
+foreach ($dlc in -2,-1,2,5,9) {
+    $poolPack=[Activator]::CreateInstance($poolPackType,$true)
+    $poolPackType.GetField('Id',$flags).SetValue($poolPack,$dlc)
+    $poolPackType.GetField('Owned',$flags).SetValue($poolPack,($dlc -ne 9))
+    foreach ($n in 0,1,2) {
+        $kitchen=[Activator]::CreateInstance($poolLevelType,$true)
+        $poolLevelType.GetField('Key',$flags).SetValue($kitchen,"$dlc`:$n")
+        $poolLevelType.GetField('Index',$flags).SetValue($kitchen,$n)
+        if ($n -eq 0) { $poolLevelType.GetField('ThroneIndices',$flags).SetValue($kitchen,[int[]]@(0)) }
+        $poolPackType.GetField('Levels',$flags).GetValue($poolPack).Add($kitchen)
+    }
+    $officialPacks.Add($poolPack)
+}
+$playable=[Predicate[object]]{param($k) $poolLevelType.GetField('Index',$flags).GetValue($k) -ne 2}
+$noOfficial=$officialCandidates.Invoke($null,@($officialPacks,$null,$playable))
+Assert-BrowserCheck ($noOfficial.Count -eq 0) 'Official kitchens are opt-in by default'
+$officialChoice=[Activator]::CreateInstance($selection.FieldType)
+[void]$officialChoice.Add('official:-1')
+$storyOnly=$officialCandidates.Invoke($null,@($officialPacks,$officialChoice,$playable))
+Assert-BrowserCheck (($storyOnly -join ',') -eq '-1:1') 'Story excludes DLC, cutscenes and locked kitchens'
+$officialChoice.Clear()
+foreach ($id in -2,2,9) { [void]$officialChoice.Add("official:$id") }
+$oneDlc=$officialCandidates.Invoke($null,@($officialPacks,$officialChoice,$playable))
+Assert-BrowserCheck (($oneDlc -join ',') -eq '2:1') 'Individual DLC excludes story, favorites, unchecked and unowned DLC'
 foreach ($i in 0,1) {
     $group=$sets[$i]
     $identity=if ($i -eq 0) { $id1 } else { $fallback }
@@ -1228,26 +1256,29 @@ foreach ($i in 0,1) {
         $item.GetType().GetField('Key',$flags).SetValue($item,"set$i/$scene")
     }
 }
-$poolKeys=$candidates.Invoke($null,@($sets,$null,$peers,$null))
+$poolKeys=$candidates.Invoke($null,@($sets,$null,$peers))
 Assert-BrowserCheck ($null -eq $selection.GetValue($randomPool) -and
     ($poolKeys -join ',') -ceq 'set0/A,set0/B,set1/B,set1/C') 'Random pool defaults to every kitchen across all sets'
-Assert-BrowserCheck ($candidates.Invoke($null,@($sets,$chosen,$peers,$null)).Count -eq 0) 'Empty random range never silently selects everything'
+Assert-BrowserCheck ($candidates.Invoke($null,@($sets,$chosen,$peers)).Count -eq 0) 'Empty random range never silently selects everything'
 [void]$chosen.Add('set1')
 $selection.SetValue($randomPool,$chosen)
-$firstDraw=$draw.Invoke($randomPool,@($sets,$peers))
-$secondDraw=$draw.Invoke($randomPool,@($sets,$peers))
+$firstDraw=$draw.Invoke($randomPool,@($sets,$peers,$noOfficial))
+$secondDraw=$draw.Invoke($randomPool,@($sets,$peers,$noOfficial))
 Assert-BrowserCheck ($firstDraw -ne $secondDraw -and $firstDraw -like 'set1/*' -and $secondDraw -like 'set1/*') 'Random draws stay inside the chosen set and avoid immediate repeats'
 $peers.Add($null)
-Assert-BrowserCheck ($candidates.Invoke($null,@($sets,$null,$peers,$null)).Count -eq 4) 'Unreported guests do not empty the random pool'
+Assert-BrowserCheck ($candidates.Invoke($null,@($sets,$null,$peers)).Count -eq 4) 'Unreported guests do not empty the random pool'
 $peers.Add([Activator]::CreateInstance($snapType,$flags,$null,@($true,$null),$null))
-Assert-BrowserCheck ($null -eq $draw.Invoke($randomPool,@($sets,$peers))) 'Pending guest catalogs prevent random launch'
+Assert-BrowserCheck ($null -eq $draw.Invoke($randomPool,@($sets,$peers,$noOfficial))) 'Pending guest catalogs prevent random launch'
 $peers.Clear()
 [void]$entryType.GetField('Scenes',$flags).GetValue($e1).Add('B')
 $peers.Add([Activator]::CreateInstance($snapType,$flags,$null,@($false,$entryList),$null))
-Assert-BrowserCheck ($null -eq $draw.Invoke($randomPool,@($sets,$peers))) 'Known missing pack never causes a random draw outside the chosen range'
+Assert-BrowserCheck ($null -eq $draw.Invoke($randomPool,@($sets,$peers,$noOfficial))) 'Known missing pack never causes a random draw outside the chosen range'
 $selection.SetValue($randomPool,$null)
-Assert-BrowserCheck ($draw.Invoke($randomPool,@($sets,$peers)) -ceq 'set0/B' -and
-    $draw.Invoke($randomPool,@($sets,$peers)) -ceq 'set0/B') 'Single compatible kitchen remains drawable when the rest of the pack is missing'
+Assert-BrowserCheck ($draw.Invoke($randomPool,@($sets,$peers,$noOfficial)) -ceq 'set0/B' -and
+    $draw.Invoke($randomPool,@($sets,$peers,$noOfficial)) -ceq 'set0/B') 'Single compatible kitchen remains drawable when the rest of the pack is missing'
+Assert-BrowserCheck ($draw.Invoke($randomPool,@($sets,$peers,$storyOnly)) -ceq '-1:1' -and
+    $draw.Invoke($randomPool,@($sets,$peers,$storyOnly)) -ceq 'set0/B') 'Mixed pool avoids repeats across story and DIY'
+Assert-BrowserCheck ($draw.Invoke($randomPool,@($null,$peers,$oneDlc)) -ceq '2:1') 'Official draw works without DIYLevel'
 $presState = $presType.GetField('State',$flags)
 $presVer = $presType.GetField('Version',$flags)
 Assert-BrowserCheck ($presState.GetValue($pMissingKitchen).ToString() -eq 'MissingKitchen') 'Reject a missing scene even when the package and version match'
@@ -1591,6 +1622,14 @@ Assert-BrowserCheck ($targetSibling.Invoke($null,@(5,1)) -eq 1 -and
 $cfgType = $plugin.GetType('LevelBrowser.ConfigSettings',$true)
 $entryTextType = $cfgType.GetNestedType('EntryText',$flags)
 $cfgRows = $cfgType.GetField('Rows',$flags).GetValue($null)
+$wrapHint=$wall.GetMethod('WrapHint',$flags)
+$fits=[Func[string,bool]]{param($line) $line.Length -le 38}
+foreach ($desc in 'StoryEntryAtTopDesc','EarlyFourStarsDesc','InitialFocusDesc') {
+    $jp=$cfgRows[[int][Enum]::Parse($entryTextType,$desc)][9]
+    $lines=$wrapHint.Invoke($null,@($jp,$fits)).Split("`n")
+    Assert-BrowserCheck ($lines.Count -gt 1 -and !($lines | Where-Object { $_.Length -gt 38 }) -and
+        (($lines -join '') -replace ' ','') -ceq ($jp -replace ' ','')) "Japanese $desc wraps without dropping characters"
+}
 $cfgLocales = $cfgType.GetField('Locales',$flags).GetValue($null)
 $entryTextCount = [int][Enum]::Parse($entryTextType,'Count')
 $allCfgComplete = ($cfgRows.Length -eq $entryTextCount) -and ($cfgLocales.Length -eq 12)

@@ -35,19 +35,49 @@ namespace LevelBrowser
                 Box(settingsButton.transform,"Gear",17,17,50,50,0,Color.white,null,PanelGraphic.Shape.Gear);
             }
 
-            static string RangeCaption(HashSet<string> selection) => Words.Get(Word.RandomRange)+" · "+
-                (selection==null?Words.Get(Word.All):selection.Count.ToString());
+            string RangeCaption(HashSet<string> selection) => Words.Get(Word.RandomRange)+" · "+
+                (selection==null?(HasDiy?"DIY "+Words.Get(Word.All):"0"):selection.Count.ToString());
+
+            // Unity can treat an entire Japanese sentence as one unbreakable word.
+            internal static string WrapHint(string text,Func<string,bool> fits)
+            {
+                var lines=new List<string>();
+                while (text.Length>1&&!fits(text))
+                {
+                    int lo=1,hi=text.Length;
+                    while (hi-lo>1)
+                    {
+                        int mid=(lo+hi)/2;
+                        if (fits(text.Substring(0,mid))) lo=mid;
+                        else hi=mid;
+                    }
+                    int end=lo;
+                    while (end>0&&!char.IsWhiteSpace(text[end])&&text[end]<'\u3000'&&text[end-1]<'\u3000') end--;
+                    if (end==0) end=lo;
+                    while (end>1&&"、。，．！？）」』".IndexOf(text[end])>=0) end--;
+                    lines.Add(text.Substring(0,end).TrimEnd());
+                    text=text.Substring(end).TrimStart();
+                }
+                lines.Add(text);
+                return string.Join("\n",lines.ToArray());
+            }
 
             void AddSetting(Transform parent,TextKey name,TextKey description,Action change)
             {
-                float y=82+settingsRows.Count*116;
-                var heading=TextAt(parent,44,y,800,36,26,ConfigSettings.GetText(Words.Language,name));
+                float y=82+settingsRows.Count*126;
+                var heading=TextAt(parent,44,y,960,36,26,ConfigSettings.GetText(Words.Language,name));
                 heading.alignment=TextAnchor.MiddleLeft;
-                var hint=TextAt(parent,44,y+36,800,68,20,ConfigSettings.GetText(Words.Language,description));
+                var hint=TextAt(parent,44,y+36,960,84,20);
                 hint.alignment=TextAnchor.UpperLeft;
+                hint.resizeTextForBestFit=false;
                 hint.horizontalOverflow=HorizontalWrapMode.Wrap;
+                hint.verticalOverflow=VerticalWrapMode.Overflow;
+                var metrics=hint.GetGenerationSettings(Vector2.zero);
+                var generator=hint.cachedTextGeneratorForLayout;
+                Label(hint,WrapHint(ConfigSettings.GetText(Words.Language,description),
+                    line=>generator.GetPreferredWidth(line,metrics)<=948*hint.pixelsPerUnit));
                 hint.color=Deep;
-                settingsRows.Add(Option(parent,name.ToString(),"",868,y+21,328,()=>{
+                settingsRows.Add(Option(parent,name.ToString(),"",1030,y+21,326,()=>{
                     change();
                     PaintSettings();
                 }));
@@ -55,22 +85,19 @@ namespace LevelBrowser
 
             void CreateSettingsPrompt()
             {
-                float footer=HasDiy?760:674;
+                const float footer=800;
                 var t=CreatePrompt(Menu.transform.Find("CardBoard"),"BrowserSettings",
-                    Words.Get(Word.Kitchens)+" · "+Words.Get(Word.Settings),footer+94,out settingsPrompt,1240);
+                    Words.Get(Word.Kitchens)+" · "+Words.Get(Word.Settings),footer+94,out settingsPrompt,1400);
                 AddSetting(t,TextKey.InitialFocusName,TextKey.InitialFocusDesc,
                     ()=>settingsFocus=(EntryFocus)StepTab((int)settingsFocus,1,4));
                 AddSetting(t,TextKey.StoryEntryAtTopName,TextKey.StoryEntryAtTopDesc,()=>settingsTop=!settingsTop);
                 AddSetting(t,TextKey.SkipExitConfirmationName,TextKey.SkipExitConfirmationDesc,()=>settingsSkip=!settingsSkip);
                 AddSetting(t,TextKey.RandomAutoStartName,TextKey.RandomAutoStartDesc,()=>settingsAutoStart=!settingsAutoStart);
                 AddSetting(t,TextKey.EarlyFourStarsName,TextKey.EarlyFourStarsDesc,()=>settingsStars=!settingsStars);
-                if (HasDiy)
-                {
-                    settingsRangeButton=Option(t,"Range","",44,670,1152,()=>OpenRange(false));
-                    settingsRows.Add(settingsRangeButton);
-                }
-                settingsCancel=Option(t,"Cancel",Words.Get(Word.Cancel),270,footer,340,DismissPrompt);
-                settingsApply=Option(t,"Apply",Words.Get(Word.Select),630,footer,340,ApplySettings,()=>true);
+                settingsRangeButton=Option(t,"Range","",44,720,1312,()=>OpenRange(false));
+                settingsRows.Add(settingsRangeButton);
+                settingsCancel=Option(t,"Cancel",Words.Get(Word.Cancel),350,footer,340,DismissPrompt);
+                settingsApply=Option(t,"Apply",Words.Get(Word.Select),710,footer,340,ApplySettings,()=>true);
             }
 
             void LinkSettings()
@@ -124,7 +151,7 @@ namespace LevelBrowser
                 browser.randomAutoStart.Value=settingsAutoStart;
                 browser.earlyFourStars.Value=settingsStars;
                 browser.randomPool.Selected=settingsRange;
-                if (HasDiy) RefreshRandomActions();
+                RefreshRandomActions();
                 DismissPrompt();
             }
         }
