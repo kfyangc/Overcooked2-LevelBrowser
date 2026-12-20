@@ -108,6 +108,7 @@ internal enum Word
     Sent,
     SuggestedBy,
     RandomLevel,
+    RandomPick,
     RandomRange,
     SelectAll,
     SelectNone,
@@ -335,6 +336,8 @@ internal static class Words
         new[] { "Suggested by {0}", "Proposé par {0}", "Proposta di {0}", "Tipp von {0}", "Sugerencia de {0}", "Совет от {0}", "Sugestão de {0}", "Proponuje {0}", "{0} 推荐", "{0} のおすすめ", "{0} 추천", "{0} 推薦" },
         // RandomLevel
         new[] { "Start random level", "Lancer au hasard", "Avvia livello casuale", "Zufallslevel starten", "Jugar al azar", "Играть наугад", "Jogar fase aleatória", "Graj losowo", "随机开局", "ランダム開始", "무작위 시작", "隨機開局" },
+        // RandomPick
+        new[] { "Pick random level", "Tirer au sort", "Estrai livello", "Level auslosen", "Sortear nivel", "Выбрать случайно", "Sortear fase", "Losuj poziom", "随机选关", "ランダム選択", "무작위 선택", "隨機選關" },
         // RandomRange
         new[] { "Level pool", "Packs à inclure", "Raccolte incluse", "Levelauswahl", "Packs incluidos", "Наборы уровней", "Pacotes incluídos", "Zestawy do losowania", "随机范围", "抽選対象", "추첨 범위", "隨機範圍" },
         // SelectAll

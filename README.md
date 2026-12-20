@@ -45,7 +45,9 @@ To search, select the DIY search field or click it, type a query and press Enter
 
 Solo players and hosts can use **Start random level** beside the DIY search box. **Level pool** lets you select one or more sets. All local sets are included by default. Confirming the pool saves it until the game restarts without starting a level.
 
-Each eligible kitchen has an equal chance, excluding the previous draw when alternatives exist. Drawing clears the search and immediately follows the usual start flow, including any save or version prompts. Known missing kitchens are excluded, pending catalogs block the draw, and unreported catalogs do not restrict it.
+Each eligible kitchen has an equal chance, excluding the previous draw when alternatives exist. Drawing clears the search and by default follows the usual start flow, including any save or version prompts. Known missing kitchens are excluded, pending catalogs block the draw, and unreported catalogs do not restrict it.
+
+To review the pick before starting, turn off **Start after random pick** in **Level pool** and confirm. **Pick random level** then selects a kitchen so you can draw again or start manually. This setting persists across restarts as `RandomAutoStart` in `[Browser]` and defaults to `true`.
 
 ## Saves & Game Modes
 

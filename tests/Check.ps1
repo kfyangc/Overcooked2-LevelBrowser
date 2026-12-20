@@ -296,6 +296,13 @@ try {
     $libraryCalls=($panel.Methods | Where-Object Name -eq 'UpdateLibrary').Body.Instructions.Operand.Name
     $drawCalls=($panel.Methods | Where-Object Name -eq 'DrawKitchen').Body.Instructions.Operand.Name
     $rangeCalls=($panel.Methods | Where-Object Name -eq 'ApplyRange').Body.Instructions.Operand.Name
+    $randomBind=($browser.Methods | Where-Object Name -eq 'Awake').Body.Instructions | Where-Object { $_.Operand -eq 'RandomAutoStart' }
+    Assert-BrowserCheck ($randomBind.Next.OpCode.Name -eq 'ldc.i4.1') 'Random auto-start defaults to enabled'
+    $drawConfirm=($panel.Methods | Where-Object Name -eq 'DrawKitchen').Body.Instructions | Where-Object { $_.Operand.Name -eq 'Confirm' }
+    Assert-BrowserCheck (($drawCalls -join ' ') -match 'GoToKitchen .*randomAutoStart get_Value Confirm' -and
+        $drawConfirm.Previous.Previous.OpCode.FlowControl -eq 'Cond_Branch') 'Random preview selects the card before the auto-start gate'
+    Assert-BrowserCheck (($rangeCalls -contains 'draftAutoStart') -and ($rangeCalls -contains 'set_Value') -and
+        (($panel.Methods | Where-Object Name -eq 'DismissPrompt').Body.Instructions.Operand.Name -notcontains 'randomAutoStart')) 'Only applying the range saves the toggle'
     Assert-BrowserCheck (($drawCalls -join ' ') -match 'get_GuestView .*get_Host .*Draw .*GoToKitchen .*get_TargetKitchen .*Confirm' -and
         $drawCalls -notcontains 'LaunchPrepared') 'Random host start resolves the chosen card then uses normal confirmation'
     Assert-BrowserCheck ($rangeCalls -contains 'Selected' -and $rangeCalls -contains 'DismissPrompt' -and
@@ -1628,6 +1635,13 @@ try {
     $focusEntry = & $invokeBind $bindFocus 'InitialFocus' ([Enum]::Parse($entryFocusType,'Official')) 'InitialFocusName' 'InitialFocusDesc' 40
     $topEntry = & $invokeBind $bindBool 'StoryEntryAtTop' $false 'StoryEntryAtTopName' 'StoryEntryAtTopDesc' 30
     $skipEntry = & $invokeBind $bindBool 'SkipExitConfirmation' $false 'SkipExitConfirmationName' 'SkipExitConfirmationDesc' 20
+    $autoEntry = & $invokeBind $bindBool 'RandomAutoStart' $true 'RandomAutoStartName' 'RandomAutoStartDesc' 15
+    $autoEntry.Value=$false
+    $tempCfg.Save()
+    $reloaded=[BepInEx.Configuration.ConfigFile]::new($tempCfgPath,$false)
+    $autoReloaded=$bindBool.Invoke($cfgObj,@($reloaded.PSObject.BaseObject,'Browser','RandomAutoStart',$true,$groupBrowser,
+        [Enum]::Parse($entryTextType,'RandomAutoStartName'),[Enum]::Parse($entryTextType,'RandomAutoStartDesc'),15,$null,$null))
+    Assert-BrowserCheck ($autoReloaded.Value -eq $false) 'Disabled random auto-start survives config reload'
     $starsEntry = & $invokeBind $bindBool 'EarlyFourStars' $false 'EarlyFourStarsName' 'EarlyFourStarsDesc' 10
     $translations = $cfgType.GetMethod('BuildModSettingsTranslations',$flags).Invoke($cfgObj,$null)
     $expectedKeys = @(
@@ -1635,6 +1649,7 @@ try {
         'config/Browser/InitialFocus','config/Browser/InitialFocus/description',
         'config/Browser/StoryEntryAtTop','config/Browser/StoryEntryAtTop/description',
         'config/Browser/SkipExitConfirmation','config/Browser/SkipExitConfirmation/description',
+        'config/Browser/RandomAutoStart','config/Browser/RandomAutoStart/description',
         'config/Browser/EarlyFourStars','config/Browser/EarlyFourStars/description'
     )
     $tableValid = ($translations.Count -eq 12) -and

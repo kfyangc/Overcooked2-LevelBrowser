@@ -628,6 +628,7 @@ namespace LevelBrowser
             void RefreshDiy()
             {
                 Control="DIYLevel";
+                Label(randomTitle,Words.Get(browser.randomAutoStart.Value?Word.RandomLevel:Word.RandomPick));
                 float now=Time.unscaledTime;
                 if (!interrupted&&now>=searchAt&&string.IsNullOrEmpty(Input.compositionString)) SearchDiy(search.text.Trim());
                 if (now>=nextCheck&&library.Refresh()) { openedSet=null; dirtyGrid=true; retryAt.Clear(); }

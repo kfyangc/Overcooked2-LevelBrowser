@@ -29,6 +29,7 @@ namespace LevelBrowser
         ConfigEntry<EntryFocus> initialFocus;
         ConfigEntry<bool> earlyFourStars;
         ConfigEntry<bool> skipExitConfirmation;
+        ConfigEntry<bool> randomAutoStart;
         ConfigEntry<bool> storyEntryAtTop;
 
         // Only a fresh menu entry chooses a tab. Restores and guest views own their selection.
@@ -81,6 +82,8 @@ namespace LevelBrowser
                 ConfigSettings.EntryText.GroupBrowser, ConfigSettings.EntryText.StoryEntryAtTopName, ConfigSettings.EntryText.StoryEntryAtTopDesc, 30);
             skipExitConfirmation = configSettings.Bind(Config, ConfigSettings.BrowserSection, "SkipExitConfirmation", false,
                 ConfigSettings.EntryText.GroupBrowser, ConfigSettings.EntryText.SkipExitConfirmationName, ConfigSettings.EntryText.SkipExitConfirmationDesc, 20);
+            randomAutoStart = configSettings.Bind(Config, ConfigSettings.BrowserSection, "RandomAutoStart", true,
+                ConfigSettings.EntryText.GroupBrowser, ConfigSettings.EntryText.RandomAutoStartName, ConfigSettings.EntryText.RandomAutoStartDesc, 15);
             earlyFourStars = configSettings.Bind(Config, ConfigSettings.BrowserSection, "EarlyFourStars", false,
                 ConfigSettings.EntryText.GroupBrowser, ConfigSettings.EntryText.EarlyFourStarsName, ConfigSettings.EntryText.EarlyFourStarsDesc, 10);
             storyEntryAtTop.SettingChanged += OnStoryEntrySettingChanged;

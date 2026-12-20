@@ -44,6 +44,8 @@ namespace LevelBrowser
             StoryEntryAtTopDesc,
             SkipExitConfirmationName,
             SkipExitConfirmationDesc,
+            RandomAutoStartName,
+            RandomAutoStartDesc,
             EarlyFourStarsName,
             EarlyFourStarsDesc,
             FocusOfficial,
@@ -130,6 +132,27 @@ namespace LevelBrowser
                 "トップ画面で戻るを押した時、終了確認ダイアログを出さずにすぐステージ選択を終了します。",
                 "최상위 화면에서 뒤로 가기를 누를 때 나가기 확인 창을 띄우지 않고 바로 스테이지 선택을 종료합니다.",
                 "在選關頂層按返回鍵時直接退出選關介面，不再彈出退出確認提示。"
+            },
+            // RandomAutoStartName
+            new[] {
+                "Start after random pick", "Lancer après le tirage", "Avvia dopo il sorteggio", "Nach Zufallsauswahl starten",
+                "Iniciar tras el sorteo", "Запускать после жеребьёвки", "Iniciar após o sorteio", "Uruchom po losowaniu",
+                "抽中后直接开局", "抽選後すぐに開始", "추첨 후 바로 시작", "抽中後直接開局"
+            },
+            // RandomAutoStartDesc
+            new[] {
+                "Start the selected DIY level after drawing. Turn off to review the pick or draw again.",
+                "Lance le niveau DIY tiré au sort. Désactivez pour vérifier le choix ou relancer le tirage.",
+                "Avvia il livello DIY estratto. Disattiva per controllare il risultato o ripetere il sorteggio.",
+                "Startet das ausgeloste DIY-Level. Deaktivieren, um die Auswahl zu prüfen oder erneut zu würfeln.",
+                "Inicia el nivel DIY sorteado. Desactiva para revisar la selección o volver a sortear.",
+                "Запускать выбранный случайно уровень DIY. Отключите для просмотра или повторного выбора.",
+                "Inicia a fase DIY sorteada. Desative para conferir a escolha ou sortear novamente.",
+                "Uruchamia wylosowany poziom DIY. Wyłącz, aby sprawdzić wybór lub losować ponownie.",
+                "抽中 DIY 关卡后进入正常开局流程。关闭后只选中关卡，可重抽或手动确认。",
+                "抽選したDIYステージを開始します。オフにすると、結果を確認してから再抽選や開始ができます。",
+                "추첨한 DIY 레벨을 시작합니다. 끄면 결과를 확인하고 다시 뽑거나 직접 시작할 수 있습니다.",
+                "抽中 DIY 關卡後進入正常開局流程。關閉後只選取關卡，可重抽或手動確認。"
             },
             // EarlyFourStarsName
             new[] {

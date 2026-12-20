@@ -19,12 +19,14 @@ namespace LevelBrowser
             readonly List<Collection> rangeSets=new List<Collection>();
             readonly HashSet<string> draft=new HashSet<string>();
             GameObject rangePrompt;
-            T17Text rangeStatus,pageNumber;
+            T17Text rangeStatus,pageNumber,autoStartLabel,randomTitle;
+            bool draftAutoStart;
             int rangePage;
 
             void CreateRandomActions(Transform bar)
             {
                 randomButton=Tab(bar,"Random",Words.Get(Word.RandomLevel),524,0,215,true,()=>true,DrawKitchen);
+                randomTitle=Require<T17Text>(randomButton.transform,"Title");
                 rangeButton=Tab(bar,"Range",Words.Get(Word.RandomRange),751,0,265,true,()=>false,()=>OpenRange(false));
             }
 
@@ -50,12 +52,12 @@ namespace LevelBrowser
                 dirtyGrid=true;
                 if (!GoToKitchen(key)||TargetKitchen?.Key!=key) { OpenRange(true); return; }
                 browser.pollAfter=0;
-                Confirm();
+                if (browser.randomAutoStart.Value) Confirm();
             }
 
             void CreateRandomPrompt(Transform board)
             {
-                var t=CreatePrompt(board,"RandomRange",Words.Get(Word.RandomRange),822,out rangePrompt,1100);
+                var t=CreatePrompt(board,"RandomRange",Words.Get(Word.RandomRange),898,out rangePrompt,1100);
                 rangeStatus=TextAt(t,278,81,544,57,24);
                 allSets=Option(t,"All",Words.Get(Word.SelectAll),36,81,224,()=>SetAll(true));
                 noSets=Option(t,"None",Words.Get(Word.SelectNone),840,81,224,()=>SetAll(false));
@@ -71,14 +73,26 @@ namespace LevelBrowser
                 previousPage=Option(t,"Previous","<",358,657,104,()=>TurnPage(-1));
                 pageNumber=TextAt(t,462,657,176,57,24);
                 nextPage=Option(t,"Next",">",638,657,104,()=>TurnPage(1));
-                cancelRange=Option(t,"Cancel",Words.Get(Word.Cancel),196,736,340,DismissPrompt);
-                applyRange=Option(t,"Apply",Words.Get(Word.Select),564,736,340,ApplyRange,()=>true);
+                autoStartLabel=ActionButton(t,"RandomAutoStart",196,732,708,()=>{
+                    draftAutoStart=!draftAutoStart;
+                    PaintAutoStart();
+                },()=>draftAutoStart);
+                cancelRange=Option(t,"Cancel",Words.Get(Word.Cancel),196,810,340,DismissPrompt);
+                applyRange=Option(t,"Apply",Words.Get(Word.Select),564,810,340,ApplyRange,()=>true);
+            }
+
+            void PaintAutoStart()
+            {
+                Label(autoStartLabel,(draftAutoStart?"✓  ":"○  ")+
+                    ConfigSettings.GetText(Words.Language,ConfigSettings.EntryText.RandomAutoStartName));
             }
 
             void OpenRange(bool noMatch)
             {
                 if (!Diy||browser.GuestView||!Host||browser.Frozen) return;
                 if (!rangePrompt) CreateRandomPrompt(diyBar.transform.parent);
+                draftAutoStart=browser.randomAutoStart.Value;
+                PaintAutoStart();
                 rangeSets.Clear();
                 draft.Clear();
                 var seen=new HashSet<string>();
@@ -119,6 +133,7 @@ namespace LevelBrowser
             void ApplyRange()
             {
                 if (draft.Count==0) { Label(rangeStatus,Words.Get(Word.EmptyRange)); return; }
+                browser.randomAutoStart.Value=draftAutoStart;
                 browser.randomPool.Selected=draft.Count==rangeSets.Count?null:new HashSet<string>(draft);
                 RefreshRandomActions();
                 DismissPrompt();
@@ -152,6 +167,8 @@ namespace LevelBrowser
                 }
                 if (buttons.Count%2!=0) buttons.Add(null);
                 if (pages) { buttons.Add(previousPage); buttons.Add(nextPage); }
+                buttons.Add(ButtonOf(autoStartLabel).GetComponent<T17Button>());
+                buttons.Add(null);
                 buttons.Add(cancelRange);
                 buttons.Add(applyRange);
                 for (int i=0;i<buttons.Count;i++)
