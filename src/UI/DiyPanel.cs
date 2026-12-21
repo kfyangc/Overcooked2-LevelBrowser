@@ -185,6 +185,7 @@ namespace LevelBrowser
                 Control="DIYLevel catalog";
                 if (library==null) browser.diyCatalog=new DiyLibrary();
                 library.Refresh();
+                UpdateFavoriteCount();
                 openedSet=null;
                 favoriteBar.SetActive(false);
                 emptyFavorites.gameObject.SetActive(false);
@@ -628,7 +629,13 @@ namespace LevelBrowser
                 Control="DIYLevel";
                 float now=Time.unscaledTime;
                 if (!interrupted&&now>=searchAt&&string.IsNullOrEmpty(Input.compositionString)) SearchDiy(search.text.Trim());
-                if (now>=nextCheck&&library.Refresh()) { openedSet=null; dirtyGrid=true; retryAt.Clear(); }
+                if (now>=nextCheck&&library.Refresh())
+                {
+                    openedSet=null;
+                    dirtyGrid=true;
+                    retryAt.Clear();
+                    UpdateFavoriteCount();
+                }
                 if (openedSet==null&&(dirtyGrid||now>=nextCheck)) UpdateLibrary();
                 if (dirtyGrid) RebuildDiy();
                 if (now>=nextCheck)

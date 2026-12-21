@@ -383,6 +383,11 @@ try {
     Assert-BrowserCheck (($hideOps -contains 'TextAt') -and ($hideOps -notcontains 'set_fontStyle')) 'Return label keeps the native caption font style'
     $followFav=($browser.Methods | Where-Object Name -eq 'FollowFavorites').Body.Instructions.Operand.Name
     $listFav=($browser.Methods | Where-Object Name -eq 'VisibleLevels').Body.Instructions.Operand.Name
+    $countFav=($panel.Methods | Where-Object Name -eq 'UpdateFavoriteCount').Body.Instructions.Operand.Name
+    $localFav=($browser.Methods | Where-Object Name -eq 'LocalFavorites').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($countFav -contains 'LocalFavorites') -and ($countFav -notcontains 'pins') -and
+        ($localFav -contains 'OrderedFavorites') -and ($localFav -contains 'LoadedFavorites') -and
+        ($listFav -contains 'LoadedFavorites')) 'Favorite counts use the same loaded kitchens as the card grid'
     $rating=($panel.Methods | Where-Object Name -eq 'Rating').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($followFav -contains 'DecodeFavorites') -and ($followFav -contains 'SelectGroup') -and
         ($listFav -contains 'sharedFavorites') -and ($listFav -contains 'OrderedFavorites') -and
@@ -1415,6 +1420,18 @@ $levelType = $level.GetType()
 $levelType.GetField('Key',$flags).SetValue($level,'-1:1')
 $pack.GetType().GetField('Name',$flags).SetValue($pack,'Story')
 $lookup = $browserType.GetMethod('OrderedFavorites',$flags)
+$loadedFav=$browserType.GetMethod('LoadedFavorites',$flags)
+$savedKeys=[string[]]@('-1:1','set0/A','set1/B','set0/deleted','-1:0')
+$savedPins=[Collections.Generic.HashSet[string]]::new($savedKeys)
+$loadedSets=$sets.GetRange(0,1)
+$loadedRows=$loadedFav.Invoke($null,@($officialPacks,$loadedSets,$savedPins,$false))
+Assert-BrowserCheck ($lookup.Invoke($null,@($savedKeys,$loadedRows,0)).Count -eq 2 -and
+     $lookup.Invoke($null,@($savedKeys,$loadedRows,1)).Count -eq 1 -and
+     $lookup.Invoke($null,@($savedKeys,$loadedRows,2)).Count -eq 1) 'Favorite counts skip deleted sets, missing kitchens and throne rooms'
+$loadedRows=$loadedFav.Invoke($null,@($officialPacks,$null,$savedPins,$false))
+Assert-BrowserCheck ($loadedRows.Count -eq 1) 'Only official favorites count without DIYLevel'
+$loadedRows=$loadedFav.Invoke($null,@($officialPacks,$sets,$savedPins,$false))
+Assert-BrowserCheck ($savedPins.Count -eq 5 -and $lookup.Invoke($null,@($savedKeys,$loadedRows,0)).Count -eq 3) 'Reinstalled DIY sets count again without deleting stored favorites'
 $available = [Activator]::CreateInstance($lookup.ReturnType)
 $available.Add($level)
 foreach ($k in @($k1,$k2)) {

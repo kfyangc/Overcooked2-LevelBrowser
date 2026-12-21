@@ -66,6 +66,38 @@ namespace LevelBrowser
                 if (key.Length>0&&pins.Add(key)) pinOrder.Add(key);
         }
 
+        bool HasDiyFavorites => pinOrder.Exists(k=>k.StartsWith("diy:",StringComparison.Ordinal));
+
+        List<DiyLibrary.Collection> FavoriteSets(bool refresh)
+        {
+            if (!DiyLibrary.Installed) return null;
+            if (diyCatalog==null) { diyCatalog=new DiyLibrary(); refresh=true; }
+            if (refresh) diyCatalog.Refresh();
+            return diyCatalog.Sets;
+        }
+
+        internal static List<Level> LoadedFavorites(List<Pack> packs,List<DiyLibrary.Collection> sets,
+            HashSet<string> keys,bool hostView)
+        {
+            var list=new List<Level>();
+            if (keys.Count==0) return list;
+            foreach (var pack in packs)
+                foreach (var level in pack.Levels)
+                    if ((hostView||level.CanFavorite)&&keys.Contains(level.Key)) list.Add(level);
+            if (sets!=null)
+                foreach(var set in sets)
+                    foreach(var item in set.Items)
+                        if (keys.Contains(item.Key)) list.Add(Level.FromKitchen(set,item));
+            return list;
+        }
+
+        List<Level> LocalFavorites()
+        {
+            // Counting must not consume a catalog change before the grid can refresh.
+            var sets=HasDiyFavorites?FavoriteSets(false):null;
+            return OrderedFavorites(pinOrder,LoadedFavorites(packs,sets,pins,false),0);
+        }
+
         List<Level> VisibleLevels(int n)
         {
             var list = new List<Level>();
@@ -80,20 +112,10 @@ namespace LevelBrowser
                     }
                     return list;
                 }
-                foreach (var pack in packs)
-                    foreach (var level in pack.Levels)
-                        if ((watching||level.CanFavorite) && ActivePins.Contains(level.Key)) list.Add(level);
+                bool hasDiy=watching?sharedFavorites!=null&&sharedFavorites.Stars.Count>0:HasDiyFavorites;
+                var sets=favoriteFilter!=1&&hasDiy?FavoriteSets(true):null;
+                list=LoadedFavorites(packs,sets,ActivePins,watching);
                 if (watching&&sharedFavorites==null) return list;
-                bool hasDiy=watching?sharedFavorites.Stars.Count>0:pinOrder.Exists(k=>k.StartsWith("diy:",StringComparison.Ordinal));
-                if (DiyLibrary.Installed&&favoriteFilter!=1&&hasDiy)
-                {
-                    if (diyCatalog==null) diyCatalog=new DiyLibrary();
-                    diyCatalog.Refresh();
-                    foreach(var set in diyCatalog.Sets)
-                        foreach(var item in set.Items)
-                            if (ActivePins.Contains(item.Key))
-                                list.Add(Level.FromKitchen(set,item));
-                }
                 if (watching) return OrderedFavorites(sharedFavorites.Order,list,favoriteFilter);
                 return OrderedFavorites(pinOrder,list,favoriteFilter);
             }

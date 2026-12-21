@@ -61,6 +61,16 @@ namespace LevelBrowser
                 Label(Require<T17Text>(rangeButton.transform,"Title"),RangeCaption(browser.randomPool.Selected));
             }
 
+            void RefreshRandomCatalog()
+            {
+                if (!HasDiy) return;
+                if (library==null) browser.diyCatalog=new DiyLibrary();
+                if (!library.Refresh()) return;
+                if (Diy) OpenLibrary();
+                else if (browser.group==0) browser.RefreshFavorites();
+                else UpdateFavoriteCount();
+            }
+
             void DrawKitchen()
             {
                 if (browser.GuestView||!Host||browser.Frozen) return;
@@ -68,11 +78,7 @@ namespace LevelBrowser
                 var peers=new List<DiyCatalogSnapshot>();
                 for (int i=0;i<Players;i++)
                     if (!LocalColumn(i)) peers.Add(browser.RemoteCatalogSnapshot(browser.PeerSteamId(i)));
-                if (HasDiy)
-                {
-                    if (library==null) browser.diyCatalog=new DiyLibrary();
-                    if (library.Refresh()&&Diy) OpenLibrary();
-                }
+                RefreshRandomCatalog();
                 string key=browser.randomPool.Draw(library?.Sets,peers,official);
                 if (key==null) { OpenRange(true); return; }
                 if (key.StartsWith("diy:",StringComparison.Ordinal))
@@ -137,11 +143,7 @@ namespace LevelBrowser
             {
                 bool nested=activePrompt==settingsPrompt&&PromptOpen;
                 if (!nested&&(browser.GuestView||!Host||browser.Frozen)) return;
-                if (HasDiy)
-                {
-                    if (library==null) browser.diyCatalog=new DiyLibrary();
-                    if (library.Refresh()&&Diy) OpenLibrary();
-                }
+                RefreshRandomCatalog();
                 if (!rangePrompt) CreateRandomPrompt(Menu.transform.Find("CardBoard"));
                 draftAutoStart=nested?settingsAutoStart:browser.randomAutoStart.Value;
                 var selected=nested?settingsRange:browser.randomPool.Selected;

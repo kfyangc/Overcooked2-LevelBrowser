@@ -104,13 +104,16 @@ namespace LevelBrowser
                     }
                     return;
                 }
-                Label(favoriteTitle,HasTeam?Words.Get(Word.PicksAndFavorites):Words.Get(Word.MyFavorites)+" "+browser.pins.Count);
+                var loaded=!browser.watching&&!Diy&&browser.group==0&&browser.favoriteFilter==0
+                    ?browser.rows:browser.LocalFavorites();
+                Label(favoriteTitle,HasTeam?Words.Get(Word.PicksAndFavorites):Words.Get(Word.MyFavorites)+" "+loaded.Count);
                 if (favoriteFilters==null) return;
-                int diy=browser.pinOrder.FindAll(key=>key.StartsWith("diy:",StringComparison.Ordinal)).Count;
+                int diy=0;
+                foreach (var level in loaded) if (level.IsDiy) diy++;
                 for(int i=0;i<favoriteFilters.Length;i++)
                 {
                     var word=i==0?(HasTeam?Word.MyFavorites:Word.All):i==1?Word.OfficialLevels:Word.DiyLevels;
-                    int count=i==0?browser.pins.Count:i==1?browser.pins.Count-diy:diy;
+                    int count=i==0?loaded.Count:i==1?loaded.Count-diy:diy;
                     Label(Require<T17Text>(favoriteFilters[i].transform,"Title"),Words.Get(word)+(HasTeam?" "+count:""));
                 }
             }
@@ -151,11 +154,14 @@ namespace LevelBrowser
                     for(int i=1;i<packs.Count;i++) packs[i].gameObject.SetActive(!active);
                     if (!active) CancelPreview();
                 }
-                if (!active) return;
                 if (Time.unscaledTime>=checkCatalogAt&&library!=null)
                 {
                     checkCatalogAt=Time.unscaledTime+1;
-                    if (library.Refresh()) { CancelPreview(); retryAt.Clear(); browser.RefreshFavorites(); }
+                    if ((active||browser.HasDiyFavorites)&&library.Refresh())
+                    {
+                        if (active) { CancelPreview(); retryAt.Clear(); browser.RefreshFavorites(); }
+                        else UpdateFavoriteCount();
+                    }
                 }
             }
 
