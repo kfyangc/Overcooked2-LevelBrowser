@@ -1,3 +1,4 @@
+#if GUEST_PREVIEW
 using Steamworks;
 using UnityEngine;
 
@@ -31,14 +32,15 @@ namespace LevelBrowser
                     if (reopen) Open();
                     return;
                 }
-                latestView=HostListView(true);
+                previewGuest=true;
+                latestView=HostListView();
                 if (latestView.Length==0) latestView=HostView();
                 guestMode=(int)EffectiveMode(Target);
                 Close();
-                previewGuest=true;
             }
             else if (!previewGuest||!restoreGuest) return;
             ApplyGuestView(default(CSteamID),latestView,guestMode.ToString());
         }
     }
 }
+#endif

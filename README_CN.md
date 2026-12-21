@@ -120,3 +120,5 @@ if ($LASTEXITCODE -eq 0) {
 ```
 
 构建产物为 `bin/Release/LevelBrowser.dll`。检查脚本使用内存构造的进度数据，不启动游戏。检查范围包括程序集接口、解锁条件、共享卡片解析和翻译表，不涵盖 Unity 场景加载、手柄、联机通信或存档写入。
+
+本地调试时，将构建和检查命令中的 `Release` 都改为 `Debug`，使用 `bin/Debug/LevelBrowser.dll`。在单人主菜单打开速选后，按 Ctrl+Shift+F8 可切换客机预览。Release 构建不包含该快捷键和预览功能。

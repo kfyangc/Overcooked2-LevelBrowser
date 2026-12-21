@@ -192,12 +192,22 @@ try {
             }
         }
     }
-    $expectedKeys='E','F','F8'
+    $expectedKeys='E','F'
+    if ($Configuration -eq 'Debug') { $expectedKeys+='F8' }
     Assert-BrowserCheck ((($rawKeys | ForEach-Object { $_.ToString() } | Sort-Object) -join ',') -eq
-        ($expectedKeys -join ',')) 'Only E, F and the guest preview shortcut use Unity key-down events'
+        ($expectedKeys -join ',')) "$Configuration key-down events match the enabled shortcuts"
     $previewOps=($browser.Methods | Where-Object Name -eq 'UpdateGuestPreview').Body.Instructions
-    foreach ($key in 'F8','LeftControl','RightControl','LeftShift','RightShift') {
-        Assert-BrowserCheck ($previewOps.Operand -contains [int][UnityEngine.KeyCode]::$key) "Guest preview chord includes $key"
+    $updateCalls=($browser.Methods | Where-Object Name -eq 'Update').Body.Instructions.Operand.Name
+    if ($Configuration -eq 'Debug') {
+        Assert-BrowserCheck ($updateCalls -contains 'UpdateGuestPreview') 'Debug polls the guest preview shortcut'
+        foreach ($key in 'F8','LeftControl','RightControl','LeftShift','RightShift') {
+            Assert-BrowserCheck ($previewOps.Operand -contains [int][UnityEngine.KeyCode]::$key) "Guest preview chord includes $key"
+        }
+    } else {
+        Assert-BrowserCheck (($browser.Fields.Name -notcontains 'previewGuest') -and
+            ($browser.Methods.Name -notcontains 'UpdateGuestPreview') -and
+            ($browser.Methods.Name -notcontains 'CanPreviewGuest') -and
+            ($updateCalls -notcontains 'UpdateGuestPreview')) 'Release omits the guest preview state, shortcut and implementation'
     }
     $hideOps=($panel.Methods | Where-Object Name -eq 'HideGuest').Body.Instructions.Operand.Name
     $leaveOps=($browser.Methods | Where-Object Name -eq 'LeaveView').Body.Instructions.Operand.Name
@@ -606,10 +616,12 @@ Assert-BrowserCheck (!$finish.Invoke($lease,@(2))) 'Repeated menu show cannot re
 Assert-BrowserCheck (!$defer.Invoke($lease,@('startscreen',1,$false))) 'Return restores ordinary scene cleanup'
 [void]$defer.Invoke($lease,@('startscreen',1,$true))
 Assert-BrowserCheck (!$finish.Invoke($lease,@(1))) 'Never unload the current frontend last reference'
-$previewGate=$plugin.GetType('LevelBrowser.Browser').GetMethod('CanPreviewGuest',$flags)
-Assert-BrowserCheck ($previewGate.Invoke($null,@($false,$false,1))) 'Solo frontend allows local guest preview'
-foreach ($case in @(@($true,$false,1),@($false,$true,1),@($false,$false,2))) {
-    Assert-BrowserCheck (!$previewGate.Invoke($null,$case)) "No preview with lobby/session/players $case"
+if ($Configuration -eq 'Debug') {
+    $previewGate=$plugin.GetType('LevelBrowser.Browser').GetMethod('CanPreviewGuest',$flags)
+    Assert-BrowserCheck ($previewGate.Invoke($null,@($false,$false,1))) 'Solo frontend allows local guest preview'
+    foreach ($case in @(@($true,$false,1),@($false,$true,1),@($false,$false,2))) {
+        Assert-BrowserCheck (!$previewGate.Invoke($null,$case)) "No preview with lobby/session/players $case"
+    }
 }
 $hiddenAction=$plugin.GetType('LevelBrowser.Browser').GetMethod('HiddenGuestAction',$flags)
 foreach ($case in @(

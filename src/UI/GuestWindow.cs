@@ -46,7 +46,7 @@ namespace LevelBrowser
         {
             void HideGuest()
             {
-                if (!browser.GuestView||(Host&&!browser.previewGuest)||browser.guestRequest!=null||browser.guestReturn) return;
+                if (!browser.CanControlGuestView||browser.guestRequest!=null||browser.guestReturn) return;
                 // Pop the cloned options menu so native menus own focus and cancel input.
                 browser.Close();
                 browser.submitted=null;

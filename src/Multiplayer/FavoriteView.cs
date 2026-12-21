@@ -21,7 +21,7 @@ namespace LevelBrowser
             public Dictionary<string,CardState> Cards;
         }
 
-        string FavoriteView(bool preview)
+        string FavoriteView()
         {
             int slot=rows.Exists(l=>l.IsDiy)?LocalSlot(15):0;
             int total=Target?.IsDiy==true?diyCatalog.StarTotal(Target.DiySet,slot):-1;
@@ -31,7 +31,7 @@ namespace LevelBrowser
                 stars.Append(row.IsDiy?diyCatalog.Stars(row.Kitchen,slot):0);
             string data=favoriteFilter+"|"+slot+"|"+string.Join(",",rows.ConvertAll(l=>l.Key).ToArray())+
                 "|"+stars+"|"+EncodeCards();
-            return ListPayload(header,data,preview);
+            return ListPayload(header,data);
         }
 
         static FavoriteSnapshot DecodeFavorites(string data)

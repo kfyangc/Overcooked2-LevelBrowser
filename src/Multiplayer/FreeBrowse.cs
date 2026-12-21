@@ -12,12 +12,17 @@ namespace LevelBrowser
         readonly Dictionary<ulong,string> sentAnswers=new Dictionary<ulong,string>();
         bool freeBrowse,canBrowse;
         bool GuestView => watching||freeBrowse;
+#if GUEST_PREVIEW
+        bool CanControlGuestView => GuestView&&(!Host||previewGuest);
+#else
+        bool CanControlGuestView => GuestView&&!Host;
+#endif
         bool CanStartFreeBrowse => watching&&canBrowse&&guestRequest==null&&!Frozen;
         int guestMode;
 
         void ToggleFollow()
         {
-            if (!GuestView||Frozen||!canBrowse||guestRequest!=null||(Host&&!previewGuest)) return;
+            if (!CanControlGuestView||Frozen||!canBrowse||guestRequest!=null) return;
             if (freeBrowse) ResumeFollow();
             else
             {
@@ -115,7 +120,11 @@ namespace LevelBrowser
                 guestMode=state[0]-'0';
                 if (freeBrowse) mode=(Kind)guestMode;
             }
-            var requestData=previewGuest?null:SteamMatchmaking.GetLobbyMemberData(lobby,owner,RequestKey);
+            string requestData=null;
+#if GUEST_PREVIEW
+            if (!previewGuest)
+#endif
+                requestData=SteamMatchmaking.GetLobbyMemberData(lobby,owner,RequestKey);
             if (freeBrowse&&(!canBrowse||!string.IsNullOrEmpty(requestData))) ResumeFollow();
             if (freeBrowse||latestView==seenView&&visible)
             {

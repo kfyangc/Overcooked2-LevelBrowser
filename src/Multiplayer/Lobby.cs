@@ -69,7 +69,9 @@ namespace LevelBrowser
 
         void LeaveView()
         {
+#if GUEST_PREVIEW
             previewGuest=false;
+#endif
             ClearGuestReturn();
             if (GuestView&&visible) Close();
             freeBrowse=canBrowse=false;
@@ -125,7 +127,7 @@ namespace LevelBrowser
                     if (GuestView) LeaveView();
                     Publish(BrowseKey,visible&&Owner&&panel!=null?((int)EffectiveMode(Target)).ToString():"",ref sentBrowse);
                     Publish(ViewKey,HostView(),ref sentView);
-                    Publish(ListViewKey,HostListView(false),ref sentList);
+                    Publish(ListViewKey,HostListView(),ref sentList);
                     TraceLobby(owner,visible?"publishing":"idle");
                 }
                 else ReceiveView(owner);

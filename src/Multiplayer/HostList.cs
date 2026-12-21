@@ -12,13 +12,13 @@ namespace LevelBrowser
 
         // Only the displayed list is shared. Keep the cursor separate so scrolling
         // through a long list never invalidates its in-flight document.
-        string HostListView(bool preview)
+        string HostListView()
         {
             string view="";
             if (visible&&Owner)
             {
-                if (InDiy) view=panel.CollectionList(preview);
-                else if (group==0&&!TeamPage) view=FavoriteView(preview);
+                if (InDiy) view=panel.CollectionList();
+                else if (group==0&&!TeamPage) view=FavoriteView();
             }
             if (localList.Packet!=null&&ListToken(view)==null)
             {
@@ -28,9 +28,12 @@ namespace LevelBrowser
             return view;
         }
 
-        string ListPayload(string header,string data,bool preview)
+        string ListPayload(string header,string data)
         {
-            if (preview||header.Length+data.Length<=7800) return header+data;
+#if GUEST_PREVIEW
+            if (previewGuest) return header+data;
+#endif
+            if (header.Length+data.Length<=7800) return header+data;
             if (largeList!=data)
             {
                 largeList=data;

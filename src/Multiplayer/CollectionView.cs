@@ -113,14 +113,14 @@ namespace LevelBrowser
         {
             string encodedCollections;
 
-            internal string CollectionList(bool preview)
+            internal string CollectionList()
             {
                 if (!Diy||openedSet!=null||dirtyGrid) return "";
                 int slot=browser.LocalSlot(15);
                 string header="L|"+diyIndex+"|"+DiyModeIndex(null)+"|"+slot+"|"+library.StarTotal(null,slot)+"|";
                 if (encodedCollections==null)
                     encodedCollections=CollectionView.Encode(displayed,browser.collectionPins);
-                return browser.ListPayload(header,encodedCollections,preview);
+                return browser.ListPayload(header,encodedCollections);
             }
 
             internal void FollowCollection(int cursor,bool reuse)

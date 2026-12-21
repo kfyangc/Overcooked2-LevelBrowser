@@ -59,7 +59,10 @@ namespace LevelBrowser
             panelError = "LevelBrowser " + DisplayVersion + "  " + context + "\n" +
                 error.GetType().Name + ": " + error.Message + "\nBepInEx/LogOutput.log";
             errorUntil = Time.unscaledTime + 12;
-            previewGuest=freeBrowse=canBrowse=watching=false;
+#if GUEST_PREVIEW
+            previewGuest=false;
+#endif
+            freeBrowse=canBrowse=watching=false;
             try { Close(); }
             catch (Exception cleanup) { Logger.LogError("[NativePanel] Close\n" + cleanup); }
             finally { DestroyPanel(); }

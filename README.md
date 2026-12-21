@@ -111,3 +111,5 @@ if ($LASTEXITCODE -eq 0) {
 ```
 
 The plugin is built at `bin/Release/LevelBrowser.dll`. Offline checks cover game interfaces, unlock rules, card data and translations. They do not launch the game or test scene transitions, controller input, network play or save writes.
+
+For local debugging, replace `Release` with `Debug` in both commands and use `bin/Debug/LevelBrowser.dll`. Open the browser from the solo main menu and press Ctrl+Shift+F8 to toggle guest preview. Release builds omit both the shortcut and guest preview code.

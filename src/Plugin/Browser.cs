@@ -210,7 +210,9 @@ namespace LevelBrowser
         void Open(string restoreKey = null)
         {
             if (!FrontendReady || visible || !Host || selecting) return;
+#if GUEST_PREVIEW
             if (previewGuest) LeaveView();
+#endif
             diyDispatch.Clear();
             try
             {
@@ -278,8 +280,10 @@ namespace LevelBrowser
         void Update()
         {
             Poll();
+#if GUEST_PREVIEW
             try { UpdateGuestPreview(); }
-            catch (Exception error) { previewGuest=false; PanelFailed("Guest preview",error); }
+            catch (Exception error) { PanelFailed("Guest preview",error); }
+#endif
             if (mapRoot) PreviewMap();
             else mapFocus.Tick(null,0);
             if (!Owner || !Owner.isActiveAndEnabled)
