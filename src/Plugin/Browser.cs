@@ -22,7 +22,7 @@ namespace LevelBrowser
     [BepInIncompatibility("com.ch3ngyz.plugin.diylevel.sorting")]
     public sealed partial class Browser : BaseUnityPlugin
     {
-        internal const string DisplayVersion = "0.9.0-beta.6";
+        internal const string DisplayVersion = "0.9.0-beta.7";
         static Browser instance;
         internal enum EntryFocus { Official, Favorites, DIY, FirstCard }
         ConfigSettings configSettings;
