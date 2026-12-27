@@ -118,6 +118,9 @@ internal enum Word
     EmptyRange,
     NoRandomLevel,
     HideLevels,
+    HideLevel,
+    LevelHidden,
+    Undo,
     HiddenLevels,
     NoHiddenLevels,
     AllLevelsHidden,
@@ -366,6 +369,12 @@ internal static class Words
         new[] { "No eligible levels in this pool", "Aucun niveau disponible", "Nessun livello disponibile", "Kein passendes Level verfügbar", "No hay niveles disponibles", "Нет доступных уровней", "Nenhuma fase disponível", "Brak dostępnych poziomów", "当前范围内没有可抽取的关卡", "対象ステージがありません", "선택한 범위에 가능한 레벨이 없습니다", "目前範圍內沒有可抽取的關卡" },
         // HideLevels
         new[] { "Hide levels", "Masquer des niveaux", "Nascondi livelli", "Level ausblenden", "Ocultar niveles", "Скрыть уровни", "Ocultar fases", "Ukryj poziomy", "隐藏关卡", "ステージを非表示", "스테이지 숨기기", "隱藏關卡" },
+        // HideLevel
+        new[] { "Hide level", "Masquer", "Nascondi", "Ausblenden", "Ocultar", "Скрыть", "Ocultar fase", "Ukryj poziom", "隐藏关卡", "非表示", "스테이지 숨기기", "隱藏關卡" },
+        // LevelHidden
+        new[] { "Hid “{0}”", "« {0} » masqué", "«{0}» nascosto", "„{0}“ ausgeblendet", "Se ocultó «{0}»", "Уровень «{0}» скрыт", "Fase “{0}” oculta", "Ukryto „{0}”", "已隐藏「{0}」", "「{0}」を非表示にしました", "{0} 숨김", "已隱藏「{0}」" },
+        // Undo
+        new[] { "Undo", "Annuler", "Annulla", "Rückgängig", "Deshacer", "Отменить", "Desfazer", "Cofnij", "撤销", "元に戻す", "실행 취소", "復原" },
         // HiddenLevels
         new[] { "Hidden", "Masqués", "Nascosti", "Ausgeblendet", "Ocultos", "Скрытые", "Ocultas", "Ukryte", "已隐藏", "非表示", "숨김", "已隱藏" },
         // NoHiddenLevels

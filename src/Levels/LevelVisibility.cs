@@ -69,4 +69,36 @@ namespace LevelBrowser
             return view;
         }
     }
+
+    // Remember only the last key for this panel. Undo must never replace the whole hidden list.
+    internal sealed class QuickHide
+    {
+        string key;
+        float until;
+
+        internal void Clear() => key=null;
+        internal bool CanUndo(LevelVisibility visibility,float now) =>
+            key!=null&&now<until&&visibility.Hidden.Contains(key);
+
+        internal bool Hide(LevelVisibility visibility,string levelKey,float now)
+        {
+            if (string.IsNullOrEmpty(levelKey)||visibility.Hidden.Contains(levelKey)) return false;
+            var keys=new HashSet<string>(visibility.Hidden) {levelKey};
+            visibility.Apply(keys);
+            key=levelKey;
+            until=now+5f;
+            return true;
+        }
+
+        internal string Undo(LevelVisibility visibility,float now)
+        {
+            if (!CanUndo(visibility,now)) return null;
+            string restored=key;
+            var keys=new HashSet<string>(visibility.Hidden);
+            keys.Remove(restored);
+            visibility.Apply(keys);
+            Clear();
+            return restored;
+        }
+    }
 }

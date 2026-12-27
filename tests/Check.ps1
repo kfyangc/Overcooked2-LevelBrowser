@@ -242,7 +242,7 @@ try {
         ($manualSave.Operand.Name -notcontains 'BeginPreparation')) 'Host choose-save button opens the manual picker without launching'
     Assert-BrowserCheck (($linkCols -contains 'chooseSaveButton') -and ($linkEnter -contains 'chooseSaveButton') -and
         ($linkEnter -contains 'set_selectOnRight')) 'Host can navigate from the card to choose save and then confirm'
-    Assert-BrowserCheck (($linkEnter -contains 'FavoriteNavigationTarget') -and ($linkEnter -notcontains 'modeButton')) 'Enter up returns to the secondary navigation row'
+    Assert-BrowserCheck (($linkEnter -contains 'FavoriteNavigationTarget') -and ($linkEnter -notcontains 'modeButton')) 'Details navigate up through the visible actions to the secondary navigation row'
     Assert-BrowserCheck (($linkCols -contains 'enterButton') -and ($linkCols -contains 'NextRowIndex') -and ($linkEnter -contains 'set_selectOnLeft') -and
         ($linkEnter -contains 'set_selectOnUp')) 'Card grid navigates down across partial rows, right to the enter button, and back to the current card'
     $launchPrefix = ($browser.NestedTypes | Where-Object Name -eq 'Launch').Methods | Where-Object Name -eq 'Prefix'
@@ -356,6 +356,27 @@ try {
         ($repair.Operand.Name -contains 'SetLastSelected') -and ($slotRefresh -notcontains 'FocusCard') -and
         ($slotRefresh -notcontains 'SetSelectedGameObject')) 'Repair follow focus with silent pointer selection and preserve keyboard submit'
     $back=($panel.Methods | Where-Object Name -eq 'Back').Body.Instructions.Operand.Name
+    $createQuick=($panel.Methods | Where-Object Name -eq 'CreateQuickHide').Body.Instructions.Operand.Name
+    $quickLayout=($panel.Methods | Where-Object Name -eq 'RefreshQuickHide').Body.Instructions.Operand.Name
+    $hideClick=($panel.Methods | Where-Object Name -eq 'HideCurrentLevel').Body.Instructions.Operand.Name
+    $undoClick=($panel.Methods | Where-Object Name -eq 'UndoHide').Body.Instructions.Operand.Name
+    $quickGate=($panel.Methods | Where-Object Name -eq 'get_CanHideLocally').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($createQuick -contains 'Tab') -and ($createQuick -contains 'HideCurrentLevel') -and
+        ($createQuick -contains 'UndoHide') -and ($slotRefresh -contains 'RefreshQuickHide') -and
+        ($quickLayout -contains 'saveBar') -and ($quickLayout -contains 'mine')) 'Quick hide shares the local save strip and leaves the launch buttons in place'
+    Assert-BrowserCheck (($linkEnter -contains 'get_HideAction') -and ($linkEnter -contains 'get_UndoAction') -and
+        ($quickLayout -contains 'LinkColumns') -and ($back -contains 'get_OnHideAction')) 'Quick hide and undo use native navigation and Back returns to the grid'
+    Assert-BrowserCheck (($quickGate -contains 'watching') -and ($quickGate -contains 'get_preparing') -and
+        ($quickGate -contains 'guestRequest') -and ($quickGate -notcontains 'get_GuestView') -and
+        ($quickLayout -contains 'get_CanHideLocally')) 'Following and launch requests block quick hide but free browse keeps it'
+    foreach ($op in 'HideCurrentLevel','UndoHide') {
+        $calls=($panel.Methods | Where-Object Name -eq $op).Body.Instructions.Operand.Name
+        Assert-BrowserCheck (($calls -contains 'get_CanActLocally') -and ($calls -contains 'get_CanHideLocally') -and
+            ($calls -contains 'RefreshVisibleLevels') -and ($calls -notcontains 'Confirm') -and
+            ($calls -notcontains 'TogglePin')) "$op refreshes the same filtered grid without confirming or unfavoriting"
+    }
+    Assert-BrowserCheck (($hideClick -contains 'hideTargetKey') -and ($hideClick -contains 'Hide') -and
+        ($undoClick -contains 'Undo')) 'Quick hide checks the rendered target before changing visibility'
     foreach ($patch in 'CancelBrowser','CancelMapPanel') {
         $arrow=(($browser.NestedTypes | Where-Object Name -eq $patch).Methods | Where-Object Name -eq 'Prefix').Body.Instructions.Operand.Name
         $route=if ($patch -eq 'CancelBrowser') { 'InvokeNavigateOnUICancel' } else { 'Back' }
@@ -1597,6 +1618,67 @@ function New-TestPreferences([string]$path) {
     [void]$browserType.GetMethod('InitFavorites',$flags).Invoke($instance,$null)
     return $instance
 }
+function Test-QuickHide($owner,$prefPath,$newMap,$missing,$packLevels) {
+    $savedVis=$browserType.GetField('visibility',$flags).GetValue($owner)
+    $hiddenKeys=$visibilityType.GetField('Hidden',$flags).GetValue($savedVis)
+    $visibleLevels=$browserType.GetMethod('VisibleLevels',$flags)
+    $testPanel=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($wall)
+    $wall.GetField('browser',$flags).SetValue($testPanel,$owner)
+    $browserType.GetField('suggestions',$flags).SetValue($owner,[Collections.Generic.List[string]]::new())
+    $browserType.GetMethod('SelectGroup',$flags).Invoke($owner,@(2))
+    $refreshGrid=$wall.GetMethod('RefreshVisibleLevels',$flags)
+    $mayHide=$wall.GetProperty('CanHideLocally',$flags)
+    $target=$browserType.GetProperty('Target',$flags)
+    $browserType.GetField('freeBrowse',$flags).SetValue($owner,$true)
+    Assert-BrowserCheck ($mayHide.GetValue($testPanel,$null)) 'A free-browsing guest can hide a kitchen'
+    $browserType.GetField('freeBrowse',$flags).SetValue($owner,$false)
+    $browserType.GetField('watching',$flags).SetValue($owner,$true)
+    Assert-BrowserCheck (!$mayHide.GetValue($testPanel,$null)) 'A following guest cannot quick-hide the host selection'
+    $browserType.GetField('watching',$flags).SetValue($owner,$false)
+    $browserType.GetField('guestRequest',$flags).SetValue($owner,'request')
+    Assert-BrowserCheck (!$mayHide.GetValue($testPanel,$null)) 'A pending guest save request takes priority over quick hide'
+    $browserType.GetField('guestRequest',$flags).SetValue($owner,$null)
+    $quickType=$plugin.GetType('LevelBrowser.QuickHide',$true)
+    $quick=[Activator]::CreateInstance($quickType,$true)
+    $hide=$quickType.GetMethod('Hide',$flags)
+    $undo=$quickType.GetMethod('Undo',$flags)
+    $canUndo=$quickType.GetMethod('CanUndo',$flags)
+    $clear=$quickType.GetMethod('Clear',$flags)
+    Assert-BrowserCheck (!$hide.Invoke($quick,@($savedVis,'',[single]10)) -and
+        !$hide.Invoke($quick,@($savedVis,$newMap,[single]10)) -and
+        !$canUndo.Invoke($quick,@($savedVis,[single]10))) 'Quick hide ignores empty and already hidden keys'
+    [void]$hide.Invoke($quick,@($savedVis,'2:0',[single]10))
+    $refreshGrid.Invoke($testPanel,(,$null))
+    Assert-BrowserCheck ($target.GetValue($owner,$null) -eq $packLevels[2]) 'Quick hide selects the next visible kitchen, skipping earlier hidden ones'
+    [void]$hide.Invoke($quick,@($savedVis,'2:2',[single]11))
+    $refreshGrid.Invoke($testPanel,(,$null))
+    Assert-BrowserCheck ($null -eq $target.GetValue($owner,$null) -and
+        $visibleLevels.Invoke($owner,@(2)).Count -eq 0) 'Consecutive quick hides remove the final official card'
+    $reloaded=$browserType.GetField('visibility',$flags).GetValue((New-TestPreferences $prefPath))
+    Assert-BrowserCheck ($visibilityType.GetField('Hidden',$flags).GetValue($reloaded).SetEquals($hiddenKeys)) 'Quick hide immediately persists without opening settings'
+    Assert-BrowserCheck ($canUndo.Invoke($quick,@($savedVis,[single]15.99))) 'Undo remains available just before the five-second cutoff'
+    $undone=$undo.Invoke($quick,@($savedVis,[single]15.99))
+    $refreshGrid.Invoke($testPanel,@($undone))
+    Assert-BrowserCheck ($undone -ceq '2:2' -and $target.GetValue($owner,$null) -eq $packLevels[2] -and
+        $null -eq $undo.Invoke($quick,@($savedVis,[single]15.99)) -and
+        $hiddenKeys.SetEquals([string[]]@($newMap,'2:1','2:0',$missing))) 'Undo restores and refocuses only the most recent hidden key once'
+    $reloaded=$browserType.GetField('visibility',$flags).GetValue((New-TestPreferences $prefPath))
+    Assert-BrowserCheck ($visibilityType.GetField('Hidden',$flags).GetValue($reloaded).SetEquals($hiddenKeys)) 'Quick undo also persists and preserves unavailable maps'
+    Assert-BrowserCheck ($hide.Invoke($quick,@($savedVis,'set0/B',[single]20)) -and
+        $fixtureItems.GetValue($visibleSet.Invoke($savedVis,@($sets[0],$false))).Count -eq 1 -and
+        $null -eq $draw.Invoke($randomPool,@($sets,$peers,$noOfficial,$hiddenKeys)) -and
+        $null -eq $undo.Invoke($quick,@($savedVis,[single]25)) -and
+        $hiddenKeys.Contains('set0/B')) 'A quick-hidden DIY level is excluded from browsing and random draws after the undo timeout'
+    Assert-BrowserCheck ($hide.Invoke($quick,@($savedVis,'set0/A',[single]26)) -and
+        $fixtureItems.GetValue($visibleSet.Invoke($savedVis,@($sets[0],$false))).Count -eq 0 -and
+        $undo.Invoke($quick,@($savedVis,[single]27)) -ceq 'set0/A' -and
+        $fixtureItems.GetValue($visibleSet.Invoke($savedVis,@($sets[0],$false))).Count -eq 1) 'Undo brings back the last hidden DIY kitchen and invalidates the filtered cover'
+    [void]$hide.Invoke($quick,@($savedVis,'set0/A',[single]30))
+    [void]$clear.Invoke($quick,$null)
+    Assert-BrowserCheck ($null -eq $undo.Invoke($quick,@($savedVis,[single]31)) -and
+        $hiddenKeys.Contains('set0/A')) 'Leaving free browse discards the undo offer without changing hidden levels'
+}
+
 function Test-DiyPreferenceUpgrade {
     $migrationType=$plugin.GetType('LevelBrowser.DiyPreferenceMigration')
     Assert-BrowserCheck ($null -ne $migrationType) 'Stable ID migration is available for local DIY preferences'
@@ -1657,6 +1739,7 @@ function Test-DiyPreferenceUpgrade {
         Assert-BrowserCheck ($visibleLevels.Invoke($owner,@(2)).Contains($packLevels[2])) 'Free browse resumes local visibility'
         $listed=$visibilityType.GetMethod('Filter',$flags).Invoke($savedVis,@($available.GetRange(0,$available.Count),$false))
         Assert-BrowserCheck ($listed.Count -eq $available.Count) 'Unrelated favorites survive hidden level filtering'
+        Test-QuickHide $owner $prefPath $newMap $missing $packLevels
         [void]$changeVisibility.Invoke($savedVis,(,[Collections.Generic.HashSet[string]]::new([string[]]@('2:0','2:1','2:2'))))
         Assert-BrowserCheck ($visibleLevels.Invoke($owner,@(2)).Count -eq 0) 'An all-hidden official pack has zero visible rows'
         [void]$changeVisibility.Invoke($savedVis,(,[Collections.Generic.HashSet[string]]::new()))

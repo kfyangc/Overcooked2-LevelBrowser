@@ -208,7 +208,7 @@ namespace LevelBrowser
                     float right=bg.InverseTransformPoint(root.TransformPoint(new Vector3(root.rect.xMax,0,0))).x;
                     float existing=bg.offsetMax.x-originalRight;
                     available=bg.rect.xMax-existing-left-32;
-                    limit=right-left-32-48-(browser.HasLobby?430:0);
+                    limit=right-left-32-48-(UndoAction?470:browser.HasLobby?430:0);
                 }
                 var fit=LegendFit(widestLegend,available,limit);
                 SizeLegend(fit.x,fit.y);
@@ -231,7 +231,7 @@ namespace LevelBrowser
                     browser.watching?Hint.Guest:
                     browser.Target.CanFavorite?Hint.Host:Hint.HostSaveOnly;
                 bool collectionBack=Diy&&openedSet!=null&&!browser.watching&&!browser.Frozen&&!Typing&&
-                    Selected!=modeButton.gameObject&&Selected!=enterButton.gameObject&&Selected!=chooseSaveButton.gameObject;
+                    Selected!=modeButton.gameObject&&Selected!=enterButton.gameObject&&Selected!=chooseSaveButton.gameObject&&!OnHideAction;
                 bool changed=legend.text!=renderedLegend;
                 if (changed) originalLegend=legend.text;
                 bool resize=legendWidth!=Screen.width||legendHeight!=Screen.height;
@@ -281,7 +281,7 @@ namespace LevelBrowser
                     actions=Key(ControlPadInput.Button.A,35)+" "+Words.Get(Word.BrowseFree)+"  "+
                         Key(ControlPadInput.Button.B,35)+" "+Words.Get(Word.HideBrowser);
                 if (browser.freeBrowse&&!collectionBack&&!browser.Frozen&&!Typing&&
-                    Selected!=modeButton.gameObject&&Selected!=enterButton.gameObject)
+                    Selected!=modeButton.gameObject&&Selected!=enterButton.gameObject&&!OnHideAction)
                     actions=ReplaceCancelLabel(originalLegend,Words.Get(Word.FollowingHost));
                 return hint.Length==0?actions:actions+"  "+hint;
             }

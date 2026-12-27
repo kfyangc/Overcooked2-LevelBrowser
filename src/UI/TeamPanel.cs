@@ -30,6 +30,7 @@ namespace LevelBrowser
 
             internal void ChangeFollow()
             {
+                quickHide.Clear();
                 RefreshRandomActions();
                 if (PromptOpen) DismissPrompt();
                 if (search)
@@ -110,8 +111,14 @@ namespace LevelBrowser
                 }
                 if (!show) return;
                 clearTeam.navigation=new Navigation {mode=Navigation.Mode.Explicit,
-                    selectOnUp=teamTab,selectOnLeft=CurrentCard,selectOnDown=chooseSaveButton.gameObject.activeSelf?
+                    selectOnUp=HideAction??teamTab,selectOnLeft=CurrentCard,selectOnDown=chooseSaveButton.gameObject.activeSelf?
                         chooseSaveButton:enterFocusable?enterButton:null};
+                if (HideAction)
+                {
+                    var hideNav=hideLevelButton.navigation;
+                    hideNav.selectOnDown=clearTeam;
+                    hideLevelButton.navigation=hideNav;
+                }
                 if (chooseSaveButton.gameObject.activeSelf)
                 {
                     var saveNav=chooseSaveButton.navigation;
@@ -214,8 +221,9 @@ namespace LevelBrowser
                         continue;
                     }
                     var group=item.Group;
-                    group.gameObject.SetActive(show);
-                    if (!show) continue;
+                    bool visible=show&&(!UndoAction||i==0);
+                    group.gameObject.SetActive(visible);
+                    if (!visible) continue;
                     if (item.Authors!=mask)
                     {
                         item.Authors=mask;

@@ -98,7 +98,7 @@ namespace LevelBrowser
                     nextCheck=0;
                     FocusCard();
                 }
-                else if (Selected==modeButton.gameObject||Selected==enterButton.gameObject||Selected==chooseSaveButton.gameObject) FocusCard();
+                else if (Selected==modeButton.gameObject||Selected==enterButton.gameObject||Selected==chooseSaveButton.gameObject||OnHideAction) FocusCard();
                 else if (Diy&&openedSet!=null) OpenLibrary();
                 else if (browser.freeBrowse) browser.ToggleFollow();
                 else if (browser.skipExitConfirmation.Value) browser.ExitBrowser();
@@ -153,9 +153,9 @@ namespace LevelBrowser
                     int player=col-1,slot=row-1;
                     PersonalButton(tiles[col,row],()=>{if (LocalColumn(player)) OpenSlots(false,slot);});
                 }
-                saveBar=Box(parent,"MySlot",16,476,390,56,12,Ice);
+                saveBar=Box(parent,"MySlot",16,476,StripWidth,56,12,Ice);
                 saveStrip=saveBar.gameObject;
-                mine=TextAt(saveBar.transform,12,0,366,56,22);
+                mine=TextAt(saveBar.transform,12,0,StripWidth-24,56,22);
                 status=TextAt(parent,14,534,394,50,20);
             }
 
@@ -169,6 +169,7 @@ namespace LevelBrowser
                     if (PromptOpen) return;
                 }
                 RefreshSaveAction(ShowSaveAction(b.GuestView,b.preparing,level!=null));
+                RefreshQuickHide(level);
                 var theme=ThemeForMode(modeKind<0?0:modeKind);
                 scoreFrame.Fill(Color.white,theme.FrameBottom);
                 scoreDepth.Fill(theme.FrameDepth,theme.FrameDepth);

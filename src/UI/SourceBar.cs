@@ -33,7 +33,8 @@ namespace LevelBrowser
                 if (PromptOpen&&!button.transform.IsChildOf(activePrompt.transform)) return false;
                 if (browser.watching&&!PromptOpen)
                     return (hover||target==button.gameObject)&&FollowActionAvailable(button);
-                return target==button.gameObject||((!target||button==bannerAction)&&hover);
+                return target==button.gameObject||hover&&
+                    (!target||button==bannerAction||button==hideLevelButton||button==undoHideButton);
             }
 
             T17Button Tab(Transform parent,string name,string label,float x,float y,float width,
@@ -194,11 +195,25 @@ namespace LevelBrowser
             {
                 if (!enterButton) return;
                 bool split=chooseSaveButton.gameObject.activeSelf;
-                var up=Diy?searchButton:FavoriteNavigationTarget();
+                var header=Diy?searchButton:FavoriteNavigationTarget();
+                var hide=HideAction;
+                var undo=UndoAction;
+                var up=hide??header;
+                var action=enterFocusable?enterButton:split?chooseSaveButton:null;
+                if (hide)
+                    hide.navigation=new Navigation {
+                        mode=Navigation.Mode.Explicit,selectOnLeft=CurrentCard,selectOnUp=header,
+                        selectOnDown=action??undo,selectOnRight=undo
+                    };
+                if (undo)
+                    undo.navigation=new Navigation {
+                        mode=Navigation.Mode.Explicit,selectOnLeft=CurrentCard??header,
+                        selectOnUp=action??hide??header
+                    };
                 if (split)
                     chooseSaveButton.navigation=new Navigation {
                         mode=Navigation.Mode.Explicit,selectOnLeft=CurrentCard,
-                        selectOnRight=enterFocusable?enterButton:null,selectOnUp=up
+                        selectOnRight=enterFocusable?enterButton:null,selectOnUp=up,selectOnDown=undo
                     };
                 if (!enterFocusable)
                 {
@@ -208,7 +223,7 @@ namespace LevelBrowser
                 enterButton.navigation=new Navigation {
                     mode=Navigation.Mode.Explicit,
                     selectOnLeft=split?chooseSaveButton:CurrentCard,
-                    selectOnUp=up
+                    selectOnUp=up,selectOnDown=undo
                 };
             }
 
@@ -240,13 +255,13 @@ namespace LevelBrowser
                         mode=Navigation.Mode.Explicit,selectOnUp=sources[1],
                         selectOnLeft=i>1?packs[i-1]:null,
                         selectOnRight=i+1<packs.Count?packs[i+1]:null,
-                        selectOnDown=levels.Count==0?null:levels[browser.index]
+                        selectOnDown=levels.Count==0?UndoAction:levels[browser.index]
                     };
             }
 
             T17Button DiyNavigationTarget()
             {
-                var down=levels.Count==0?null:levels[diyIndex];
+                var down=levels.Count==0?UndoAction:levels[diyIndex];
                 var clear=ButtonOf(clearSearch).GetComponent<T17Button>();
                 bool random=!browser.GuestView;
                 if (random)

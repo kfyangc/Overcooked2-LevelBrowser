@@ -53,6 +53,8 @@ To review the pick before starting, turn off **Start after random pick** in **Le
 
 ## Hiding individual levels
 
+Select a kitchen and click **Hide level** next to **My save** in the right panel. You can also move up from **Choose save** or **Select** and press Space or A. The change takes effect immediately. For five seconds, you can choose **Undo** in the lower right to restore the last level you hid. Guests can use this action in free browse.
+
 Open **Hide levels** from the gear menu or next to **Level pool** on the DIY tab. Choose an official pack or DIY set, check the levels to hide, and confirm. If you opened the manager from settings, confirm there too. Your choices are saved locally across restarts.
 
 Hidden levels disappear from browsing, search, favorites, suggestions and random draws. Your favorites and save progress are preserved. Under **Hidden**, uncheck individual levels or choose **Show all** to restore them, even if you hid every level in a set.

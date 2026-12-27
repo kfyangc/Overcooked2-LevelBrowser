@@ -125,13 +125,13 @@ namespace LevelBrowser
             {
                 teamTab.navigation=new Navigation {mode=Navigation.Mode.Explicit,
                     selectOnUp=sources[0],selectOnRight=favoriteFilters[0],
-                    selectOnDown=levels.Count==0?null:levels[browser.index]};
+                    selectOnDown=levels.Count==0?UndoAction:levels[browser.index]};
                 for(int i=0;i<favoriteFilters.Length;i++)
                 {
                     favoriteFilters[i].navigation=new Navigation {mode=Navigation.Mode.Explicit,
                         selectOnUp=sources[0],selectOnLeft=i==0?(HasTeam?teamTab:null):favoriteFilters[i-1],
                         selectOnRight=i+1==favoriteFilters.Length?null:favoriteFilters[i+1],
-                        selectOnDown=levels.Count==0?null:levels[browser.index]};
+                        selectOnDown=levels.Count==0?UndoAction:levels[browser.index]};
                 }
             }
 

@@ -337,6 +337,7 @@ namespace LevelBrowser
                 if (HasDiy) CreateLibraryBar(board);
                 CreateRandomActions();
                 CreateTeam(board);
+                CreateQuickHide(board);
                 CreatePrompts(board);
             }
 
@@ -792,14 +793,14 @@ namespace LevelBrowser
                 LinkSources();
                 var up=Diy?searchButton:FavoriteNavigationTarget();
                 var right=chooseSaveButton.gameObject.activeSelf?chooseSaveButton:
-                    enterFocusable?enterButton:browser.TeamPage?clearTeam:null;
+                    enterFocusable?enterButton:HideAction??UndoAction;
                 for(int i=0;i<levels.Count;i++)
                 {
                     int down=NextRowIndex(i,levels.Count,Columns);
                     levels[i].navigation=browser.watching?new Navigation { mode=Navigation.Mode.None }:new Navigation {
                         mode=Navigation.Mode.Explicit,
                         selectOnUp=i>=Columns?levels[i-Columns]:up,
-                        selectOnDown=down>=0?levels[down]:null,
+                        selectOnDown=down>=0?levels[down]:UndoAction,
                         selectOnLeft=i%Columns>0?levels[i-1]:null,
                         selectOnRight=i%Columns<Columns-1 && i+1<levels.Count?levels[i+1]:right
                     };

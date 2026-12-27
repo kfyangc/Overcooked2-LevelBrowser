@@ -221,8 +221,14 @@ namespace LevelBrowser
 
             void ApplyHiddenLevels(HashSet<string> keys)
             {
+                if (!browser.visibility.Apply(keys)) return;
+                quickHide.Clear();
+                RefreshVisibleLevels();
+            }
+
+            void RefreshVisibleLevels(string restoredKey=null)
+            {
                 var b=browser;
-                if (!b.visibility.Apply(keys)) return;
                 b.teamRevision++;
                 if (!HasTeam) b.unread=false;
                 b.revision++;
@@ -233,20 +239,24 @@ namespace LevelBrowser
                 {
                     if (openedSet!=null)
                     {
-                        restoreKitchen=TargetKitchen?.Key;
+                        restoreKitchen=restoredKey??TargetKitchen?.Key;
                         restoreIndex=diyIndex;
                         var source=openedSet.Source??openedSet;
                         openedSet=b.visibility.VisibleSet(source,false);
                         if (openedSet.Items.Count==0) { openedSet=null; ClearDiySearch(); }
                     }
-                    else if (SelectedSet!=null) refocusPin=SelectedSet.PinKey;
+                    else
+                    {
+                        var restored=restoredKey==null?null:library.Sets.Find(s=>s.Items.Exists(k=>k.Key==restoredKey));
+                        refocusPin=(restored??SelectedSet)?.PinKey;
+                    }
                     dirtyGrid=true;
                     nextCheck=0;
                     UpdateFavoriteCount();
                 }
                 else
                 {
-                    string key=b.Target?.Key;
+                    string key=restoredKey??b.Target?.Key;
                     int previous=b.index;
                     b.SelectGroup(b.group);
                     int match=b.rows.FindIndex(l=>l.Key==key);
