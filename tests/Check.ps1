@@ -17,6 +17,9 @@ function Assert-BrowserCheck([bool]$Condition, [string]$Message) {
 $module = [Mono.Cecil.ModuleDefinition]::ReadModule($plugin.Location)
 try {
     $browser = $module.GetType('LevelBrowser.Browser')
+    $pluginMetadata = $browser.CustomAttributes | Where-Object { $_.AttributeType.FullName -eq 'BepInEx.BepInPlugin' }
+    $advertisedVersion = ($browser.Fields | Where-Object Name -eq 'DisplayVersion').Constant
+    Assert-BrowserCheck ($pluginMetadata.ConstructorArguments[2].Value -ceq $advertisedVersion.Split('-')[0]) 'BepInEx reports the numeric part of the displayed version'
     $init = ($browser.Methods | Where-Object Name -eq '.cctor').Body.Instructions
     $assigned = $false
     foreach ($instruction in $init) {
@@ -1257,7 +1260,7 @@ Assert-BrowserCheck ($displayVersion -ceq $product) 'Browser display version mat
 $displayVersion=$plugin.GetType('LevelBrowser.Browser').GetField('DisplayVersion',$flags).GetRawConstantValue()
 Assert-BrowserCheck ($displayVersion -ceq [Diagnostics.FileVersionInfo]::GetVersionInfo($plugin.Location).ProductVersion) 'Display version matches the DLL product version'
 $decoded = $decVer.Invoke($null,@("5.4.23.2|0.11.1|-|1.10.1|?|$displayVersion"))
-Assert-BrowserCheck ($decoded[5] -ceq $displayVersion) 'Preserve the LevelBrowser beta label on remote clients'
+Assert-BrowserCheck ($decoded[5] -ceq $displayVersion) 'Preserve the LevelBrowser display version on remote clients'
 
 $idType = $plugin.GetType('LevelBrowser.DiyMapIdentity',$true)
 $entryType = $plugin.GetType('LevelBrowser.DiyCatalogEntry',$true)

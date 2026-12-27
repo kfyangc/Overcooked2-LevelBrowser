@@ -76,7 +76,7 @@ LevelBrowser stores DIY survival times alongside the regular DIY saves in `DIYLe
 Use the same LevelBrowser version for shared browsing, recommendations and independent save selection. The game host must also own the Steam lobby.
 
 - **Guests** follow the host by default. Click **Browse freely** in the lower right or press **Space / A** to browse independently. Press **Space / A** on a level to suggest it. Press **Esc / B** to back out and resume following. Only the host can start a level.
-- **The lower-left back arrow** works like **Esc / B**. It returns free-browsing guests from a DIY kitchen list to the collection list and hides the browser while following the host. Guests can also click **Hide browser** in the upper left and use the rose-pink **Return to kitchens** button to resume. While hidden, guests use the game's save picker. The button disappears when the host closes the browser or the guest leaves the lobby.
+- **The lower-left back arrow** works like **Esc / B**. It returns free-browsing guests from a DIY kitchen list to the collection list and hides the browser while following the host. Guests can also click **Hide browser** in the upper left and use **Return to kitchens** in the same corner to resume. While hidden, guests use the game's save picker. The button disappears when the host closes the browser or the guest leaves the lobby.
 - **Host favorites** shows the host's current filter and order, including both official and DIY kitchens available locally. The heart in the source label marks a host favorite. The upper-right heart and **F / X** still refer to your own favorites. Browse freely to see your own list.
 - **DIY collections** follow the host's displayed order, including search results and read-only orange pins. Missing packs keep their positions as team-only cards. Free browsing restores your own catalog and pins.
 - **Hosts** can review suggestions under **Favorites & picks → Team picks**. Each guest can suggest a level every two seconds. The lobby keeps up to 40 distinct levels and groups teammates’ votes for the same level.
@@ -106,7 +106,7 @@ In co-op, the host's save determines the star rating available for the round. Gu
 
 ## Known Limits & Troubleshooting
 
-This is a beta. Cross-platform play is unverified. Retries, mandatory opening levels and special story sequences may follow the game's original flow. If a save changes after confirmation, the game may ask you to select it again.
+Cross-platform play is unverified. Retries, mandatory opening levels and special story sequences may follow the game's original flow. If a save changes after confirmation, the game may ask you to select it again.
 
 If the browser fails to open or return, check `BepInEx/LogOutput.log` for `[NativePanel]` and `[Return]`. For loading or save selection issues, look for `[Launch]`, `[Picker]` and `[Map]`.
 
