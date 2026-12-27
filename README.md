@@ -29,6 +29,8 @@ Browse the campaign, DLC and custom kitchens in *Overcooked! 2*, compare progres
 
 To uninstall, close the game and remove `LevelBrowser.dll`. To roll back, restore the previous DLL. Keep your configuration and DIY survival files if you want to retain favorites, pinned sets and personal bests.
 
+If you use DIYLevelFastInit, update both plugins and let the catalog finish loading once before updating your maps. LevelBrowser migrates matching favorites, pins and random pool choices to stable set IDs. Unmatched entries stay in your configuration. If you already updated a map, loading the old version once can restore the link. A kitchen whose internal scene name changed needs to be favorited again.
+
 ## Controls
 
 | Action | Keyboard | Controller |

@@ -214,7 +214,8 @@ namespace LevelBrowser
                 Author = Text(set, "author"),
                 Version = Text(set, "version").Trim()
             };
-            group.Identity = new DiyMapIdentity(zh, en, group.Author, Text(set, "baseUID"), Text(set, "uid"));
+            var baseUid=AccessTools.Field(set.GetType(),"baseUID")?.GetValue(set) as string;
+            group.Identity = new DiyMapIdentity(zh, en, group.Author, baseUid, Text(set, "uid"));
             if (!group.Identity.IsValid) return null;
             string identity = group.Identity.Key;
             group.PinKey = Browser.CollectionKey(identity);

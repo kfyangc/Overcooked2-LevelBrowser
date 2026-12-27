@@ -91,7 +91,7 @@ namespace LevelBrowser
             if (key.StartsWith("diy:",StringComparison.Ordinal))
             {
                 if (!DiyLibrary.Installed) return null;
-                if (diyCatalog==null) { diyCatalog=new DiyLibrary(); diyCatalog.Refresh(); }
+                if (diyCatalog==null) RefreshDiyCatalog();
                 foreach (var set in diyCatalog.Sets)
                     foreach (var item in set.Items)
                         if (item.Key==key) return Level.FromKitchen(set,item);

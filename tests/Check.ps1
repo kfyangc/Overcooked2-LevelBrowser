@@ -510,6 +510,11 @@ try {
     Assert-BrowserCheck (!($module.AssemblyReferences | Where-Object Name -like '*ModSettings*')) 'ConfigSettings keeps zero compile-time dependency on OC2ModSettings'
     $startCalls = ($browser.Methods | Where-Object Name -eq 'Start').Body.Instructions.Operand.Name
     $favCalls = ($browser.Methods | Where-Object Name -eq 'InitFavorites').Body.Instructions.Operand.Name
+    $catalogLoad=($browser.Methods | Where-Object Name -eq 'RefreshDiyCatalog').Body.Instructions.Operand.Name
+    $preferenceCheck=($browser.Methods | Where-Object Name -eq 'CheckSavedDiyPreferences').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($updateCalls -contains 'CheckSavedDiyPreferences') -and
+        ($preferenceCheck -contains 'RefreshDiyCatalog') -and
+        (($catalogLoad -join ' ') -match 'Refresh .*IsCatalogLoading .*ApplyDiyPreferences')) 'Stable ID migration checks for a complete local catalog before saving'
     Assert-BrowserCheck (($startCalls -contains 'TryConnectModSettings') -and ($startCalls -contains 'SyncLanguage') -and
         ($destroyCalls -contains 'Dispose') -and ($favCalls -contains 'HiddenTag')) 'Browser wires config i18n lifecycle and hides internal favorite keys'
     foreach ($library in @('mscorlib','System','System.Core')) {
@@ -1500,7 +1505,7 @@ Assert-BrowserCheck ($followed.Count -eq 4 -and $followed[0] -eq $original[1] -a
 Assert-BrowserCheck ($followed[1].GetType().GetField('Name',$flags).GetValue($followed[1]) -ceq 'pack,d' -and
     $followed[1].GetType().GetField('Items',$flags).GetValue($followed[1]).Count -eq 0) 'Missing host pack keeps its exact position as a read-only card'
 Assert-BrowserCheck ($guestSets.Count -eq 3 -and $guestSets[0] -eq $original[2] -and
-    $hostList.Pins.Count -eq 2 -and $hostList.Pins.Contains($collectionKey.Invoke($null,@('pack,d')))) 'Host pins remain separate from local catalog and include missing packs'
+    $hostList.Pins.Count -eq 2 -and $hostList.Pins.Contains(1)) 'Host pins remain separate from local catalog and include missing packs'
 Assert-BrowserCheck ($null -eq $decodeCollections.Invoke($null,@('bad data'))) 'Malformed collection view is rejected'
 $emptyView=$decodeCollections.Invoke($null,@(''))
 Assert-BrowserCheck ($resolveCollections.Invoke($emptyView,(,$guestSets)).Count -eq 0) 'Empty host search stays empty even when the guest has local packs'
@@ -1529,6 +1534,113 @@ $unpinnedView=$decodeCollections.Invoke($null,@($encodeCollections.Invoke($null,
 Assert-BrowserCheck ($unpinnedView.Pins.Count -eq 0 -and $hostList.Pins.Count -eq 2) 'Unpin replaces the shared markers without mutating previous views'
 $pinFirst.Invoke($null,@($collections,$pinnedSets))
 Assert-BrowserCheck ($collections.Count -eq 2 -and $collections[0] -eq $original[0]) 'Unpin restores catalog order and hidden pinned packs stay filtered out'
+function New-TestPreferences([string]$path) {
+    $cfg=[BepInEx.Configuration.ConfigFile]::new($path,$false)
+    $instance=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($browserType)
+    $browserType.BaseType.GetField('<Config>k__BackingField',$flags).SetValue($instance,$cfg.PSObject.BaseObject)
+    $pool=[Activator]::CreateInstance($randomType,$true)
+    [void]$randomType.GetMethod('BindRange',$flags).Invoke($pool,(,$cfg.PSObject.BaseObject))
+    $browserType.GetField('randomPool',$flags).SetValue($instance,$pool)
+    $browserType.GetField('pinOrder',$flags).SetValue($instance,[Collections.Generic.List[string]]::new())
+    [void]$browserType.GetMethod('InitFavorites',$flags).Invoke($instance,$null)
+    return $instance
+}
+function Test-DiyPreferenceUpgrade {
+    $migrationType=$plugin.GetType('LevelBrowser.DiyPreferenceMigration')
+    Assert-BrowserCheck ($null -ne $migrationType) 'Stable ID migration is available for local DIY preferences'
+    $migratePins=$migrationType.GetMethod('MigrateCollections',$flags)
+    $migrateFavorites=$migrationType.GetMethod('MigrateFavorites',$flags)
+    $local=[Activator]::CreateInstance($collections.GetType())
+    function Add-TestPack([string]$stable,[string]$uid,[string]$scene) {
+        $set=[Activator]::CreateInstance($entrySet.GetType(),$true)
+        $mapId=[Activator]::CreateInstance($idType,$flags,$null,@('Same','Same','Chef',$stable,$uid),$null)
+        $set.GetType().GetField('Identity',$flags).SetValue($set,$mapId)
+        $item=[Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Kitchen'),$true)
+        $item.GetType().GetField('Scene',$flags).SetValue($item,$scene)
+        $set.GetType().GetField('Items',$flags).GetValue($set).Add($item)
+        $local.Add($set)
+        return $set
+    }
+    $old=$collectionKey.Invoke($null,@('version,1'))
+    $stable=$collectionKey.Invoke($null,@('base'))
+    $oldMap=$keyMethod.Invoke($null,@('version,1','scene:1,2'))
+    $newMap=$keyMethod.Invoke($null,@('base','scene:1,2'))
+    $missing=$keyMethod.Invoke($null,@('uninstalled','scene:1,2'))
+    $ordered=[Collections.Generic.List[string]]::new([string[]]@('-1:1',$oldMap,$missing,$newMap,'2:1'))
+    $hearts=[Collections.Generic.HashSet[string]]::new($ordered)
+    $pinned=[Collections.Generic.HashSet[string]]::new([string[]]@($old,'unknown'))
+    $range=[Collections.Generic.HashSet[string]]::new([string[]]@($old,'official:-1'))
+    $one=Add-TestPack 'base' 'version,1' 'scene:1,2'
+    $other=Add-TestPack 'other' 'v2' 'scene:1,2'
+    $prefPath=Join-Path ([IO.Path]::GetTempPath()) ("levelbrowser-pins-" + [guid]::NewGuid().ToString('N') + ".cfg")
+    try {
+        [IO.File]::WriteAllLines($prefPath,[string[]]@('[Browser]',"Pinned = -1:1,$oldMap,$missing,$newMap,2:1",
+            "PinnedCollections = $old,unknown","RandomRange = $old,official:-1"))
+        $owner=New-TestPreferences $prefPath
+        $apply=$browserType.GetMethod('ApplyDiyPreferences',$flags)
+        [void]$apply.Invoke($owner,(,$local))
+        $owner=New-TestPreferences $prefPath
+        $savedOrder=$browserType.GetField('pinOrder',$flags).GetValue($owner)
+        $savedSets=$browserType.GetField('collectionPins',$flags).GetValue($owner)
+        $savedPool=$browserType.GetField('randomPool',$flags).GetValue($owner)
+        Assert-BrowserCheck (($savedOrder -join '|') -ceq "-1:1|$newMap|$missing|2:1" -and
+            $savedSets.SetEquals([string[]]@($stable,'unknown')) -and
+            $selection.GetValue($savedPool).SetEquals([string[]]@($stable,'official:-1'))) 'All three stable ID changes survive a real BepInEx config reload'
+    }
+    finally { if (Test-Path -LiteralPath $prefPath) { Remove-Item -LiteralPath $prefPath } }
+    $m=[Activator]::CreateInstance($migrationType,$flags,$null,@($local,$pinned,$range),$null)
+    Assert-BrowserCheck ($migrateFavorites.Invoke($m,@($ordered,$hearts)) -and
+        ($ordered -join '|') -ceq "-1:1|$newMap|$missing|2:1" -and $hearts.SetEquals($ordered)) 'Favorite migration keeps order, drops duplicates and leaves missing and official keys alone'
+    Assert-BrowserCheck ($migratePins.Invoke($m,(,$pinned)) -and $pinned.SetEquals([string[]]@($stable,'unknown')) -and
+        $migratePins.Invoke($m,(,$range)) -and $range.SetEquals([string[]]@($stable,'official:-1'))) 'Pin and range migration keeps official packs and uninstalled records'
+    Assert-BrowserCheck (!$migratePins.Invoke($m,(,$null)) -and !$migratePins.Invoke($m,(,$range)) -and
+        !$migrateFavorites.Invoke($m,@($ordered,$hearts))) 'Stable ID migration is idempotent and preserves the default range'
+    $local.Clear()
+    $updated=Add-TestPack 'base' 'version,2' 'scene:1,2'
+    $m=[Activator]::CreateInstance($migrationType,$flags,$null,@($local,$pinned,$range),$null)
+    $pinField=$updated.GetType().GetField('PinKey',$flags)
+    Assert-BrowserCheck ($pinned.Contains($pinField.GetValue($updated)) -and $range.Contains($pinField.GetValue($updated)) -and
+        $hearts.Contains($newMap) -and !$migrateFavorites.Invoke($m,@($ordered,$hearts))) 'Changed version ID retains all three preferences'
+    $local.Clear()
+    $a=Add-TestPack 'template' 'version,1' 'kitchen-a'
+    $b=Add-TestPack 'template' 'another' 'kitchen-b'
+    $pinned.Clear()
+    [void]$pinned.Add($old)
+    $range.Clear()
+    [void]$range.Add($collectionKey.Invoke($null,@('another')))
+    $m=[Activator]::CreateInstance($migrationType,$flags,$null,@($local,$pinned,$range),$null)
+    $keyA=$pinField.GetValue($a)
+    $keyB=$pinField.GetValue($b)
+    Assert-BrowserCheck ($keyA -cne $keyB -and $migratePins.Invoke($m,(,$pinned)) -and
+        $migratePins.Invoke($m,(,$range)) -and $pinned.Contains($keyA) -and !$pinned.Contains($keyB) -and
+        !$range.Contains($keyA) -and $range.Contains($keyB)) 'Independent maps with a shared base ID retain distinct pins and range selection'
+    $viewWithPins=$decodeCollections.Invoke($null,@($encodeCollections.Invoke($null,@($local,$pinned))))
+    Assert-BrowserCheck ($viewWithPins.Pins.Contains(0) -and !$viewWithPins.Pins.Contains(1)) 'Guest pin markers remain independent on shared base ID rows'
+    $local.Clear()
+    $a=Add-TestPack 'template' 'version,3' 'kitchen-a'
+    $anotherScene=[Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Kitchen'),$true)
+    $anotherScene.GetType().GetField('Scene',$flags).SetValue($anotherScene,'new-first-scene')
+    $a.GetType().GetField('Items',$flags).GetValue($a).Insert(0,$anotherScene)
+    $m=[Activator]::CreateInstance($migrationType,$flags,$null,@($local,$pinned,$range),$null)
+    Assert-BrowserCheck ($pinField.GetValue($a) -ceq $keyA -and !$range.Contains($keyA)) 'Reordering scenes and removing a sibling with the same base preserves selection'
+    $local.Clear()
+    $oldVersion=Add-TestPack 'stable' 'v1' 'common-scene'
+    $newVersion=Add-TestPack 'stable' 'v2' 'common-scene'
+    $m=[Activator]::CreateInstance($migrationType,$flags,$null,@($local,$pinned,$null),$null)
+    Assert-BrowserCheck ($pinField.GetValue($oldVersion) -ceq $pinField.GetValue($newVersion)) 'Versions of one collection sharing a scene retain the same stable ID'
+    $local.Clear()
+    $fallback=Add-TestPack '' 'only-uid' 'scene'
+    $m=[Activator]::CreateInstance($migrationType,$flags,$null,@($local,$pinned,$null),$null)
+    Assert-BrowserCheck ($pinField.GetValue($fallback) -ceq $collectionKey.Invoke($null,@('only-uid'))) 'Map without a stable ID keeps its UID fallback'
+    $local.Clear()
+    [void](Add-TestPack 'base' 'version,1' 'scene')
+    [void](Add-TestPack 'other' 'version,1' 'scene')
+    $pinned.Clear()
+    [void]$pinned.Add($old)
+    $m=[Activator]::CreateInstance($migrationType,$flags,$null,@($local,$pinned,$null),$null)
+    Assert-BrowserCheck (!$migratePins.Invoke($m,(,$pinned)) -and $pinned.Contains($old)) 'An ambiguous legacy ID is never guessed from matching names'
+}
+Test-DiyPreferenceUpgrade
 $items = $entrySet.GetType().GetField('Items',$flags).GetValue($entrySet)
 foreach ($name in @('Morning','Midnight')) {
     $item = [Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Kitchen'),$true)

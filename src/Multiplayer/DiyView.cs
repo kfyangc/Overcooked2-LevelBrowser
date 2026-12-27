@@ -28,8 +28,7 @@ namespace LevelBrowser
             if (!Installed) return false;
             var parts=view.Split('|');
             if (parts.Length!=3 || !parts[1].StartsWith("diy:",StringComparison.Ordinal)) return false;
-            if (diyCatalog==null) diyCatalog=new DiyLibrary();
-            diyCatalog.Refresh();
+            RefreshDiyCatalog();
             var set=diyCatalog.Sets.Find(s=>s.Items.Exists(k=>k.Key==parts[1]));
             if (set==null) return false;
             diyStars.Clear();

@@ -21,6 +21,7 @@ namespace LevelBrowser
         internal readonly string EnglishName;
         internal readonly string Author;
         internal readonly string Key;
+        internal readonly string VersionUid;
 
         internal bool IsValid => !string.IsNullOrEmpty(Key);
 
@@ -29,6 +30,7 @@ namespace LevelBrowser
             ChineseName = chineseName ?? "";
             EnglishName = englishName ?? "";
             Author = author ?? "";
+            if (!string.IsNullOrEmpty(baseUid)&&uid!=baseUid) VersionUid=uid;
             // Preserve the exact package string already used for pins and kitchen keys.
             Key = !string.IsNullOrEmpty(baseUid) ? baseUid : !string.IsNullOrEmpty(uid) ? uid :
                 EnglishName.Length + ChineseName.Length == 0 ? "" : EnglishName + "\n" + ChineseName + "\n" + Author;

@@ -64,8 +64,7 @@ namespace LevelBrowser
             void RefreshRandomCatalog()
             {
                 if (!HasDiy) return;
-                if (library==null) browser.diyCatalog=new DiyLibrary();
-                if (!library.Refresh()) return;
+                if (!browser.RefreshDiyCatalog()) return;
                 if (Diy) OpenLibrary();
                 else if (browser.group==0) browser.RefreshFavorites();
                 else UpdateFavoriteCount();

@@ -15,6 +15,8 @@ namespace LevelBrowser
         readonly List<string> pinOrder=new List<string>();
         int favoriteFilter;
         DiyLibrary diyCatalog;
+        bool pendingDiyPreferences;
+        float nextPreferenceCheck;
 
         // Keep delimiters in user-provided scene names out of the config list.
         internal static string CollectionKey(string package) => "diy:"+Convert.ToBase64String(Encoding.UTF8.GetBytes(package));
@@ -36,8 +38,10 @@ namespace LevelBrowser
         void ToggleCollectionPin(string key)
         {
             if (!collectionPins.Add(key)) collectionPins.Remove(key);
-            collectionConfig.Value=string.Join(",",new List<string>(collectionPins).ToArray());
+            SaveCollectionPins();
         }
+
+        void SaveCollectionPins() => collectionConfig.Value=string.Join(",",new List<string>(collectionPins).ToArray());
 
         internal static List<Level> OrderedFavorites(IEnumerable<string> keys,List<Level> available,int filter)
         {
@@ -68,11 +72,48 @@ namespace LevelBrowser
 
         bool HasDiyFavorites => pinOrder.Exists(k=>k.StartsWith("diy:",StringComparison.Ordinal));
 
+        // Capture legacy IDs before the next map update even if the player never opens the DIY tab.
+        void CheckSavedDiyPreferences()
+        {
+            if (!pendingDiyPreferences||!root||Time.unscaledTime<nextPreferenceCheck) return;
+            nextPreferenceCheck=Time.unscaledTime+1;
+            try
+            {
+                if (!DiyLibrary.Installed) { pendingDiyPreferences=false; return; }
+                if (!DiyLibrary.IsCatalogLoading()) RefreshDiyCatalog();
+            }
+            catch (Exception e)
+            {
+                pendingDiyPreferences=false;
+                Logger.LogWarning("[DIY] Could not migrate saved preferences: "+e);
+            }
+        }
+
+        bool RefreshDiyCatalog()
+        {
+            if (diyCatalog==null) diyCatalog=new DiyLibrary();
+            bool changed=diyCatalog.Refresh();
+            if (!changed&&!pendingDiyPreferences) return false;
+            // A partial startup catalog cannot resolve duplicate IDs reliably.
+            if (DiyLibrary.IsCatalogLoading()) { pendingDiyPreferences=true; return changed; }
+            pendingDiyPreferences=false;
+            ApplyDiyPreferences(diyCatalog.Sets);
+            return true;
+        }
+
+        void ApplyDiyPreferences(List<DiyLibrary.Collection> local)
+        {
+            var migration=new DiyPreferenceMigration(local,collectionPins,randomPool.Selected);
+            if (migration.MigrateFavorites(pinOrder,pins)) favorites.Value=string.Join(",",pinOrder.ToArray());
+            if (migration.MigrateCollections(collectionPins)) SaveCollectionPins();
+            var range=randomPool.Selected;
+            if (migration.MigrateCollections(range)) randomPool.Selected=range;
+        }
+
         List<DiyLibrary.Collection> FavoriteSets(bool refresh)
         {
             if (!DiyLibrary.Installed) return null;
-            if (diyCatalog==null) { diyCatalog=new DiyLibrary(); refresh=true; }
-            if (refresh) diyCatalog.Refresh();
+            if (diyCatalog==null||refresh) RefreshDiyCatalog();
             return diyCatalog.Sets;
         }
 

@@ -183,8 +183,7 @@ namespace LevelBrowser
             void OpenLibrary()
             {
                 Control="DIYLevel catalog";
-                if (library==null) browser.diyCatalog=new DiyLibrary();
-                library.Refresh();
+                browser.RefreshDiyCatalog();
                 UpdateFavoriteCount();
                 openedSet=null;
                 favoriteBar.SetActive(false);
@@ -232,7 +231,7 @@ namespace LevelBrowser
 
             internal bool CheckCollection(Level level,LaunchRequest launch,bool confirming)
             {
-                if (library.Refresh())
+                if (browser.RefreshDiyCatalog())
                 {
                     if (Diy) OpenLibrary(); else browser.RefreshFavorites();
                     return false;
@@ -322,10 +321,10 @@ namespace LevelBrowser
                     setIndex=Math.Max(0,displayed.FindIndex(s=>s.PinKey==refocusPin));
                     refocusPin=null;
                 }
-                var signature=localCount+"|"+string.Join("|",displayed.ConvertAll(s=>CollectionKey(s.Identity.Key)).ToArray());
+                var signature=localCount+"|"+string.Join("|",displayed.ConvertAll(s=>s.PinKey??CollectionKey(s.Identity.Key)).ToArray());
                 if (signature!=librarySignature)
                 {
-                    if (!dirtyGrid&&SelectedSet!=null) setIndex=Math.Max(0,displayed.FindIndex(s=>s.Identity.Key==SelectedSet.Identity.Key));
+                    if (!dirtyGrid&&SelectedSet!=null) setIndex=Math.Max(0,displayed.FindIndex(s=>s.PinKey==SelectedSet.PinKey&&s.Identity.Key==SelectedSet.Identity.Key));
                     dirtyGrid=true;
                     librarySignature=signature;
                 }
@@ -386,13 +385,13 @@ namespace LevelBrowser
                 c.status=TextAt(c.strip.transform,3,0,290,28,19);
             }
 
-            void BindCollection(DiyCard c)
+            void BindCollection(DiyCard c,int row)
             {
                 Label(c.title,c.set.Name);
                 bool local=c.item!=null;
                 c.teamOnly.gameObject.SetActive(!local);
                 c.counter.transform.parent.gameObject.SetActive(local);
-                bool pinned=browser.watching?browser.hostCollections?.Pins.Contains(c.set.PinKey)==true:
+                bool pinned=browser.watching?browser.hostCollections?.Pins.Contains(row)==true:
                     browser.collectionPins.Contains(c.set.PinKey);
                 c.pin.gameObject.SetActive(browser.watching?pinned:local);
                 c.pin.Fill(pinned?Amber:Rgb(0x539bbf),pinned?Rust:Deep);
@@ -463,7 +462,7 @@ namespace LevelBrowser
                     }
                     levels.Add(c.button);
                     c.button.gameObject.SetActive(true);
-                    if (stack) BindCollection(c);
+                    if (stack) BindCollection(c,i);
                     else
                     {
                         Label(c.tile.title,c.level.Name);
@@ -629,7 +628,7 @@ namespace LevelBrowser
                 Control="DIYLevel";
                 float now=Time.unscaledTime;
                 if (!interrupted&&now>=searchAt&&string.IsNullOrEmpty(Input.compositionString)) SearchDiy(search.text.Trim());
-                if (now>=nextCheck&&library.Refresh())
+                if (now>=nextCheck&&browser.RefreshDiyCatalog())
                 {
                     openedSet=null;
                     dirtyGrid=true;

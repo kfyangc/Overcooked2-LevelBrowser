@@ -157,7 +157,7 @@ namespace LevelBrowser
                 if (Time.unscaledTime>=checkCatalogAt&&library!=null)
                 {
                     checkCatalogAt=Time.unscaledTime+1;
-                    if ((active||browser.HasDiyFavorites)&&library.Refresh())
+                    if ((active||browser.HasDiyFavorites)&&browser.RefreshDiyCatalog())
                     {
                         if (active) { CancelPreview(); retryAt.Clear(); browser.RefreshFavorites(); }
                         else UpdateFavoriteCount();

@@ -9,7 +9,7 @@ namespace LevelBrowser
     internal sealed class CollectionView
     {
         readonly List<Collection> rows=new List<Collection>();
-        public readonly HashSet<string> Pins=new HashSet<string>();
+        public readonly HashSet<int> Pins=new HashSet<int>();
         internal readonly string Data;
         internal int Count => rows.Count;
 
@@ -45,7 +45,7 @@ namespace LevelBrowser
                     string id=Read(fields[0].Substring(1)),name=Read(fields[2]),author=Read(fields[3]);
                     if (id.Length==0) return null;
                     var key=Browser.CollectionKey(id);
-                    if (line[0]=='1') view.Pins.Add(key);
+                    if (line[0]=='1') view.Pins.Add(view.rows.Count);
                     view.rows.Add(new Collection {
                         Identity=new DiyMapIdentity("",name,author,id,""), PinKey=key,
                         Name=name, Author=author, Version=Read(fields[1])

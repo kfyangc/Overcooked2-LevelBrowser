@@ -90,6 +90,7 @@ namespace LevelBrowser
             configSettings.TryConnectModSettings();
             InitFavorites();
             randomPool.BindRange(Config);
+            pendingDiyPreferences=HasDiyFavorites||collectionPins.Count!=0||randomPool.Selected!=null;
             hooks.PatchAll(typeof(Browser).Assembly);
             DiyModes.Install(hooks, diyDispatch, msg => Logger.LogInfo(msg), (context, error) => Logger.LogWarning("[" + context + "] " + error));
             Logger.LogInfo("[DiyModes] Installed available=" + DiyModes.Available + " sync=" + DiyModeSync.Available);
@@ -301,6 +302,7 @@ namespace LevelBrowser
                     if (storyEntry) storyEntry.SetLabel(EntryText());
                 }
                 if (mapRoot) return;
+                CheckSavedDiyPreferences();
                 if (returning)
                 {
                     if (FrontendReady && !selecting && Host && !T17DialogBoxManager.HasAnyOpenDialogs()) Restore();
