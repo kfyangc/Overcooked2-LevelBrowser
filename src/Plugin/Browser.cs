@@ -31,6 +31,7 @@ namespace LevelBrowser
         ConfigEntry<bool> skipExitConfirmation;
         ConfigEntry<bool> randomAutoStart;
         ConfigEntry<bool> storyEntryAtTop;
+        readonly LevelVisibility visibility=new LevelVisibility();
 
         // Only a fresh menu entry chooses a tab. Restores and guest views own their selection.
         internal static int InitialSource(EntryFocus focus,bool hasDiy,bool restoring)
@@ -90,7 +91,8 @@ namespace LevelBrowser
             configSettings.TryConnectModSettings();
             InitFavorites();
             randomPool.BindRange(Config);
-            pendingDiyPreferences=HasDiyFavorites||collectionPins.Count!=0||randomPool.Selected!=null;
+            visibility.Bind(Config);
+            pendingDiyPreferences=HasDiyFavorites||collectionPins.Count!=0||randomPool.Selected!=null||visibility.Hidden.Count!=0;
             hooks.PatchAll(typeof(Browser).Assembly);
             DiyModes.Install(hooks, diyDispatch, msg => Logger.LogInfo(msg), (context, error) => Logger.LogWarning("[" + context + "] " + error));
             Logger.LogInfo("[DiyModes] Installed available=" + DiyModes.Available + " sync=" + DiyModeSync.Available);
@@ -231,7 +233,7 @@ namespace LevelBrowser
                 if (restoreKey == null)
                 {
                     mode = GameModes.Kind.Campaign;
-                    index = rows.IndexOf(packs[1].Levels[0]);
+                    index = 0;
                 }
                 else
                 {

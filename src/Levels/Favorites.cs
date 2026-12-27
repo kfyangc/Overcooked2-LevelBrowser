@@ -93,6 +93,7 @@ namespace LevelBrowser
         {
             if (diyCatalog==null) diyCatalog=new DiyLibrary();
             bool changed=diyCatalog.Refresh();
+            if (changed) visibility.Invalidate();
             if (!changed&&!pendingDiyPreferences) return false;
             // A partial startup catalog cannot resolve duplicate IDs reliably.
             if (DiyLibrary.IsCatalogLoading()) { pendingDiyPreferences=true; return changed; }
@@ -104,6 +105,7 @@ namespace LevelBrowser
         void ApplyDiyPreferences(List<DiyLibrary.Collection> local)
         {
             var migration=new DiyPreferenceMigration(local,collectionPins,randomPool.Selected);
+            visibility.Migrate(migration);
             if (migration.MigrateFavorites(pinOrder,pins)) favorites.Value=string.Join(",",pinOrder.ToArray());
             if (migration.MigrateCollections(collectionPins)) SaveCollectionPins();
             var range=randomPool.Selected;
@@ -136,7 +138,7 @@ namespace LevelBrowser
         {
             // Counting must not consume a catalog change before the grid can refresh.
             var sets=HasDiyFavorites?FavoriteSets(false):null;
-            return OrderedFavorites(pinOrder,LoadedFavorites(packs,sets,pins,false),0);
+            return visibility.Filter(OrderedFavorites(pinOrder,LoadedFavorites(packs,sets,pins,false),0),false);
         }
 
         List<Level> VisibleLevels(int n)
@@ -148,6 +150,7 @@ namespace LevelBrowser
                 {
                     foreach(string key in suggestions)
                     {
+                        if (visibility.Hidden.Contains(key)) continue;
                         var level=FindKitchen(key);
                         if (level!=null) list.Add(level);
                     }
@@ -158,10 +161,10 @@ namespace LevelBrowser
                 list=LoadedFavorites(packs,sets,ActivePins,watching);
                 if (watching&&sharedFavorites==null) return list;
                 if (watching) return OrderedFavorites(sharedFavorites.Order,list,favoriteFilter);
-                return OrderedFavorites(pinOrder,list,favoriteFilter);
+                return visibility.Filter(OrderedFavorites(pinOrder,list,favoriteFilter),false);
             }
             else list.AddRange(packs[n].Levels);
-            return list;
+            return visibility.Filter(list,watching);
         }
 
         void TogglePin(string key)

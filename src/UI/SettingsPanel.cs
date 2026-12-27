@@ -88,7 +88,8 @@ namespace LevelBrowser
                 AddSetting(t,TextKey.StoryEntryAtTopName,TextKey.StoryEntryAtTopDesc,()=>settingsTop=!settingsTop);
                 AddSetting(t,TextKey.SkipExitConfirmationName,TextKey.SkipExitConfirmationDesc,()=>settingsSkip=!settingsSkip);
                 AddSetting(t,TextKey.EarlyFourStarsName,TextKey.EarlyFourStarsDesc,()=>settingsStars=!settingsStars);
-                settingsRangeButton=Option(t,"Range","",44,footer-80,1312,()=>OpenRange(false));
+                settingsRangeButton=Option(t,"Range","",44,footer-80,646,()=>OpenRange(false));
+                settingsHiddenButton=Option(t,"HiddenLevels","",710,footer-80,646,OpenHiddenLevels);
                 settingsRows.Add(settingsRangeButton);
                 settingsCancel=Option(t,"Cancel",Words.Get(Word.Cancel),350,footer,340,DismissPrompt);
                 settingsApply=Option(t,"Apply",Words.Get(Word.Select),710,footer,340,ApplySettings,()=>true);
@@ -100,9 +101,16 @@ namespace LevelBrowser
                 var last=settingsRows[settingsRows.Count-1];
                 var nav=last.navigation;
                 nav.selectOnDown=settingsApply;
+                nav.selectOnRight=settingsHiddenButton;
                 last.navigation=nav;
+                settingsHiddenButton.navigation=new Navigation {mode=Navigation.Mode.Explicit,
+                    selectOnUp=settingsRows[settingsRows.Count-2],selectOnLeft=last,selectOnDown=settingsApply};
+                var above=settingsRows[settingsRows.Count-2];
+                nav=above.navigation;
+                nav.selectOnDown=settingsHiddenButton;
+                above.navigation=nav;
                 settingsCancel.navigation=new Navigation {mode=Navigation.Mode.Explicit,selectOnUp=last,selectOnRight=settingsApply};
-                settingsApply.navigation=new Navigation {mode=Navigation.Mode.Explicit,selectOnUp=last,selectOnLeft=settingsCancel};
+                settingsApply.navigation=new Navigation {mode=Navigation.Mode.Explicit,selectOnUp=settingsHiddenButton,selectOnLeft=settingsCancel};
             }
 
             void OpenSettings()
@@ -115,6 +123,7 @@ namespace LevelBrowser
                 settingsAutoStart=browser.randomAutoStart.Value;
                 settingsStars=browser.earlyFourStars.Value;
                 settingsRange=browser.randomPool.Selected;
+                settingsHidden=null;
                 ShowSettings(settingsRows[0]);
             }
 
@@ -135,6 +144,7 @@ namespace LevelBrowser
                     Label(Require<T17Text>(settingsRows[i].transform,"Title"),values[i]);
                 if (settingsRangeButton)
                     Label(Require<T17Text>(settingsRangeButton.transform,"Title"),RangeCaption(settingsRange)+"  ›");
+                Label(Require<T17Text>(settingsHiddenButton.transform,"Title"),Words.Get(Word.HideLevels)+"  ›");
             }
 
             void ApplySettings()
@@ -147,6 +157,7 @@ namespace LevelBrowser
                 browser.randomPool.Selected=settingsRange;
                 RefreshRandomActions();
                 DismissPrompt();
+                if (settingsHidden!=null) ApplyHiddenLevels(settingsHidden);
             }
         }
     }

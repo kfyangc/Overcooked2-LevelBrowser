@@ -15,6 +15,7 @@ namespace LevelBrowser
         // when multiple versions of the same collection are loaded.
         internal int StarTotal(Collection set, int slot)
         {
+            if (set?.Source!=null) set=set.Source;
             if (slot<0 || slot>=3 || !Readable(slot)) return -1;
             var totals=set==null?libraryTotals:set.Totals;
             if (totals==null)

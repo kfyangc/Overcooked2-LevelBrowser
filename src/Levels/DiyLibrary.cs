@@ -30,9 +30,22 @@ namespace LevelBrowser
             internal int[] Totals;
             internal Report Availability;
             internal readonly List<Kitchen> Items = new List<Kitchen>();
+            internal Collection Source;
             internal string Chinese, English;
             string lastQuery;
             List<Kitchen> results;
+
+            // Filter before search and cover selection, without mutating shared kitchen objects.
+            internal Collection VisibleItems(Predicate<Kitchen> include)
+            {
+                if (Items.TrueForAll(include)) return this;
+                var visible=new Collection {
+                    Identity=Identity, Name=Name, Author=Author, Version=Version, PinKey=PinKey,
+                    Chinese=Chinese, English=English, Source=Source??this
+                };
+                visible.Items.AddRange(Items.FindAll(include));
+                return visible;
+            }
 
             // Pack terms apply to every kitchen. The rest must match the same kitchen.
             internal List<Kitchen> Search(string query)

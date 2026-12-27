@@ -82,6 +82,7 @@ namespace LevelBrowser
 
             internal void Back()
             {
+                if (PromptOpen&&activePrompt==hiddenPrompt&&hiddenGroup!=null) { LeaveHiddenGroup(); return; }
                 if (PromptOpen) { DismissPrompt(); return; }
                 if (Typing)
                 {

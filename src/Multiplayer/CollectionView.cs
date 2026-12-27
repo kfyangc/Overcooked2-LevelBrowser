@@ -9,6 +9,7 @@ namespace LevelBrowser
     internal sealed class CollectionView
     {
         readonly List<Collection> rows=new List<Collection>();
+        readonly Dictionary<int,HashSet<string>> visibleScenes=new Dictionary<int,HashSet<string>>();
         public readonly HashSet<int> Pins=new HashSet<int>();
         internal readonly string Data;
         internal int Count => rows.Count;
@@ -26,6 +27,8 @@ namespace LevelBrowser
                     .Append(Browser.SceneToken(set.Version??"")).Append(':')
                     .Append(Browser.SceneToken(set.Name??"")).Append(':')
                     .Append(Browser.SceneToken(set.Author??""));
+                if (set.Source!=null)
+                    result.Append(':').Append(string.Join(".",set.Items.ConvertAll(k=>Browser.SceneToken(k.Scene)).ToArray()));
             }
             return result.ToString();
         }
@@ -41,10 +44,20 @@ namespace LevelBrowser
                 foreach (string line in data.Split(','))
                 {
                     var fields=line.Split(':');
-                    if (fields.Length!=4||fields[0].Length<2||(line[0]!='0'&&line[0]!='1')) return null;
+                    if ((fields.Length!=4&&fields.Length!=5)||fields[0].Length<2||(line[0]!='0'&&line[0]!='1')) return null;
                     string id=Read(fields[0].Substring(1)),name=Read(fields[2]),author=Read(fields[3]);
                     if (id.Length==0) return null;
                     var key=Browser.CollectionKey(id);
+                    if (fields.Length==5)
+                    {
+                        var scenes=new HashSet<string>();
+                        foreach (var token in fields[4].Split('.'))
+                        {
+                            if (token.Length==0) return null;
+                            scenes.Add(Read(token));
+                        }
+                        view.visibleScenes.Add(view.rows.Count,scenes);
+                    }
                     if (line[0]=='1') view.Pins.Add(view.rows.Count);
                     view.rows.Add(new Collection {
                         Identity=new DiyMapIdentity("",name,author,id,""), PinKey=key,
@@ -76,7 +89,9 @@ namespace LevelBrowser
                 if (result[i]!=row||!available.TryGetValue(row.Identity.Key,out versions)||versions.Count==0) continue;
                 int match=pass==0?versions.FindIndex(s=>s.Version==row.Version):0;
                 if (match<0) continue;
-                result[i]=versions[match];
+                HashSet<string> scenes;
+                result[i]=visibleScenes.TryGetValue(i,out scenes)?
+                    versions[match].VisibleItems(k=>scenes.Contains(k.Scene)):versions[match];
                 versions.RemoveAt(match);
             }
             return result;
@@ -115,9 +130,10 @@ namespace LevelBrowser
 
             internal string CollectionList()
             {
-                if (!Diy||openedSet!=null||dirtyGrid) return "";
+                if (!Diy||dirtyGrid) return "";
+                if (openedSet!=null) return openedSet.Source!=null&&TargetKitchen!=null?DiyView(true):"";
                 int slot=browser.LocalSlot(15);
-                string header="L|"+diyIndex+"|"+DiyModeIndex(null)+"|"+slot+"|"+library.StarTotal(null,slot)+"|";
+                string header=(displayed.Exists(s=>s.Source!=null)?"M|":"L|")+diyIndex+"|"+DiyModeIndex(null)+"|"+slot+"|"+library.StarTotal(null,slot)+"|";
                 if (encodedCollections==null)
                     encodedCollections=CollectionView.Encode(displayed,browser.collectionPins);
                 return browser.ListPayload(header,encodedCollections);

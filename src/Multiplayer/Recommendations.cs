@@ -68,6 +68,15 @@ namespace LevelBrowser
         bool unread;
         float suggestAfter;
         bool TeamPage => !watching&&!InDiy&&group==0&&favoriteFilter==TeamFilter;
+        int VisibleSuggestions
+        {
+            get
+            {
+                int count=0;
+                foreach (string key in suggestions) if (!visibility.Hidden.Contains(key)) count++;
+                return count;
+            }
+        }
 
         void ResetTeam()
         {
@@ -147,6 +156,7 @@ namespace LevelBrowser
                 lastOffers[id]=offer;
                 if (preparing||offer.Length<34||offer.Length>2000||offer[32]!='|'||!SupportsPlan(peer)) continue;
                 string key=offer.Substring(33);
+                if (visibility.Hidden.Contains(key)) continue;
                 var level=FindKitchen(key);
                 if (level==null||!history.Add(key,id,Time.unscaledTime)) continue;
                 teamEvent=Guid.NewGuid().ToString("N")+i;
@@ -186,8 +196,8 @@ namespace LevelBrowser
             suggestions.Clear();
             foreach(string key in order) { authors[key]=incoming[key]; suggestions.Add(key); }
             teamRevision++;
-            if (order.Count==0) unread=false;
-            else if (stamp.Length==33)
+            if (VisibleSuggestions==0) unread=false;
+            else if (stamp.Length==33&&!visibility.Hidden.Contains(order[0]))
             {
                 int seat=stamp[32]-'0';
                 if (seat>=0&&seat<4&&!LocalColumn(seat))
@@ -199,7 +209,7 @@ namespace LevelBrowser
             if (favoriteFilter==TeamFilter)
             {
                 bool refresh=visible&&TeamPage;
-                if (order.Count==0) favoriteFilter=0;
+                if (VisibleSuggestions==0) favoriteFilter=0;
                 if (refresh) RefreshFavorites();
             }
         }

@@ -78,10 +78,11 @@ namespace LevelBrowser
             return keys;
         }
 
-        internal string Draw(List<Collection> sets,List<DiyCatalogSnapshot> peers,List<string> official)
+        internal string Draw(List<Collection> sets,List<DiyCatalogSnapshot> peers,List<string> official,HashSet<string> hidden)
         {
             var keys=Candidates(sets,Selected,peers);
             keys.AddRange(official);
+            if (hidden!=null&&hidden.Count!=0) keys.RemoveAll(hidden.Contains);
             if (keys.Count>1) keys.Remove(lastDraw);
             if (keys.Count==0) return null;
             lastDraw=keys[random.Next(keys.Count)];

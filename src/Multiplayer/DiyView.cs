@@ -49,7 +49,8 @@ namespace LevelBrowser
                 if (n>=0&&n<=4) diyStars[entry.Substring(0,pos)]=n;
             }
             if (!EnsureGuestPanel()) return false;
-            bool ok=panel.GoToKitchen(parts[1],parts[0]=="C");
+            var allowed=parts[0]=="K"?new HashSet<string>(diyStars.Keys):null;
+            bool ok=panel.GoToKitchen(parts[1],parts[0]=="C",allowed);
             if (ok) seenView=view;
             return ok;
         }
@@ -69,7 +70,7 @@ namespace LevelBrowser
 
         sealed partial class NativePanel
         {
-            internal string DiyView()
+            internal string DiyView(bool includeVisibleList=false)
             {
                 if (Diy&&dirtyGrid) return "";
                 var level=browser.Target;
@@ -80,16 +81,17 @@ namespace LevelBrowser
                     return set==null||set.Items.Count==0?"":"C|"+set.Items[0].Key+
                         "|@:"+DiyModeIndex(null)+",#:"+slot+",*:"+library.StarTotal(null,slot);
                 }
-                var result=new StringBuilder("D|"+level.Key+"|");
+                string header=(includeVisibleList?"K|":"D|")+level.Key+"|";
+                var result=new StringBuilder();
                 result.Append("@:").Append(DiyModeIndex(level)).Append(",#:").Append(slot)
                     .Append(",*:").Append(library.StarTotal(level.DiySet,slot)).Append(',');
                 foreach(var item in level.DiySet.Items)
                 {
                     var token=SceneToken(item.Scene);
-                    if (result.Length+token.Length+3>7800) break;
+                    if (!includeVisibleList&&header.Length+result.Length+token.Length+3>7800) break;
                     result.Append(token).Append(':').Append(Rating(item)).Append(',');
                 }
-                return result.ToString();
+                return includeVisibleList?browser.ListPayload(header,result.ToString()):header+result;
             }
 
             internal int Rating(Kitchen item)

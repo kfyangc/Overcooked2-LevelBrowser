@@ -25,11 +25,12 @@ namespace LevelBrowser
             }
             Transform noticeBoard;
             readonly List<Notice> notices=new List<Notice>(NoticeLimit);
-            bool HasTeam => browser.suggestions.Count>0;
+            bool HasTeam => browser.VisibleSuggestions>0;
             T17Button ActiveFilter => browser.favoriteFilter==TeamFilter?teamTab:favoriteFilters[browser.favoriteFilter];
 
             internal void ChangeFollow()
             {
+                RefreshRandomActions();
                 if (PromptOpen) DismissPrompt();
                 if (search)
                 {
@@ -93,7 +94,7 @@ namespace LevelBrowser
                 {
                     displayedRevision=browser.teamRevision;
                     teamTab.gameObject.SetActive(HasTeam);
-                    Label(Require<T17Text>(teamTab.transform,"Title"),Words.Get(Word.TeamPicks)+" "+browser.suggestions.Count);
+                    Label(Require<T17Text>(teamTab.transform,"Title"),Words.Get(Word.TeamPicks)+" "+browser.VisibleSuggestions);
                     UpdateFavoriteCount();
                     float start=HasTeam?410:0;
                     float pitch=(Right-Left+10-start)/favoriteFilters.Length;
@@ -144,7 +145,7 @@ namespace LevelBrowser
             {
                 var b=browser;
                 if (Time.unscaledTime>=notice.Until||!b.authors.ContainsKey(notice.Key)||b.Frozen||
-                    b.FindKitchen(notice.Key)==null) return;
+                    b.visibility.Hidden.Contains(notice.Key)||b.FindKitchen(notice.Key)==null) return;
                 if (b.watching) b.ToggleFollow();
                 if (b.watching) return;
                 b.favoriteFilter=TeamFilter;
@@ -163,7 +164,7 @@ namespace LevelBrowser
 
             internal void NotifyTeam(Level level)
             {
-                if (level==null) return;
+                if (level==null||browser.visibility.Hidden.Contains(level.Key)) return;
                 float now=Time.unscaledTime;
                 var item=notices.Find(n=>n.Key==level.Key);
                 if (item!=null) notices.Remove(item);
@@ -207,7 +208,7 @@ namespace LevelBrowser
                 {
                     var item=notices[i];
                     int mask;
-                    if (now>=item.Until||!browser.authors.TryGetValue(item.Key,out mask))
+                    if (now>=item.Until||browser.visibility.Hidden.Contains(item.Key)||!browser.authors.TryGetValue(item.Key,out mask))
                     {
                         RemoveNotice(i);
                         continue;

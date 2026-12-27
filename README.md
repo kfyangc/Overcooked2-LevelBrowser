@@ -51,6 +51,14 @@ Each eligible kitchen has an equal chance, excluding the previous draw when alte
 
 To review the pick before starting, turn off **Start after random pick** in **Level pool** and confirm. **Pick random level** then selects a kitchen so you can draw again or start manually. This setting persists across restarts as `RandomAutoStart` in `[Browser]` and defaults to `true`.
 
+## Hiding individual levels
+
+Open **Hide levels** from the gear menu or next to **Level pool** on the DIY tab. Choose an official pack or DIY set, check the levels to hide, and confirm. If you opened the manager from settings, confirm there too. Your choices are saved locally across restarts.
+
+Hidden levels disappear from browsing, search, favorites, suggestions and random draws. Your favorites and save progress are preserved. Under **Hidden**, uncheck individual levels or choose **Show all** to restore them, even if you hid every level in a set.
+
+Guests see the host's list when following and use their own settings in free browse. Update LevelBrowser on both devices to sync filtered DIY lists.
+
 ## Saves & Game Modes
 
 With a level selected, hosts can use **Choose save** to change slots and return to that level. **Select** starts the level, prompting for a save first if needed.

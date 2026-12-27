@@ -193,17 +193,23 @@ namespace LevelBrowser
                 nextCheck=0;
             }
 
-            internal bool GoToKitchen(string key,bool collection=false)
+            internal bool GoToKitchen(string key,bool collection=false,HashSet<string> allowedScenes=null)
             {
                 if (!diyButton) return false;
-                if (!Diy||collection||dirtyGrid||openedSet==null||!openedSet.Items.Exists(k=>k.Key==key))
+                bool changed=browser.watching&&openedSet!=null&&(allowedScenes==null?openedSet.Source!=null:
+                    openedSet.Items.Count!=allowedScenes.Count||openedSet.Items.Exists(k=>!allowedScenes.Contains(SceneToken(k.Scene))));
+                if (!Diy||collection||dirtyGrid||openedSet==null||changed||!openedSet.Items.Exists(k=>k.Key==key))
                 {
                     libraryQuery=kitchenQuery="";
                     OpenLibrary();
                     UpdateLibrary();
                     setIndex=displayed.FindIndex(set=>set.Items.Exists(k=>k.Key==key));
                     if (setIndex<0) { setIndex=0; return false; }
-                    if (!collection) openedSet=displayed[setIndex];
+                    if (!collection)
+                    {
+                        openedSet=displayed[setIndex];
+                        if (allowedScenes!=null) openedSet=openedSet.VisibleItems(k=>allowedScenes.Contains(SceneToken(k.Scene)));
+                    }
                     RebuildDiy();
                 }
                 if (collection) return true;
@@ -293,8 +299,10 @@ namespace LevelBrowser
                     return;
                 }
                 displayed.Clear();
-                foreach (var set in library.Sets)
+                foreach (var original in library.Sets)
                 {
+                    var set=browser.visibility.VisibleSet(original,browser.watching);
+                    if (set.Items.Count==0) continue;
                     if (libraryQuery.Length!=0&&!set.Matches(libraryQuery)) continue;
                     set.Availability=browser.CheckDiyCollection(set,remote);
                     displayed.Add(set);
@@ -434,6 +442,12 @@ namespace LevelBrowser
                     Label(summary,openedSet.Name+"   ·   "+amount);
                 }
                 diyIndex=stack?Mathf.Clamp(setIndex,0,Math.Max(0,count-1)):0;
+                if (!stack&&restoreKitchen!=null&&count>0)
+                {
+                    int match=items.FindIndex(k=>k.Key==restoreKitchen);
+                    diyIndex=match>=0?match:Math.Min(restoreIndex,count-1);
+                }
+                restoreKitchen=null;
                 for(int i=0;i<count;i++)
                 {
                     int n=i;
@@ -486,8 +500,9 @@ namespace LevelBrowser
                 if (count==0)
                 {
                     Label(heading,"DIY");
-                    Label(note,!stack?Words.Get(Word.NoMatchingLevels):
-                        library.Sets.Count==0?Words.Get(Word.WaitingForDiyLevel):Words.Get(Word.NoMatchingCollections));
+                    bool hidden=!browser.watching&&libraryQuery.Length==0&&browser.visibility.Hidden.Count>0;
+                    Label(note,Words.Get(!stack?Word.NoMatchingLevels:library.Sets.Count==0?Word.WaitingForDiyLevel:
+                        hidden?Word.AllLevelsHidden:Word.NoMatchingCollections));
                     if (!stack) foreach(var tile in tiles) tile.gameObject.SetActive(false);
                     if (stack) Label(summary,"");
                     Label(enterTitle,"");

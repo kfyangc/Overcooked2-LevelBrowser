@@ -117,6 +117,13 @@ internal enum Word
     SelectNone,
     EmptyRange,
     NoRandomLevel,
+    HideLevels,
+    HiddenLevels,
+    NoHiddenLevels,
+    AllLevelsHidden,
+    HideLevelsHint,
+    ChoosePack,
+    RestoreAll,
     ClearTeam,
     Count
 }
@@ -357,6 +364,20 @@ internal static class Words
         new[] { "Select at least one pack", "Cochez au moins un pack", "Seleziona almeno una raccolta", "Mindestens ein Paket auswählen", "Selecciona al menos un pack", "Выберите хотя бы один набор", "Selecione ao menos um pacote", "Wybierz co najmniej jeden zestaw", "请至少选择一个关卡集", "1つ以上選択してください", "최소 한 세트를 선택하세요", "請至少選擇一個關卡集" },
         // NoRandomLevel
         new[] { "No eligible levels in this pool", "Aucun niveau disponible", "Nessun livello disponibile", "Kein passendes Level verfügbar", "No hay niveles disponibles", "Нет доступных уровней", "Nenhuma fase disponível", "Brak dostępnych poziomów", "当前范围内没有可抽取的关卡", "対象ステージがありません", "선택한 범위에 가능한 레벨이 없습니다", "目前範圍內沒有可抽取的關卡" },
+        // HideLevels
+        new[] { "Hide levels", "Masquer des niveaux", "Nascondi livelli", "Level ausblenden", "Ocultar niveles", "Скрыть уровни", "Ocultar fases", "Ukryj poziomy", "隐藏关卡", "ステージを非表示", "스테이지 숨기기", "隱藏關卡" },
+        // HiddenLevels
+        new[] { "Hidden", "Masqués", "Nascosti", "Ausgeblendet", "Ocultos", "Скрытые", "Ocultas", "Ukryte", "已隐藏", "非表示", "숨김", "已隱藏" },
+        // NoHiddenLevels
+        new[] { "No hidden levels", "Aucun niveau masqué", "Nessun livello nascosto", "Keine ausgeblendeten Level", "No hay niveles ocultos", "Нет скрытых уровней", "Nenhuma fase oculta", "Brak ukrytych poziomów", "还没有隐藏任何关卡", "非表示のステージはありません", "숨긴 스테이지가 없습니다", "尚未隱藏任何關卡" },
+        // AllLevelsHidden
+        new[] { "All levels hidden. Restore in Settings → Hide levels.", "Tout est masqué. Ouvrez Paramètres → Masquer des niveaux.", "Tutti nascosti. Apri Impostazioni → Nascondi livelli.", "Alle ausgeblendet. Öffne Einstellungen → Level ausblenden.", "Todos ocultos. Ve a Ajustes → Ocultar niveles.", "Все уровни скрыты. Откройте Настройки → Скрыть уровни.", "Todas ocultas. Abra Configurações → Ocultar fases.", "Wszystkie ukryte. Otwórz Ustawienia → Ukryj poziomy.", "关卡已全部隐藏，可在「设置 → 隐藏关卡」中恢复。", "すべて非表示です。「設定 → ステージを非表示」で戻せます。", "모든 스테이지가 숨겨졌습니다. 설정 → 스테이지 숨기기에서 복원하세요.", "關卡已全部隱藏，可在「設定 → 隱藏關卡」中恢復。" },
+        // HideLevelsHint
+        new[] { "Checked levels are hidden and excluded from random picks.", "Les niveaux cochés sont masqués et exclus du tirage au sort.", "I livelli selezionati vengono nascosti ed esclusi dal sorteggio.", "Markierte Level werden ausgeblendet und von der Zufallsauswahl ausgeschlossen.", "Los niveles marcados se ocultan y se excluyen del sorteo.", "Отмеченные уровни скрыты и не участвуют в случайном выборе.", "As fases marcadas ficam ocultas e fora do sorteio.", "Zaznaczone poziomy są ukryte i nie biorą udziału w losowaniu.", "勾选的关卡将隐藏，也不会被随机抽中。", "チェックしたステージは非表示になり、抽選対象から外れます。", "체크한 스테이지는 숨겨지며 무작위 선택에서 제외됩니다.", "勾選的關卡會隱藏，也不會被隨機抽中。" },
+        // ChoosePack
+        new[] { "Choose a pack", "Choisir une collection", "Scegli una raccolta", "Sammlung auswählen", "Elige una colección", "Выберите набор", "Escolha uma coleção", "Wybierz kolekcję", "选择关卡集", "コレクションを選択", "모음 선택", "選擇關卡集" },
+        // RestoreAll
+        new[] { "Show all", "Tout afficher", "Mostra tutti", "Alle anzeigen", "Mostrar todos", "Показать все", "Mostrar todas", "Pokaż wszystkie", "全部恢复", "すべて表示", "모두 표시", "全部恢復" },
         // ClearTeam
         new[] { "Clear all picks", "Effacer les suggestions", "Cancella proposte", "Alle Tipps löschen", "Borrar sugerencias", "Очистить предложения", "Limpar sugestões", "Wyczyść propozycje", "清空推荐", "提案をすべて削除", "추천 모두 지우기", "清空推薦" }
     };

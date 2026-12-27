@@ -875,7 +875,7 @@ namespace LevelBrowser
                 CreateLevels(true);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(kitchens.m_ContentParent);
                 kitchens.ResetPosition();
-                if (keep == null && !InputBlocked) kitchens.ResetSelection(true);
+                if (keep == null && levels.Count>0 && !InputBlocked) kitchens.ResetSelection(true);
                 LinkColumns();
                 if (keep != null)
                 {
@@ -947,7 +947,7 @@ namespace LevelBrowser
                     shown=current;
                     shownRevision=drawnRevision;
                     shownPlayers=playerCount;
-                    Label(heading,current==null?Words.Get(Word.Favorites):current.Pack.Name+"  "+current.Name);
+                    Label(heading,current==null?b.packs[b.group].Name:current.Pack.Name+"  "+current.Name);
                     Label(note,b.MissingHostFavorite?Words.Get(Word.MissingKitchen):
                         current==null?"":state.Locked?Hint(current,state):Words.Get(Word.SharedLocalSaves));
                     if (!b.watching) PaintEnter(current==null||state.Locked);

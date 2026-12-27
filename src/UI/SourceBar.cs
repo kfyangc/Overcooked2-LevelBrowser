@@ -256,12 +256,16 @@ namespace LevelBrowser
                         selectOnUp=diyButton,selectOnDown=rangeButton
                     };
                     rangeButton.navigation=new Navigation {
-                        mode=Navigation.Mode.Explicit,selectOnLeft=bannerAction,selectOnRight=searchButton,
+                        mode=Navigation.Mode.Explicit,selectOnLeft=bannerAction,selectOnRight=hiddenButton,
                         selectOnUp=diyButton,selectOnDown=down
                     };
                 }
+                hiddenButton.navigation=new Navigation {
+                    mode=Navigation.Mode.Explicit,selectOnLeft=random?rangeButton:diyButton,selectOnRight=searchButton,
+                    selectOnUp=diyButton,selectOnDown=down
+                };
                 searchButton.navigation=new Navigation {
-                    mode=Navigation.Mode.Explicit,selectOnLeft=random?rangeButton:diyButton,
+                    mode=Navigation.Mode.Explicit,selectOnLeft=hiddenButton,
                     selectOnRight=clear,selectOnUp=diyButton,selectOnDown=down
                 };
                 clear.navigation=new Navigation {

@@ -94,6 +94,12 @@ namespace LevelBrowser
             {
                 if (!PromptOpen) return;
                 activePrompt.SetActive(false);
+                if (hiddenFromSettings&&activePrompt==hiddenPrompt)
+                {
+                    hiddenFromSettings=false;
+                    ShowSettings(settingsHiddenButton);
+                    return;
+                }
                 if (rangeFromSettings&&activePrompt==rangePrompt)
                 {
                     rangeFromSettings=false;
@@ -111,8 +117,9 @@ namespace LevelBrowser
 
             void RefreshPrompt(Level level)
             {
-                if (browser.guestRequest!=null&&(activePrompt==settingsPrompt||activePrompt==rangePrompt))
+                if (browser.guestRequest!=null&&(activePrompt==settingsPrompt||activePrompt==rangePrompt||activePrompt==hiddenPrompt))
                 {
+                    hiddenFromSettings=false;
                     rangeFromSettings=false;
                     DismissPrompt();
                     return;

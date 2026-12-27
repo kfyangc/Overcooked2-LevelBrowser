@@ -138,15 +138,16 @@ namespace LevelBrowser
             void PrepareFavorites()
             {
                 bool active=browser.group==0;
-                bool empty=active&&browser.rows.Count==0;
+                bool empty=browser.rows.Count==0;
                 if (emptyFavorites.gameObject.activeSelf!=empty) emptyFavorites.gameObject.SetActive(empty);
                 if (empty)
                 {
-                    bool help=!browser.watching&&!browser.TeamPage&&browser.pins.Count==0&&!TextFavorite;
+                    bool help=active&&!browser.watching&&!browser.TeamPage&&browser.pins.Count==0&&!TextFavorite;
                     if (favoriteHelp.gameObject.activeSelf!=help) favoriteHelp.gameObject.SetActive(help);
-                    Label(emptyFavorites,browser.watching?Words.Get(Word.FollowingHost):help?"":!browser.TeamPage&&browser.pins.Count==0?
-                        Words.Format(Word.FavoriteHelp,"[F]"):
-                        Words.Get(Word.NoMatchingLevelsLoaded));
+                    bool hidden=!active&&browser.packs[browser.group].Levels.Count>0;
+                    Label(emptyFavorites,browser.watching?Words.Get(Word.FollowingHost):
+                        hidden?Words.Get(Word.AllLevelsHidden):help?"":active&&!browser.TeamPage&&browser.pins.Count==0?
+                        Words.Format(Word.FavoriteHelp,"[F]"):Words.Get(Word.NoMatchingLevelsLoaded));
                 }
                 if (favoriteBar.activeSelf!=active)
                 {

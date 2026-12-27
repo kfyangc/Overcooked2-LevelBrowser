@@ -34,7 +34,11 @@ namespace LevelBrowser
                     true,()=>true,InvokeBannerAction,height:39,radius:16);
                 bannerActionTitle=Require<T17Text>(bannerAction.transform,"Title");
                 RefreshBannerAction();
-                if (HasDiy) rangeButton=Tab(diyBar.transform,"Range","",751,0,265,true,()=>false,()=>OpenRange(false));
+                if (HasDiy)
+                {
+                    rangeButton=Tab(diyBar.transform,"Range","",538,0,265,true,()=>false,()=>OpenRange(false));
+                    hiddenButton=Tab(diyBar.transform,"HideLevels",Words.Get(Word.HideLevels),815,0,201,true,()=>false,OpenHiddenLevels);
+                }
                 RefreshRandomActions();
             }
 
@@ -57,7 +61,8 @@ namespace LevelBrowser
                 bool show=!browser.GuestView;
                 if (!rangeButton) return;
                 rangeButton.gameObject.SetActive(show);
-                Place(summary.transform,10,0,show?720:SearchX-Left-30,55);
+                hiddenButton.gameObject.SetActive(!browser.watching);
+                Place(summary.transform,10,0,show?512:browser.watching?SearchX-Left-30:790,55);
                 Label(Require<T17Text>(rangeButton.transform,"Title"),RangeCaption(browser.randomPool.Selected));
             }
 
@@ -78,7 +83,7 @@ namespace LevelBrowser
                 for (int i=0;i<Players;i++)
                     if (!LocalColumn(i)) peers.Add(browser.RemoteCatalogSnapshot(browser.PeerSteamId(i)));
                 RefreshRandomCatalog();
-                string key=browser.randomPool.Draw(library?.Sets,peers,official);
+                string key=browser.randomPool.Draw(library?.Sets,peers,official,browser.visibility.Hidden);
                 if (key==null) { OpenRange(true); return; }
                 if (key.StartsWith("diy:",StringComparison.Ordinal))
                 {
@@ -93,7 +98,9 @@ namespace LevelBrowser
                     lastOfficial=browser.packs.IndexOf(level.Pack);
                     Official(lastOfficial);
                     Rebind();
-                    browser.index=browser.rows.IndexOf(level);
+                    int target=browser.rows.IndexOf(level);
+                    if (target<0) { OpenRange(true); return; }
+                    browser.index=target;
                     browser.KeepVisible();
                     LinkSources();
                     Focus();

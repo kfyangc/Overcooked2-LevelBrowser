@@ -415,6 +415,12 @@ try {
         ($settingsPaint -notcontains 'settingsAutoStart') -and ($rangeLayout -contains 'RandomAutoStart')) 'Auto-start appears only in random range within the browser'
     $loadSettings=($panel.Methods | Where-Object Name -eq 'OpenSettings').Body.Instructions.Operand.Name
     $saveSettings=($panel.Methods | Where-Object Name -eq 'ApplySettings').Body.Instructions.Operand.Name
+    $diyActions=($panel.Methods | Where-Object Name -eq 'CreateRandomActions').Body.Instructions.Operand.Name
+    $saveHidden=($panel.Methods | Where-Object Name -eq 'ConfirmHiddenLevels').Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($settingsLayout -contains 'OpenHiddenLevels') -and ($diyActions -contains 'OpenHiddenLevels') -and
+        ($searchNav -contains 'hiddenButton')) 'Gear and DIY navigation reach the same individual level manager'
+    Assert-BrowserCheck (($saveSettings -contains 'ApplyHiddenLevels') -and ($saveHidden -contains 'settingsHidden') -and
+        ($saveHidden -contains 'ApplyHiddenLevels') -and ($dismiss -notcontains 'ApplyHiddenLevels')) 'Hidden level drafts are applied on confirmation only'
     $startup=($browser.Methods | Where-Object Name -eq 'Awake').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($startup -contains 'BindRange') -and ($rangeCalls -contains 'set_Selected') -and
         ($saveSettings -contains 'set_Selected') -and ($dismiss -notcontains 'set_Selected')) 'Random range loads at startup and saves only on confirmation'
@@ -1315,23 +1321,49 @@ Assert-BrowserCheck ($null -eq $selection.GetValue($randomPool) -and
 Assert-BrowserCheck ($candidates.Invoke($null,@($sets,$chosen,$peers)).Count -eq 0) 'Empty random range never silently selects everything'
 [void]$chosen.Add('set1')
 $selection.SetValue($randomPool,$chosen)
-$firstDraw=$draw.Invoke($randomPool,@($sets,$peers,$noOfficial))
-$secondDraw=$draw.Invoke($randomPool,@($sets,$peers,$noOfficial))
+$firstDraw=$draw.Invoke($randomPool,@($sets,$peers,$noOfficial,$null))
+$secondDraw=$draw.Invoke($randomPool,@($sets,$peers,$noOfficial,$null))
 Assert-BrowserCheck ($firstDraw -ne $secondDraw -and $firstDraw -like 'set1/*' -and $secondDraw -like 'set1/*') 'Random draws stay inside the chosen set and avoid immediate repeats'
 $peers.Add($null)
 Assert-BrowserCheck ($candidates.Invoke($null,@($sets,$null,$peers)).Count -eq 4) 'Unreported guests do not empty the random pool'
 $peers.Add([Activator]::CreateInstance($snapType,$flags,$null,@($true,$null),$null))
-Assert-BrowserCheck ($null -eq $draw.Invoke($randomPool,@($sets,$peers,$noOfficial))) 'Pending guest catalogs prevent random launch'
+Assert-BrowserCheck ($null -eq $draw.Invoke($randomPool,@($sets,$peers,$noOfficial,$null))) 'Pending guest catalogs prevent random launch'
 $peers.Clear()
 [void]$entryType.GetField('Scenes',$flags).GetValue($e1).Add('B')
 $peers.Add([Activator]::CreateInstance($snapType,$flags,$null,@($false,$entryList),$null))
-Assert-BrowserCheck ($null -eq $draw.Invoke($randomPool,@($sets,$peers,$noOfficial))) 'Known missing pack never causes a random draw outside the chosen range'
+Assert-BrowserCheck ($null -eq $draw.Invoke($randomPool,@($sets,$peers,$noOfficial,$null))) 'Known missing pack never causes a random draw outside the chosen range'
 $selection.SetValue($randomPool,$null)
-Assert-BrowserCheck ($draw.Invoke($randomPool,@($sets,$peers,$noOfficial)) -ceq 'set0/B' -and
-    $draw.Invoke($randomPool,@($sets,$peers,$noOfficial)) -ceq 'set0/B') 'Single compatible kitchen remains drawable when the rest of the pack is missing'
-Assert-BrowserCheck ($draw.Invoke($randomPool,@($sets,$peers,$storyOnly)) -ceq '-1:1' -and
-    $draw.Invoke($randomPool,@($sets,$peers,$storyOnly)) -ceq 'set0/B') 'Mixed pool avoids repeats across story and DIY'
-Assert-BrowserCheck ($draw.Invoke($randomPool,@($null,$peers,$oneDlc)) -ceq '2:1') 'Official draw works without DIYLevel'
+Assert-BrowserCheck ($draw.Invoke($randomPool,@($sets,$peers,$noOfficial,$null)) -ceq 'set0/B' -and
+    $draw.Invoke($randomPool,@($sets,$peers,$noOfficial,$null)) -ceq 'set0/B') 'Single compatible kitchen remains drawable when the rest of the pack is missing'
+Assert-BrowserCheck ($draw.Invoke($randomPool,@($sets,$peers,$storyOnly,$null)) -ceq '-1:1' -and
+    $draw.Invoke($randomPool,@($sets,$peers,$storyOnly,$null)) -ceq 'set0/B') 'Mixed pool avoids repeats across story and DIY'
+Assert-BrowserCheck ($draw.Invoke($randomPool,@($null,$peers,$oneDlc,$null)) -ceq '2:1') 'Official draw works without DIYLevel'
+$exclude=[Collections.Generic.HashSet[string]]::new([string[]]@('set0/B','2:1'))
+Assert-BrowserCheck ($draw.Invoke($randomPool,@($sets,$peers,$storyOnly,$exclude)) -ceq '-1:1' -and
+    $null -eq $draw.Invoke($randomPool,@($sets,$peers,$oneDlc,$exclude))) 'Mixed random draws skip hidden kitchens and never widen an empty pool'
+[void]$exclude.Add('-1:1')
+[void]$exclude.Remove('set0/B')
+Assert-BrowserCheck ($draw.Invoke($randomPool,@($sets,$peers,$storyOnly,$exclude)) -ceq 'set0/B') 'A hidden story kitchen stays excluded when DIY is available'
+$visibilityType=$plugin.GetType('LevelBrowser.LevelVisibility',$true)
+$visibility=[Activator]::CreateInstance($visibilityType,$true)
+$visibleSet=$visibilityType.GetMethod('VisibleSet',$flags)
+$changeVisibility=$visibilityType.GetMethod('Apply',$flags)
+[void]$exclude.Add('set0/A')
+[void]$changeVisibility.Invoke($visibility,(,$exclude))
+$filtered=$visibleSet.Invoke($visibility,@($sets[0],$false))
+$fixtureItems=$sets[0].GetType().GetField('Items',$flags)
+Assert-BrowserCheck ($fixtureItems.GetValue($filtered).Count -eq 1 -and
+    $fixtureItems.GetValue($filtered)[0] -eq $fixtureItems.GetValue($sets[0])[1] -and
+    $fixtureItems.GetValue($sets[0]).Count -eq 2) 'A hidden DIY cover is replaced without removing the installed kitchen'
+Assert-BrowserCheck ($total.Invoke($testLibrary,@($filtered,0)) -eq 8) 'Hidden kitchens still count toward earned stars'
+Assert-BrowserCheck ($visibleSet.Invoke($visibility,@($sets[0],$true)) -eq $sets[0]) 'Following ignores the local hidden list'
+[void]$exclude.Add('set0/B')
+[void]$changeVisibility.Invoke($visibility,(,$exclude))
+Assert-BrowserCheck ($fixtureItems.GetValue($visibleSet.Invoke($visibility,@($sets[0],$false))).Count -eq 0 -and
+    $fixtureItems.GetValue($visibleSet.Invoke($visibility,@($sets[1],$false))).Count -eq 2) 'All-hidden collection is empty while a same-named kitchen in another set stays visible'
+$exclude.Clear()
+[void]$changeVisibility.Invoke($visibility,(,$exclude))
+Assert-BrowserCheck ($visibleSet.Invoke($visibility,@($sets[0],$false)) -eq $sets[0]) 'Restoring kitchens invalidates cached filtered sets'
 $presState = $presType.GetField('State',$flags)
 $presVer = $presType.GetField('Version',$flags)
 Assert-BrowserCheck ($presState.GetValue($pMissingKitchen).ToString() -eq 'MissingKitchen') 'Reject a missing scene even when the package and version match'
@@ -1357,6 +1389,9 @@ foreach ($kind in 'C','T','F') {
             $null -eq $readListToken.Invoke($null,@('F|0|0|0|-1|0|0|||'))) 'Cursor moves reuse a large favorites document and inline lists require no transfer'
         Assert-BrowserCheck ($readListToken.Invoke($null,@("L|3|0|0|10|$token")) -ceq $token -and
             $null -eq $readListToken.Invoke($null,@('L|0|0|0|0|'))) 'Collection order can use the same document transfer as favorites'
+        Assert-BrowserCheck ($readListToken.Invoke($null,@("M|0|0|1|10|$token")) -ceq $token -and
+            $readListToken.Invoke($null,@("K|diy:YQ==:Yg==|$token")) -ceq $token -and
+            $null -eq $readListToken.Invoke($null,@('K|diy:YQ==:Yg==|@:0,#:1,*:5,Yg==:0,'))) 'Filtered DIY lists and open sets support large transfers and inline ratings'
     }
     $packet = $doc.GetField('Packet',$flags).GetValue($sender)
     Assert-BrowserCheck ($token.Length -eq 33 -and $validDoc.Invoke($null,@($token,[char]$kind))) "$kind advertises only a fixed-size revision"
@@ -1466,6 +1501,11 @@ $mixed = $lookup.Invoke($null,@($order,$available,0))
 $partial = $lookup.Invoke($null,@($mixedView.Order,$available.GetRange(0,2),0))
 Assert-BrowserCheck ($partial.Count -eq 2 -and $partial[0] -eq $level -and $partial[1] -eq $available[1]) 'Missing DIY favorite is skipped without moving remaining host favorites'
 Assert-BrowserCheck ($mixed.Count -eq 3 -and $mixed[0] -eq $entry -and $mixed[1] -eq $level) 'Favorites preserve mixed insertion order'
+[void]$changeVisibility.Invoke($visibility,(,[Collections.Generic.HashSet[string]]::new([string[]]@($k1,'-1:1'))))
+$filterRows=$visibilityType.GetMethod('Filter',$flags)
+$localFavorites=$filterRows.Invoke($visibility,@($mixed.GetRange(0,3),$false))
+Assert-BrowserCheck ($localFavorites.Count -eq 1 -and $localFavorites[0] -eq $entry -and
+    $filterRows.Invoke($visibility,@($mixed,$true)).Count -eq 3 -and $order.Length -eq 3) 'Hidden official and DIY favorites stay saved and can still appear in host favorites'
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,1)).Count -eq 1) 'Official favorites filter'
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,2)).Count -eq 2) 'DIY favorites filter'
 $collectionKey = $browserType.GetMethod('CollectionKey',$flags)
@@ -1495,6 +1535,15 @@ Assert-BrowserCheck ($null -ne $libraryView) 'Collection view shares both host o
 $encodeCollections=$libraryView.GetMethod('Encode',$flags)
 $decodeCollections=$libraryView.GetMethod('Decode',$flags)
 $resolveCollections=$libraryView.GetMethod('Resolve',$flags)
+$hostSubset=$sets.GetRange(0,1)
+$hostSubset[0]=$filtered
+$filteredPayload=$encodeCollections.Invoke($null,@($hostSubset,$pinnedSets))
+$filteredSnapshot=$decodeCollections.Invoke($null,@($filteredPayload))
+$followFiltered=$resolveCollections.Invoke($filteredSnapshot,(,$sets))
+Assert-BrowserCheck ($followFiltered.Count -eq 1 -and $fixtureItems.GetValue($followFiltered[0]).Count -eq 1 -and
+    $fixtureItems.GetValue($followFiltered[0])[0] -eq $fixtureItems.GetValue($sets[0])[1] -and
+    $fixtureItems.GetValue($sets[0]).Count -eq 2) 'Guest sees the host DIY cover and count without changing its own catalog'
+Assert-BrowserCheck ($null -eq $decodeCollections.Invoke($null,@($filteredPayload+'.!'))) 'Reject malformed host kitchen filters'
 $payload=$encodeCollections.Invoke($null,@($collections,$pinnedSets))
 $hostList=$decodeCollections.Invoke($null,@($payload))
 $guestSets=[Activator]::CreateInstance($collections.GetType())
@@ -1539,6 +1588,9 @@ function New-TestPreferences([string]$path) {
     $instance=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($browserType)
     $browserType.BaseType.GetField('<Config>k__BackingField',$flags).SetValue($instance,$cfg.PSObject.BaseObject)
     $pool=[Activator]::CreateInstance($randomType,$true)
+    $vis=[Activator]::CreateInstance($visibilityType,$true)
+    [void]$visibilityType.GetMethod('Bind',$flags).Invoke($vis,(,$cfg.PSObject.BaseObject))
+    $browserType.GetField('visibility',$flags).SetValue($instance,$vis)
     [void]$randomType.GetMethod('BindRange',$flags).Invoke($pool,(,$cfg.PSObject.BaseObject))
     $browserType.GetField('randomPool',$flags).SetValue($instance,$pool)
     $browserType.GetField('pinOrder',$flags).SetValue($instance,[Collections.Generic.List[string]]::new())
@@ -1575,7 +1627,7 @@ function Test-DiyPreferenceUpgrade {
     $prefPath=Join-Path ([IO.Path]::GetTempPath()) ("levelbrowser-pins-" + [guid]::NewGuid().ToString('N') + ".cfg")
     try {
         [IO.File]::WriteAllLines($prefPath,[string[]]@('[Browser]',"Pinned = -1:1,$oldMap,$missing,$newMap,2:1",
-            "PinnedCollections = $old,unknown","RandomRange = $old,official:-1"))
+            "PinnedCollections = $old,unknown","RandomRange = $old,official:-1","HiddenLevels = $oldMap,2:1,$missing"))
         $owner=New-TestPreferences $prefPath
         $apply=$browserType.GetMethod('ApplyDiyPreferences',$flags)
         [void]$apply.Invoke($owner,(,$local))
@@ -1583,6 +1635,34 @@ function Test-DiyPreferenceUpgrade {
         $savedOrder=$browserType.GetField('pinOrder',$flags).GetValue($owner)
         $savedSets=$browserType.GetField('collectionPins',$flags).GetValue($owner)
         $savedPool=$browserType.GetField('randomPool',$flags).GetValue($owner)
+        $savedVis=$browserType.GetField('visibility',$flags).GetValue($owner)
+        $hiddenKeys=$visibilityType.GetField('Hidden',$flags).GetValue($savedVis)
+        Assert-BrowserCheck ($hiddenKeys.SetEquals([string[]]@($newMap,'2:1',$missing)) -and
+            $visibilityType.GetField('setting',$flags).GetValue($savedVis).Description.Tags[0].Browsable -eq $false) 'Hidden levels survive config reload and map ID migration, without exposing the raw setting'
+        $browserType.GetField('packs',$flags).SetValue($owner,$officialPacks)
+        $visibleLevels=$browserType.GetMethod('VisibleLevels',$flags)
+        $packLevels=$poolPackType.GetField('Levels',$flags).GetValue($officialPacks[2])
+        $localRows=$visibleLevels.Invoke($owner,@(2))
+        Assert-BrowserCheck ($localRows.Count -eq 2 -and !$localRows.Contains($packLevels[1]) -and $packLevels.Count -eq 3) 'Hiding an official level leaves the underlying pack and save indices intact'
+        $hostVisibility=[Activator]::CreateInstance($visibilityType,$true)
+        [void]$changeVisibility.Invoke($hostVisibility,(,[Collections.Generic.HashSet[string]]::new([string[]]@('2:2'))))
+        $wirePins=[Collections.Generic.List[string]]::new()
+        [void]$visibilityType.GetMethod('AppendHostMask',$flags).Invoke($hostVisibility,@($wirePins,$packLevels))
+        $browserType.GetField('watching',$flags).SetValue($owner,$true)
+        $hostRows=$visibleLevels.Invoke($owner,@(2))
+        [void]$visibilityType.GetMethod('ApplyHostMask',$flags).Invoke($null,@($hostRows,[Collections.Generic.HashSet[string]]::new($wirePins)))
+        Assert-BrowserCheck ($hostRows.Count -eq 2 -and $hostRows.Contains($packLevels[1]) -and
+            !$hostRows.Contains($packLevels[2]) -and $hiddenKeys.Contains('2:1')) 'Host mask overrides guest visibility only while following'
+        $browserType.GetField('watching',$flags).SetValue($owner,$false)
+        Assert-BrowserCheck ($visibleLevels.Invoke($owner,@(2)).Contains($packLevels[2])) 'Free browse resumes local visibility'
+        $listed=$visibilityType.GetMethod('Filter',$flags).Invoke($savedVis,@($available.GetRange(0,$available.Count),$false))
+        Assert-BrowserCheck ($listed.Count -eq $available.Count) 'Unrelated favorites survive hidden level filtering'
+        [void]$changeVisibility.Invoke($savedVis,(,[Collections.Generic.HashSet[string]]::new([string[]]@('2:0','2:1','2:2'))))
+        Assert-BrowserCheck ($visibleLevels.Invoke($owner,@(2)).Count -eq 0) 'An all-hidden official pack has zero visible rows'
+        [void]$changeVisibility.Invoke($savedVis,(,[Collections.Generic.HashSet[string]]::new()))
+        $restored=New-TestPreferences $prefPath
+        $restoredVis=$browserType.GetField('visibility',$flags).GetValue($restored)
+        Assert-BrowserCheck ($visibilityType.GetField('Hidden',$flags).GetValue($restoredVis).Count -eq 0) 'Restoring hidden levels persists after restart'
         Assert-BrowserCheck (($savedOrder -join '|') -ceq "-1:1|$newMap|$missing|2:1" -and
             $savedSets.SetEquals([string[]]@($stable,'unknown')) -and
             $selection.GetValue($savedPool).SetEquals([string[]]@($stable,'official:-1'))) 'All three stable ID changes survive a real BepInEx config reload'
@@ -1667,6 +1747,10 @@ Assert-BrowserCheck ($search.Invoke($entrySet,@("cafe $zhLevel NIGHT")).Count -e
 Assert-BrowserCheck (!$match.Invoke($entrySet,@('morning midnight'))) 'Terms must match the same kitchen'
 Assert-BrowserCheck (!$match.Invoke($entrySet,@('huoguo')) -and !$match.Invoke($entrySet,@('hg'))) 'Match literal names only'
 Assert-BrowserCheck ($search.Invoke($entrySet,@('')).Count -eq 2) 'Combined searches preserve the source collection'
+$items[1].GetType().GetField('Key',$flags).SetValue($items[1],$k1)
+$visibleSearch=$visibleSet.Invoke($visibility,@($entrySet,$false))
+Assert-BrowserCheck (!$match.Invoke($visibleSearch,@('night')) -and $search.Invoke($visibleSearch,@($zhLevel)).Count -eq 0 -and
+    $search.Invoke($visibleSearch,@('chef')).Count -eq 1 -and $search.Invoke($entrySet,@('night')).Count -eq 1) 'Hidden DIY kitchens are excluded before collecting bilingual search results'
 [void]$available.Remove($entry)
 Assert-BrowserCheck ($lookup.Invoke($null,@($order,$available,0)).Count -eq 2) 'Hide unloaded kitchens'
 $available.Insert(0,$entry)

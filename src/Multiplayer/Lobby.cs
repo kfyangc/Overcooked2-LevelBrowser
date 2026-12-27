@@ -197,6 +197,8 @@ namespace LevelBrowser
             if (!visible||!Owner||packs==null) return "";
             if (panel!=null&&(InDiy||Target?.IsDiy==true)) return panel.DiyView();
             var selectedPins=rows.FindAll(l=>!l.IsDiy&&(TeamPage||pins.Contains(l.Key))).ConvertAll(l=>l.Key);
+            if (group!=0&&rows.Count!=packs[group].Levels.Count)
+                visibility.AppendHostMask(selectedPins,packs[group].Levels);
             return (Target?.Key??"")+"|"+(int)EffectiveMode(Target)+"|"+packs[group].Id+"|"+
                 string.Join(",",selectedPins.ToArray())+"|"+top+"|"+EncodeCards();
         }
@@ -204,7 +206,7 @@ namespace LevelBrowser
         string EncodeCards()
         {
             var cards = new List<string>();
-            foreach (var level in rows)
+            foreach (var level in group==0?rows:packs[group].Levels)
             {
                 if (level.IsDiy) continue;
                 var state = Card(level);
@@ -239,9 +241,11 @@ namespace LevelBrowser
         {
             bool favoritesView=view.StartsWith("F|",StringComparison.Ordinal);
             if (!favoritesView) sharedFavorites=null;
-            if (view.StartsWith("L|",StringComparison.Ordinal)) return FollowCollections(view);
+            if (view.StartsWith("L|",StringComparison.Ordinal)||view.StartsWith("M|",StringComparison.Ordinal))
+                return FollowCollections(view);
             hostCollections=null;
-            if (view.StartsWith("D|",StringComparison.Ordinal)||view.StartsWith("C|",StringComparison.Ordinal))
+            if (view.StartsWith("D|",StringComparison.Ordinal)||view.StartsWith("C|",StringComparison.Ordinal)||
+                view.StartsWith("K|",StringComparison.Ordinal))
                 return FollowDiy(view);
             if (visible&&InDiy) panel.LeaveDiy();
             if (favoritesView) return FollowFavorites(view);
@@ -263,6 +267,7 @@ namespace LevelBrowser
             favoriteFilter=0;
             SelectGroup(selected);
             if (selected==0) rows=OrderedFavorites(orderedPins,rows,0);
+            else LevelVisibility.ApplyHostMask(rows,sharedPins);
             index = rows.FindIndex(l => l.Key == parts[0]);
             if (index < 0 && rows.Count==0 && parts[0].Length==0) index=0;
             if (index < 0 || rows.Exists(l=>!hostCards.ContainsKey(l.Key))) return false;
