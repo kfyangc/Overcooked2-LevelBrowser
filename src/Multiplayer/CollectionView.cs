@@ -16,6 +16,10 @@ namespace LevelBrowser
 
         CollectionView(string data) { Data=data; }
 
+        // A scene-qualified pin means this base UID can describe more than one map.
+        internal static bool NeedsScenes(Collection set) =>
+            set.Source!=null||set.Items.Count!=0&&set.PinKey?.IndexOf('@')>=0;
+
         internal static string Encode(List<Collection> sets,HashSet<string> pins)
         {
             var result=new StringBuilder();
@@ -27,7 +31,7 @@ namespace LevelBrowser
                     .Append(Browser.SceneToken(set.Version??"")).Append(':')
                     .Append(Browser.SceneToken(set.Name??"")).Append(':')
                     .Append(Browser.SceneToken(set.Author??""));
-                if (set.Source!=null)
+                if (NeedsScenes(set))
                     result.Append(':').Append(string.Join(".",set.Items.ConvertAll(k=>Browser.SceneToken(k.Scene)).ToArray()));
             }
             return result.ToString();
@@ -69,30 +73,32 @@ namespace LevelBrowser
             return view;
         }
 
+        static bool Matches(Collection set,Collection row,HashSet<string> scenes)
+        {
+            if (!set.Identity.MatchesKey(row.Identity.Key)) return false;
+            if (scenes!=null) return set.Items.Exists(k=>scenes.Contains(k.Scene));
+            // The host's title may be in either language.
+            return row.Identity.Key==set.Identity.VersionUid||string.IsNullOrEmpty(row.Name)||
+                row.Name==set.Name||row.Name==set.Identity.ChineseName||row.Name==set.Identity.EnglishName;
+        }
+
         internal List<Collection> Resolve(List<Collection> local)
         {
-            var available=new Dictionary<string,List<Collection>>();
-            foreach (var set in local)
-            {
-                List<Collection> versions;
-                if (!available.TryGetValue(set.Identity.Key,out versions))
-                    available.Add(set.Identity.Key,versions=new List<Collection>());
-                versions.Add(set);
-            }
+            var available=new List<Collection>(local);
             var result=new List<Collection>(rows);
             // Reserve exact versions before matching a different version of the same base UID.
             for (int pass=0;pass<2;pass++)
             for (int i=0;i<rows.Count;i++)
             {
                 var row=rows[i];
-                List<Collection> versions;
-                if (result[i]!=row||!available.TryGetValue(row.Identity.Key,out versions)||versions.Count==0) continue;
-                int match=pass==0?versions.FindIndex(s=>s.Version==row.Version):0;
-                if (match<0) continue;
+                if (result[i]!=row) continue;
                 HashSet<string> scenes;
-                result[i]=visibleScenes.TryGetValue(i,out scenes)?
-                    versions[match].VisibleItems(k=>scenes.Contains(k.Scene)):versions[match];
-                versions.RemoveAt(match);
+                visibleScenes.TryGetValue(i,out scenes);
+                int match=available.FindIndex(s=>(pass!=0||s.Version==row.Version)&&Matches(s,row,scenes));
+                if (match<0) continue;
+                var set=available[match];
+                result[i]=scenes==null?set:set.VisibleItems(k=>scenes.Contains(k.Scene));
+                available.RemoveAt(match);
             }
             return result;
         }
@@ -133,7 +139,7 @@ namespace LevelBrowser
                 if (!Diy||dirtyGrid) return "";
                 if (openedSet!=null) return openedSet.Source!=null&&TargetKitchen!=null?DiyView(true):"";
                 int slot=browser.LocalSlot(15);
-                string header=(displayed.Exists(s=>s.Source!=null)?"M|":"L|")+diyIndex+"|"+DiyModeIndex(null)+"|"+slot+"|"+library.StarTotal(null,slot)+"|";
+                string header=(displayed.Exists(CollectionView.NeedsScenes)?"M|":"L|")+diyIndex+"|"+DiyModeIndex(null)+"|"+slot+"|"+library.StarTotal(null,slot)+"|";
                 if (encodedCollections==null)
                     encodedCollections=CollectionView.Encode(displayed,browser.collectionPins);
                 return browser.ListPayload(header,encodedCollections);

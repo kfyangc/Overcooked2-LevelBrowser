@@ -29,8 +29,8 @@ namespace LevelBrowser
             var parts=view.Split('|');
             if (parts.Length!=3 || !parts[1].StartsWith("diy:",StringComparison.Ordinal)) return false;
             RefreshDiyCatalog();
-            var set=diyCatalog.Sets.Find(s=>s.Items.Exists(k=>k.Key==parts[1]));
-            if (set==null) return false;
+            var level=FindKitchen(parts[1]);
+            if (level==null) return false;
             diyStars.Clear();
             hostDiyMode=hostDiySlot=hostDiyStars=-1;
             foreach (var entry in parts[2].Split(','))
@@ -50,7 +50,7 @@ namespace LevelBrowser
             }
             if (!EnsureGuestPanel()) return false;
             var allowed=parts[0]=="K"?new HashSet<string>(diyStars.Keys):null;
-            bool ok=panel.GoToKitchen(parts[1],parts[0]=="C",allowed);
+            bool ok=panel.GoToKitchen(level.Key,parts[0]=="C",allowed);
             if (ok) seenView=view;
             return ok;
         }
@@ -78,10 +78,10 @@ namespace LevelBrowser
                 if (level==null||!level.IsDiy)
                 {
                     var set=SelectedSet;
-                    return set==null||set.Items.Count==0?"":"C|"+set.Items[0].Key+
+                    return set==null||set.Items.Count==0?"":"C|"+browser.RoomKitchenKey(set,set.Items[0])+
                         "|@:"+DiyModeIndex(null)+",#:"+slot+",*:"+library.StarTotal(null,slot);
                 }
-                string header=(includeVisibleList?"K|":"D|")+level.Key+"|";
+                string header=(includeVisibleList?"K|":"D|")+browser.RoomKitchenKey(level.DiySet,level.Kitchen)+"|";
                 var result=new StringBuilder();
                 result.Append("@:").Append(DiyModeIndex(level)).Append(",#:").Append(slot)
                     .Append(",*:").Append(library.StarTotal(level.DiySet,slot)).Append(',');

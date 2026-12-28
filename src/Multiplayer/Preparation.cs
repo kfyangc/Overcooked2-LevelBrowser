@@ -97,7 +97,8 @@ namespace LevelBrowser
         {
             var level=Target;
             if (GuestView||Frozen||!Host||level==null||!Approved(level)) return;
-            var next=new LaunchRequest(level.Key,level.Kitchen?.Scene,EffectiveMode(level));
+            var roomKey=level.IsDiy?RoomKitchenKey(level.DiySet,level.Kitchen):level.Key;
+            var next=new LaunchRequest(level.Key,level.Kitchen?.Scene,EffectiveMode(level),roomKey);
             if (!CanLaunch(level,next,true)) return;
             request=next;
             pollAfter=0;
@@ -138,6 +139,7 @@ namespace LevelBrowser
             if (HasLobby)
             {
                 var owner=SteamMatchmaking.GetLobbyOwner(lobby);
+                string guestMessage=null;
                 if (Host)
                 {
                     // Keep the acknowledged request alive until the native picker finishes.
@@ -150,8 +152,8 @@ namespace LevelBrowser
                 }
                 else
                 {
-                    var message=SteamMatchmaking.GetLobbyMemberData(lobby,owner,RequestKey);
-                    guestRequest=l!=null&&watching&&LaunchRequest.Matches(message,l.Key)?message.Substring(0,32):null;
+                    guestMessage=SteamMatchmaking.GetLobbyMemberData(lobby,owner,RequestKey);
+                    guestRequest=watching&&LaunchRequest.MatchesLevel(guestMessage,l)?guestMessage.Substring(0,32):null;
                 }
                 string data="";
                 int dlc=l==null?0:l.StorageId;
@@ -161,7 +163,8 @@ namespace LevelBrowser
                     var session=GameUtils.GetGameSession();
                     bool reload=mapRoot&&(!session||session.DLC!=dlc||session.SaveSlot!=slot);
                     data=dlc+"|"+slot+"|"+(reload?"1":"0")+"|"+(Approved(l)?(request?.Token??guestRequest??"+"):"-");
-                    if (watching) submitted=SlotSubmitted?guestRequest+"|"+l.Key:null;
+                    // Keep the exact acknowledged key, even when the host uses our version UID.
+                    if (watching) submitted=SlotSubmitted?guestMessage:null;
                 }
                 Publish(PlanKey,data,ref sentPlan);
                 var users=ClientUserSystem.m_Users;

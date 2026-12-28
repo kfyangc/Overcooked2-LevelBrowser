@@ -30,7 +30,7 @@ namespace LevelBrowser
         {
             if (!HasLobby) return;
             SteamMatchmaking.SetLobbyMemberData(lobby,PickerRequestKey,launch?.Message??"");
-            SteamMatchmaking.SetLobbyMemberData(lobby,PickerKey,launch?.Key??"");
+            SteamMatchmaking.SetLobbyMemberData(lobby,PickerKey,launch?.RoomKey??"");
         }
 
         internal static bool HasOfficialLevel(List<Pack> catalog,int dlc,string key)

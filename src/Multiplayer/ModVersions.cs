@@ -8,7 +8,7 @@ namespace LevelBrowser
 {
     internal sealed partial class DiyLibrary
     {
-        internal const int BrowserRow = 5;
+        internal const int FastInitRow = 3, BrowserRow = 5;
 
         // null means no report. Only an explicit Missing report becomes "".
         internal static string DecodeVersion(string state, string value)

@@ -150,9 +150,8 @@ namespace LevelBrowser
                 {
                     foreach(string key in suggestions)
                     {
-                        if (visibility.Hidden.Contains(key)) continue;
                         var level=FindKitchen(key);
-                        if (level!=null) list.Add(level);
+                        if (level!=null&&!visibility.Hidden.Contains(level.Key)) list.Add(level);
                     }
                     return list;
                 }

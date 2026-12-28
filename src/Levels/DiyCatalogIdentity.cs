@@ -42,6 +42,16 @@ namespace LevelBrowser
         public override bool Equals(object obj) => Equals(obj as DiyMapIdentity);
 
         public override int GetHashCode() => Key.GetHashCode();
+
+        internal string WireKey(bool useVersionUid) =>
+            useVersionUid&&!string.IsNullOrEmpty(VersionUid)?VersionUid:Key;
+
+        internal bool MatchesKey(string key) => Key==key||(!string.IsNullOrEmpty(VersionUid)&&VersionUid==key);
+
+        // Names can distinguish siblings of the same template. Never match unrelated IDs by name.
+        internal bool SameListing(DiyMapIdentity other) =>
+            Author==other.Author&&((EnglishName.Length!=0&&EnglishName==other.EnglishName)||
+            (ChineseName.Length!=0&&ChineseName==other.ChineseName));
     }
 
     internal sealed class DiyCatalogEntry
@@ -61,43 +71,99 @@ namespace LevelBrowser
             if (!Versions.Contains(trimmed)) Versions.Add(trimmed);
             Versions.Sort(StringComparer.Ordinal);
         }
+
+        internal bool SharesKitchen(DiyLibrary.Collection set)
+        {
+            foreach (var item in (set.Source??set).Items)
+                if (Scenes.Contains(item.Scene)) return true;
+            return false;
+        }
+
+        internal bool Matches(DiyLibrary.Collection set) =>
+            set.Identity.MatchesKey(Identity.Key)&&(SharesKitchen(set)||set.Identity.SameListing(Identity));
     }
 
     internal sealed class DiyCatalogSnapshot
     {
         internal readonly bool Loading;
-        internal readonly Dictionary<string, DiyCatalogEntry> Entries =
-            new Dictionary<string, DiyCatalogEntry>(StringComparer.Ordinal);
-        internal readonly string Payload;
+        internal readonly List<DiyCatalogEntry> Entries=new List<DiyCatalogEntry>();
+        readonly Dictionary<string,List<DiyCatalogEntry>> byKey=new Dictionary<string,List<DiyCatalogEntry>>(StringComparer.Ordinal);
+        internal readonly string Payload,VersionPayload;
 
         internal DiyCatalogSnapshot(bool loading, IEnumerable<DiyCatalogEntry> entries)
         {
             Loading = loading;
-            var ordered = new List<DiyCatalogEntry>();
+            var rows = new List<DiyCatalogEntry>();
             if (entries != null)
             {
                 foreach (var entry in entries)
                 {
                     if (entry?.Identity == null || !entry.Identity.IsValid) continue;
-                    DiyCatalogEntry existing;
-                    if (!Entries.TryGetValue(entry.Identity.Key, out existing))
-                    {
-                        existing = new DiyCatalogEntry(entry.Identity);
-                        Entries[entry.Identity.Key] = existing;
-                        ordered.Add(existing);
-                    }
-                    existing.Scenes.UnionWith(entry.Scenes);
-                    foreach (var v in entry.Versions) existing.AddVersion(v);
+                    rows.Add(entry);
                 }
             }
-            ordered.Sort((a, b) => string.CompareOrdinal(a.Identity.Key, b.Identity.Key));
-            Payload = EncodeEntries(ordered);
+            // Send one row per installed set. Flattening by baseUID loses the scene/version pairing.
+            rows.Sort((a,b)=>string.CompareOrdinal(a.Identity.Key,b.Identity.Key));
+            Payload=EncodeEntries(rows,false);
+            if (rows.Exists(e=>!string.IsNullOrEmpty(e.Identity.VersionUid)))
+                VersionPayload=EncodeEntries(rows,true);
+            foreach (var row in rows) Index(row);
         }
 
-        internal bool TryGet(DiyMapIdentity identity, out DiyCatalogEntry entry)
+        void Index(DiyCatalogEntry row)
         {
-            entry = null;
-            return identity != null && identity.IsValid && Entries.TryGetValue(identity.Key, out entry);
+            List<DiyCatalogEntry> siblings;
+            if (!byKey.TryGetValue(row.Identity.Key,out siblings))
+                byKey.Add(row.Identity.Key,siblings=new List<DiyCatalogEntry>());
+
+            // A new version may bridge two earlier sets of scenes. Keep those versions together.
+            var merged=new DiyCatalogEntry(row.Identity);
+            merged.Scenes.UnionWith(row.Scenes);
+            foreach (var v in row.Versions) merged.AddVersion(v);
+            for (int i=siblings.Count-1;i>=0;i--)
+            {
+                var other=siblings[i];
+                if (!merged.Scenes.Overlaps(other.Scenes)) continue;
+                merged.Scenes.UnionWith(other.Scenes);
+                foreach (var v in other.Versions) merged.AddVersion(v);
+                siblings.RemoveAt(i);
+                Entries.Remove(other);
+            }
+            siblings.Add(merged);
+            Entries.Add(merged);
+        }
+
+        internal DiyCatalogEntry Find(DiyMapIdentity id,string scene,DiyLibrary.Collection set)
+        {
+            var entry=FindByKey(id.Key,id,scene,set);
+            return entry!=null||string.IsNullOrEmpty(id.VersionUid)?entry:FindByKey(id.VersionUid,id,scene,set);
+        }
+
+        DiyCatalogEntry FindByKey(string key,DiyMapIdentity id,string scene,DiyLibrary.Collection set)
+        {
+            List<DiyCatalogEntry> siblings;
+            if (!byKey.TryGetValue(key,out siblings)) return null;
+            if (set!=null&&set.Items.Count!=0)
+            {
+                if (siblings.Count>1&&scene!=null&&set.Items.Exists(k=>k.Scene==scene))
+                    foreach (var entry in siblings)
+                        if (entry.Scenes.Contains(scene)) return entry;
+                foreach (var entry in siblings)
+                    if (entry.SharesKitchen(set)) return entry;
+            }
+            DiyCatalogEntry named=null;
+            foreach (var entry in siblings)
+            {
+                if (!entry.Identity.SameListing(id)) continue;
+                if (scene!=null&&entry.Scenes.Contains(scene)) return entry;
+                named=entry;
+            }
+            if (named!=null) return named;
+            if (set!=null&&set.Items.Count!=0) return null;
+            if (scene!=null)
+                foreach (var entry in siblings)
+                    if (entry.Scenes.Contains(scene)) return entry;
+            return siblings.Count==1?siblings[0]:null;
         }
 
         static string Escape(string value)
@@ -138,7 +204,7 @@ namespace LevelBrowser
             return sb.ToString();
         }
 
-        static string EncodeEntries(List<DiyCatalogEntry> entries)
+        static string EncodeEntries(List<DiyCatalogEntry> entries,bool useVersionUid)
         {
             if (entries.Count == 0) return "";
             var sb = new StringBuilder();
@@ -146,7 +212,7 @@ namespace LevelBrowser
             {
                 var e = entries[i];
                 if (i > 0) sb.Append('\n');
-                sb.Append(Escape(e.Identity.Key)).Append('\t')
+                sb.Append(Escape(e.Identity.WireKey(useVersionUid))).Append('\t')
                   .Append(Escape(e.Identity.ChineseName)).Append('\t')
                   .Append(Escape(e.Identity.EnglishName)).Append('\t')
                   .Append(Escape(e.Identity.Author)).Append('\t');
@@ -195,6 +261,12 @@ namespace LevelBrowser
         internal string Version;
 
         internal static DiyMapPresence Resolve(DiyCatalogSnapshot snapshot, DiyMapIdentity identity, string scene)
+            => Lookup(snapshot,identity,scene,null);
+
+        internal static DiyMapPresence ForCollection(DiyCatalogSnapshot snapshot,DiyLibrary.Collection set,string scene)
+            => Lookup(snapshot,set.Identity,scene,set);
+
+        static DiyMapPresence Lookup(DiyCatalogSnapshot snapshot,DiyMapIdentity identity,string scene,DiyLibrary.Collection set)
         {
             if (identity == null || !identity.IsValid)
                 return new DiyMapPresence { State = DiyPresenceState.Unreported, Version = "" };
@@ -202,8 +274,8 @@ namespace LevelBrowser
                 return new DiyMapPresence { State = DiyPresenceState.Unreported, Version = "" };
             if (snapshot.Loading)
                 return new DiyMapPresence { State = DiyPresenceState.Loading, Version = "" };
-            DiyCatalogEntry entry;
-            if (!snapshot.TryGet(identity, out entry))
+            var entry=snapshot.Find(identity,scene,set);
+            if (entry==null)
                 return new DiyMapPresence { State = DiyPresenceState.Missing, Version = "" };
             if (scene != null && !entry.Scenes.Contains(scene))
                 return new DiyMapPresence { State = DiyPresenceState.MissingKitchen, Version = "" };
@@ -211,6 +283,8 @@ namespace LevelBrowser
                 return new DiyMapPresence { State = DiyPresenceState.MultipleVersions, Version = "" };
             if (entry.Versions.Count == 0 || entry.Versions[0].Length == 0)
                 return new DiyMapPresence { State = DiyPresenceState.VersionUnknown, Version = "" };
+            if (scene==null&&set!=null&&set.Items.Exists(item=>!entry.Scenes.Contains(item.Scene)))
+                return new DiyMapPresence { State=DiyPresenceState.MissingKitchen, Version=entry.Versions[0] };
             return new DiyMapPresence { State = DiyPresenceState.Loaded, Version = entry.Versions[0] };
         }
     }

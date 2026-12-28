@@ -18,8 +18,14 @@ namespace LevelBrowser
         internal sealed class Kitchen
         {
             internal object Info;
-            internal string Name, OtherName, Scene, Key;
+            internal string Name, OtherName, Scene, Key, VersionKey;
             internal Sprite Image;
+
+            internal void SetKeys(DiyMapIdentity identity)
+            {
+                Key=Browser.KitchenKey(identity.Key,Scene);
+                VersionKey=string.IsNullOrEmpty(identity.VersionUid)?null:Browser.KitchenKey(identity.VersionUid,Scene);
+            }
         }
 
         internal sealed class Collection
@@ -239,14 +245,15 @@ namespace LevelBrowser
                 if (scene.Length == 0) continue;
                 string chinese = Text(item, "levelNameZH"), english = Text(item, "levelName");
                 string title = DisplayName(chinese, english);
-                group.Items.Add(new Kitchen
+                var kitchen=new Kitchen
                 {
                     Info = item,
                     Scene = scene,
-                    Key = Browser.KitchenKey(identity, scene),
                     Name = title.Length == 0 ? scene : title,
                     OtherName = title == chinese ? english : chinese
-                });
+                };
+                kitchen.SetKeys(group.Identity);
+                group.Items.Add(kitchen);
             }
             return group.Items.Count == 0 ? null : group;
         }

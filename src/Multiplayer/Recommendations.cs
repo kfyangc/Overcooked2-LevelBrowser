@@ -103,7 +103,7 @@ namespace LevelBrowser
                 if (diyCatalog==null) RefreshDiyCatalog();
                 foreach (var set in diyCatalog.Sets)
                     foreach (var item in set.Items)
-                        if (item.Key==key) return Level.FromKitchen(set,item);
+                        if (item.Key==key||item.VersionKey==key) return Level.FromKitchen(set,item);
             }
             else if (packs!=null)
                 foreach(var pack in packs)
@@ -118,7 +118,7 @@ namespace LevelBrowser
             if (Time.unscaledTime<suggestAfter) return Words.Get(Word.Sent)+" "+Mathf.CeilToInt(suggestAfter-Time.unscaledTime)+"s";
             if (!level.IsDiy) return null;
             var snapshot=RemoteCatalogSnapshot(SteamMatchmaking.GetLobbyOwner(lobby));
-            var state=DiyMapPresence.Resolve(snapshot,level.DiySet.Identity,level.Kitchen.Scene).State;
+            var state=DiyMapPresence.ForCollection(snapshot,level.DiySet,level.Kitchen.Scene).State;
             if (state==DiyPresenceState.Unreported||state==DiyPresenceState.Loading) return Words.Get(Word.Syncing);
             return state==DiyPresenceState.Missing||state==DiyPresenceState.MissingKitchen?Words.Get(Word.HostMissing):null;
         }
@@ -156,9 +156,8 @@ namespace LevelBrowser
                 lastOffers[id]=offer;
                 if (preparing||offer.Length<34||offer.Length>2000||offer[32]!='|'||!SupportsPlan(peer)) continue;
                 string key=offer.Substring(33);
-                if (visibility.Hidden.Contains(key)) continue;
                 var level=FindKitchen(key);
-                if (level==null||!history.Add(key,id,Time.unscaledTime)) continue;
+                if (level==null||visibility.Hidden.Contains(level.Key)||!history.Add(level.Key,id,Time.unscaledTime)) continue;
                 teamEvent=Guid.NewGuid().ToString("N")+i;
                 panel?.NotifyTeam(level);
             }

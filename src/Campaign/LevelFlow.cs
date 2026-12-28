@@ -8,15 +8,17 @@ namespace LevelBrowser
     {
         internal readonly string Key;
         internal readonly string Token=Guid.NewGuid().ToString("N");
-        internal string Message => Token+"|"+Key;
+        internal readonly string RoomKey;
+        internal string Message => Token+"|"+RoomKey;
         string confirmedReport;
 
         readonly string diyScene;
         readonly GameModes.Kind selectedMode;
 
-        internal LaunchRequest(string key, string scene, GameModes.Kind mode)
+        internal LaunchRequest(string key, string scene, GameModes.Kind mode, string roomKey)
         {
             Key=key;
+            RoomKey=roomKey??key;
             diyScene=scene;
             selectedMode=mode;
         }
@@ -27,6 +29,9 @@ namespace LevelBrowser
         internal static bool Matches(string message,string key) =>
             message!=null && key!=null && message.Length==33+key.Length &&
             message.EndsWith("|"+key,StringComparison.Ordinal);
+
+        internal static bool MatchesLevel(string message,Level level) =>
+            level!=null&&(Matches(message,level.Key)||Matches(message,level.Kitchen?.VersionKey));
 
         // The native save RPC can beat the lobby's picker update. Accept only
         // the exact round already acknowledged by this guest.

@@ -8,13 +8,15 @@ namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        string sentCatalogSignature;
+        string sentCatalogSignature,sentVersionCatalog;
+        byte[] versionCatalogPacket;
         float nextCatalogSyncAt;
         static readonly DiyCatalogSnapshot WaitingCatalog=new DiyCatalogSnapshot(true,null);
 
         void ResetDiyCatalogSync()
         {
-            sentCatalogSignature=null;
+            sentCatalogSignature=sentVersionCatalog=null;
+            versionCatalogPacket=null;
             nextCatalogSyncAt=0;
             transferPeers.Clear();
             localCatalog.Token=localTeam.Token=null;
@@ -29,7 +31,7 @@ namespace LevelBrowser
             nextCatalogSyncAt=now+1f;
             var snapshot=DiyLibrary.Installed?DiyLibrary.CaptureLocalSnapshot():new DiyCatalogSnapshot(false,null);
             string signature=snapshot.Loading?null:snapshot.Payload;
-            if (localCatalog.Token!=null&&signature==sentCatalogSignature) return;
+            if (localCatalog.Token!=null&&signature==sentCatalogSignature&&snapshot.VersionPayload==sentVersionCatalog) return;
             if (snapshot.Loading)
             {
                 localCatalog.Token="L";
@@ -38,6 +40,41 @@ namespace LevelBrowser
             }
             else Advertise(localCatalog,'C',snapshot.Payload);
             sentCatalogSignature=signature;
+            sentVersionCatalog=snapshot.VersionPayload;
+            versionCatalogPacket=localCatalog.Encode(sentVersionCatalog);
+        }
+
+        // Before FastInit 1.10.3 the cached LevelSetInfoSO only carried uid, not baseUID.
+        internal static bool NeedsVersionUid(string fastInit)
+        {
+            if (string.IsNullOrEmpty(fastInit)) return false;
+            var parts=fastInit.Split('.');
+            int major,minor,patch=0;
+            if (parts.Length<2||!int.TryParse(parts[0],out major)||!int.TryParse(parts[1],out minor)||
+                (parts.Length>2&&!int.TryParse(parts[2],out patch))) return false;
+            return major==1&&(minor<10||minor==10&&patch<3);
+        }
+
+        byte[] CatalogReply(string fastInit)
+        {
+            if (versionCatalogPacket!=null&&NeedsVersionUid(fastInit))
+                return versionCatalogPacket;
+            return localCatalog.Packet;
+        }
+
+        // The cursor and save request are shared by the room. Use an alias only if a
+        // received catalog actually lists this scene under it. Freeze it for the round.
+        string RoomKitchenKey(Collection set,Kitchen kitchen)
+        {
+            if (request!=null&&request.Key==kitchen.Key) return request.RoomKey;
+            if (kitchen.VersionKey!=null)
+                foreach (var peer in transferPeers.Values)
+                {
+                    var entry=peer.Snapshot?.Find(set.Identity,kitchen.Scene,set);
+                    if (entry!=null&&entry.Identity.Key==set.Identity.VersionUid&&entry.Scenes.Contains(kitchen.Scene))
+                        return kitchen.VersionKey;
+                }
+            return kitchen.Key;
         }
 
         CSteamID PeerSteamId(int slot)
@@ -68,12 +105,7 @@ namespace LevelBrowser
         internal IEnumerable<Collection> RemoteOnlyCollections(DiyLibrary catalog)
         {
             if (!HasLobby) yield break;
-            var localKeys = new HashSet<string>(StringComparer.Ordinal);
-            if (catalog != null)
-                foreach (var set in catalog.Sets)
-                    if (set.Identity != null && set.Identity.IsValid) localKeys.Add(set.Identity.Key);
-
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var seen = new List<DiyCatalogEntry>();
             var users = ClientUserSystem.m_Users;
             int count = Math.Min(4, users.Count);
             for (int p = 0; p < count; p++)
@@ -81,10 +113,11 @@ namespace LevelBrowser
                 var id = PeerSteamId(p);
                 var snap = RemoteCatalogSnapshot(id);
                 if (snap == null || snap.Loading) continue;
-                foreach (var entry in snap.Entries.Values)
+                foreach (var entry in snap.Entries)
                 {
-                    var key = entry.Identity.Key;
-                    if (localKeys.Contains(key) || !seen.Add(key)) continue;
+                    if (catalog!=null&&catalog.Sets.Exists(entry.Matches)) continue;
+                    if (seen.Exists(e=>e.Identity.Key==entry.Identity.Key&&e.Scenes.Overlaps(entry.Scenes))) continue;
+                    seen.Add(entry);
                     string zh = entry.Identity.ChineseName, en = entry.Identity.EnglishName;
                     yield return new Collection
                     {
@@ -120,23 +153,20 @@ namespace LevelBrowser
                 }
                 observed++;
                 var snap = RemoteCatalogSnapshot(PeerSteamId(p));
-                var presence = DiyMapPresence.Resolve(snap, group.Identity, scene);
+                var presence = DiyMapPresence.ForCollection(snap, group, scene);
                 string value = presence.Version;
                 if (presence.State == DiyPresenceState.Missing)
                     missing = idLabel + (value = Words.Get(Word.MissingCollection));
                 else if (presence.State == DiyPresenceState.MissingKitchen)
-                    missing = idLabel + (value = Words.Get(Word.MissingKitchen));
+                {
+                    if (value.Length==0) value=Words.Get(Word.MissingKitchen);
+                    missing=idLabel+Words.Get(Word.MissingKitchen);
+                }
                 else if (presence.State == DiyPresenceState.Loading)
                     waiting = idLabel + (value = Words.Get(Word.Syncing));
                 else if (presence.State == DiyPresenceState.Loaded)
                 {
                     reported++;
-                    if (scene == null)
-                    {
-                        var scenes = snap.Entries[group.Identity.Key].Scenes;
-                        if (group.Items.Exists(k => !scenes.Contains(k.Scene)))
-                            missing = idLabel + Words.Get(Word.MissingKitchen);
-                    }
                     if (presence.Version != group.Version || presence.Version.Length == 0)
                         mismatch = idLabel + Words.Get(Word.VersionMismatch);
                 }

@@ -845,8 +845,8 @@ $message=$launchType.GetProperty('Message',$flags)
 $matchesKey=$launchType.GetMethod('Matches',$flags)
 $confirmedKey=$launchType.GetMethod('ConfirmedKey',$flags)
 foreach ($key in @('-1:1','diy:YWJj:ZGVm')) {
-    $first=[Activator]::CreateInstance($launchType,$flags,$null,@($key,"scene",[GameModes.Kind]::Survival),$null)
-    $next=[Activator]::CreateInstance($launchType,$flags,$null,@($key,"scene",[GameModes.Kind]::Survival),$null)
+    $first=[Activator]::CreateInstance($launchType,$flags,$null,@($key,"scene",[GameModes.Kind]::Survival,$key),$null)
+    $next=[Activator]::CreateInstance($launchType,$flags,$null,@($key,"scene",[GameModes.Kind]::Survival,$key),$null)
     $ack=$message.GetValue($first,$null)
     $newRequest=$message.GetValue($next,$null)
     Assert-BrowserCheck ($confirmedKey.Invoke($null,@($ack,$ack,'')) -eq $key) "Native picker arrives before picker metadata for $key"
@@ -869,7 +869,7 @@ $begin=$dispatchType.GetMethod('Begin',$flags)
 $finish=$dispatchType.GetMethod('PickerClosed',$flags)
 $take=$dispatchType.GetMethod('Take',$flags)
 foreach ($kind in @([GameModes.Kind]::Practice,[GameModes.Kind]::Survival)) {
-    $req=[Activator]::CreateInstance($launchType,$flags,$null,@('diy:test','s_test_level',$kind),$null)
+    $req=[Activator]::CreateInstance($launchType,$flags,$null,@('diy:test','s_test_level',$kind,'diy:test'),$null)
     foreach ($delayed in @($false,$true)) {
         $begin.Invoke($dispatch,@($req))
         if ($delayed) { $finish.Invoke($dispatch,@($true)) }
@@ -1294,6 +1294,157 @@ $pNoVer = $resolve.Invoke($null,@($roundTrip,$eEmpty.GetType().GetField('Identit
 $pMissing = $resolve.Invoke($null,@($roundTrip,[Activator]::CreateInstance($idType,$flags,$null,@('测试合集','Test Pack','Chef','other','v1'),$null),$null))
 $pLoading = $resolve.Invoke($null,@([Activator]::CreateInstance($snapType,$flags,$null,@($true,$null),$null),$id1,$null))
 $pUnrep = $resolve.Invoke($null,@($null,$id1,$null))
+
+# Unrelated collections can share the editor template's baseUID. Exercise the actual wire round trip.
+function Test-CatalogMatching {
+    $browserType=$plugin.GetType('LevelBrowser.Browser',$true)
+    $room=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($browserType)
+    $reply=$browserType.GetMethod('CatalogReply',$flags)
+    function New-MapEntry([string]$name,[string]$baseId,[string]$versionId,[string]$version,[string[]]$scenes) {
+        $identity=[Activator]::CreateInstance($idType,$flags,$null,@($name,$name,'Chef',$baseId,$versionId),$null)
+        $entry=[Activator]::CreateInstance($entryType,$flags,$null,@($identity),$null)
+        [void]$entryType.GetMethod('AddVersion',$flags).Invoke($entry,@($version))
+        $entryType.GetField('Scenes',$flags).GetValue($entry).UnionWith($scenes)
+        return $entry
+    }
+    function Send-Catalog($records,[string]$recipientFastInit='1.10.3') {
+        $list=[Activator]::CreateInstance($entryList.GetType())
+        foreach($record in $records) { $list.Add($record) }
+        $local=[Activator]::CreateInstance($snapType,$flags,$null,@($false,$list),$null)
+        $data=$snapType.GetField('Payload',$flags).GetValue($local)
+        $doc=$plugin.GetType('LevelBrowser.RoomDocument',$true)
+        $tx=[Activator]::CreateInstance($doc,$true)
+        $rx=[Activator]::CreateInstance($doc,$true)
+        [void]$doc.GetMethod('Set',$flags).Invoke($tx,@([char]'C',$data))
+        [void]$doc.GetMethod('Observe',$flags).Invoke($rx,@($doc.GetField('Token',$flags).GetValue($tx),[single]0))
+        $browserType.GetField('localCatalog',$flags).SetValue($room,$tx)
+        $alt=$snapType.GetField('VersionPayload',$flags).GetValue($local)
+        $browserType.GetField('versionCatalogPacket',$flags).SetValue($room,$doc.GetMethod('Encode',$flags).Invoke($tx,@($alt)))
+        $bytes=$reply.Invoke($room,@($recipientFastInit))
+        $wire=$doc.GetMethod('Read',$flags).Invoke($rx,@($bytes,$bytes.Length))
+        if(!$wire){throw 'Catalog did not survive the room document round trip'}
+        return $snapType.GetMethod('Decode',$flags).Invoke($null,@($false,$wire))
+    }
+    function New-MapSet($map) {
+        $set=[Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Collection'),$true)
+        $id=$entryType.GetField('Identity',$flags).GetValue($map)
+        $set.GetType().GetField('Identity',$flags).SetValue($set,$id)
+        $set.GetType().GetField('Name',$flags).SetValue($set,$idType.GetField('EnglishName',$flags).GetValue($id))
+        $set.GetType().GetField('Author',$flags).SetValue($set,'Chef')
+        $set.GetType().GetField('Version',$flags).SetValue($set,$entryType.GetField('Versions',$flags).GetValue($map)[0])
+        $items=$set.GetType().GetField('Items',$flags).GetValue($set)
+        foreach($scene in $entryType.GetField('Scenes',$flags).GetValue($map)) {
+            $item=[Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Kitchen'),$true)
+            $item.GetType().GetField('Scene',$flags).SetValue($item,$scene)
+            [void]$item.GetType().GetMethod('SetKeys',$flags).Invoke($item,@($id))
+            $items.Add($item)
+        }
+        return $set
+    }
+    function Get-MapStatus($received,$map,$scene) {
+        $set=New-MapSet $map
+        $presence=$presType.GetMethod('ForCollection',$flags).Invoke($null,@($received,$set,$scene))
+        $status=$presType.GetField('State',$flags).GetValue($presence)
+        $version=$presType.GetField('Version',$flags).GetValue($presence)
+        return "$status $version".Trim()
+    }
+    $kx=New-MapEntry 'kx' 'shared' 'kx-v1' '1.15.0' @('s_kx1','s_kx2')
+    $grand=New-MapEntry 'grand' 'shared' 'grand-v1' '0.5' @('s_grand_chefs')
+    $oldKx=New-MapEntry 'kx' '' 'kx-v1' '1.15.0' @('s_kx1','s_kx2')
+    $together=Send-Catalog @($grand,$kx)
+    $legacy=Send-Catalog @($oldKx)
+    $summary=Get-MapStatus $together $kx $null
+    $single=Get-MapStatus $together $kx 's_kx1'
+    $older=Get-MapStatus $legacy $kx 's_kx1'
+    Assert-BrowserCheck ($summary -eq 'Loaded 1.15.0' -and $single -eq 'Loaded 1.15.0' -and
+        $older -eq 'Loaded 1.15.0') "kx 1.15.0 template and legacy UID match (collection=$summary, kitchen=$single, legacy=$older)"
+    Assert-BrowserCheck ((Get-MapStatus $together $grand $null) -eq 'Loaded 0.5' -and
+        (Get-MapStatus (Send-Catalog @($kx,$grand)) $grand 's_grand_chefs') -eq 'Loaded 0.5') 'Shared base IDs keep separate versions in either catalog order'
+    Assert-BrowserCheck ((Get-MapStatus $together $kx 's_grand_chefs') -ne 'Loaded 0.5' -and
+        (Get-MapStatus $legacy $kx 's_absent') -eq 'MissingKitchen') 'A sibling or missing scene must not inherit another kitchen'
+    $kxOnly=Send-Catalog @($kx)
+    Assert-BrowserCheck ((Get-MapStatus $kxOnly $grand $null) -eq 'Missing' -and
+        (Get-MapStatus $kxOnly $grand 's_grand_chefs') -eq 'Missing') 'An absent sibling stays missing despite a shared base UID'
+    $partial=New-MapEntry 'kx' 'shared' 'kx-v1' '1.15.0' @('s_kx1')
+    $incomplete=Send-Catalog @($grand,$partial)
+    Assert-BrowserCheck ((Get-MapStatus $incomplete $kx $null) -eq 'MissingKitchen 1.15.0' -and
+        (Get-MapStatus $incomplete $kx 's_kx1') -eq 'Loaded 1.15.0' -and
+        (Get-MapStatus $incomplete $kx 's_kx2') -eq 'MissingKitchen') 'Shared base IDs preserve full-set checks and allow only installed scenes'
+    $oldReply=Send-Catalog @($grand,$kx) '1.10.2'
+    Assert-BrowserCheck ((Get-MapStatus $oldReply $oldKx 's_kx1') -eq 'Loaded 1.15.0' -and
+        (Get-MapStatus $together $oldKx 's_kx1') -eq 'Missing') 'Legacy catalog reply uses the version UID only for the older recipient'
+    $normalPacket=$reply.Invoke($room,@('1.10.3'))
+    $oldPacket=$reply.Invoke($room,@('1.10.2'))
+    Assert-BrowserCheck (![object]::ReferenceEquals($normalPacket,$oldPacket) -and
+        [object]::ReferenceEquals($normalPacket,$reply.Invoke($room,@('1.11.0'))) -and
+        [object]::ReferenceEquals($normalPacket,$reply.Invoke($room,@($null))) -and
+        [object]::ReferenceEquals($oldPacket,$reply.Invoke($room,@('1.9.9'))) -and
+        [object]::ReferenceEquals($normalPacket,$reply.Invoke($room,@('1.10.3')))) 'Mixed catalog recipients keep independent replies'
+    Assert-BrowserCheck ((Get-MapStatus (Send-Catalog @($grand,$oldKx)) $kx 's_kx1') -eq 'Loaded 1.15.0') 'A template sibling cannot mask an exact legacy UID in a partially cached catalog'
+
+    $set=New-MapSet $kx
+    $items=$set.GetType().GetField('Items',$flags).GetValue($set)
+    $item=$items[0]
+    $stableKey=$item.GetType().GetField('Key',$flags).GetValue($item)
+    $versionKey=$item.GetType().GetField('VersionKey',$flags).GetValue($item)
+    $peers=$browserType.GetField('transferPeers',$flags)
+    $members=[Activator]::CreateInstance($peers.FieldType)
+    $peers.SetValue($room,$members)
+    $wireKey=$browserType.GetMethod('RoomKitchenKey',$flags)
+    foreach($snapshot in $together,$legacy){
+        $peer=[Activator]::CreateInstance($peers.FieldType.GetGenericArguments()[1],$true)
+        $peer.GetType().GetField('Snapshot',$flags).SetValue($peer,$snapshot)
+        $members.Add([uint64]$members.Count,$peer)
+        $expected=if($members.Count -eq 1){$stableKey}else{$versionKey}
+        Assert-BrowserCheck ($wireKey.Invoke($room,@($set,$item)) -ceq $expected) "Follow a kitchen with $($members.Count) catalog peers using its reported ID"
+    }
+    $makeLevel=$plugin.GetType('LevelBrowser.Level').GetMethod('FromKitchen',$flags)
+    $target=$makeLevel.Invoke($null,@($set,$item))
+    $other=$makeLevel.Invoke($null,@($set,$items[1]))
+    $matchesLevel=$launchType.GetMethod('MatchesLevel',$flags)
+    $req=[Activator]::CreateInstance($launchType,$flags,$null,@($stableKey,'s_kx1',[GameModes.Kind]::Campaign,$versionKey),$null)
+    $msg=$message.GetValue($req,$null)
+    $browserType.GetField('request',$flags).SetValue($room,$req)
+    $members.Clear()
+    Assert-BrowserCheck ($wireKey.Invoke($room,@($set,$item)) -ceq $versionKey -and
+        $launchType.GetField('Key',$flags).GetValue($req) -ceq $stableKey -and
+        $matchesLevel.Invoke($null,@($msg,$target)) -and !$matchesLevel.Invoke($null,@($msg,$other)) -and
+        $confirmedKey.Invoke($null,@($msg,$msg,'')) -ceq $versionKey -and
+        $null -eq $confirmedKey.Invoke($null,@($msg,($msg.Substring(0,33)+$stableKey),''))) 'Legacy UID binds cursor and consent to the exact scene, request and round'
+    $sameEntry=$entryType.GetMethod('Matches',$flags)
+    Assert-BrowserCheck ($sameEntry.Invoke($oldKx,@((New-MapSet $kx))) -and
+        !$sameEntry.Invoke($grand,@((New-MapSet $kx)))) 'Only a genuine sibling remains a team-only map when IDs collide'
+    $merged=New-MapEntry 'grand' 'shared' '' '0.5' @('s_grand_chefs','s_kx1','s_kx2')
+    [void]$entryType.GetMethod('AddVersion',$flags).Invoke($merged,@('1.15.0'))
+    Assert-BrowserCheck ((Get-MapStatus (Send-Catalog @($merged)) $kx 's_kx1') -eq 'MultipleVersions') 'Keep an ambiguous warning for an already merged legacy catalog'
+    $sameName=New-MapEntry 'kx' 'shared' 'distinct' '3.0' @('s_other')
+    $both=Send-Catalog @($sameName,$kx)
+    Assert-BrowserCheck ((Get-MapStatus $both $sameName $null) -eq 'Loaded 3.0' -and
+        (Get-MapStatus $both $kx $null) -eq 'Loaded 1.15.0') 'Scenes distinguish template siblings with the same title and author'
+    $otherVersion=New-MapEntry 'renamed' 'shared' 'kx-v2' '1.16.0' @('s_kx1','s_kx3')
+    Assert-BrowserCheck ((Get-MapStatus (Send-Catalog @($kx,$otherVersion,$grand)) $kx 's_kx1') -eq 'MultipleVersions' -and
+        (Get-MapStatus (Send-Catalog @($otherVersion)) $kx 's_kx1') -eq 'Loaded 1.16.0') 'Keep warnings for real versions of one map and preserve remote version differences'
+    $impostor=New-MapEntry 'kx' 'unrelated' 'unrelated-v1' '1.15.0' @('s_kx1','s_kx2')
+    Assert-BrowserCheck ((Get-MapStatus (Send-Catalog @($impostor)) $kx 's_kx1') -eq 'Missing') 'Matching names and scenes alone never override different map identities'
+
+    $viewType=$plugin.GetType('LevelBrowser.CollectionView')
+    $encode=$viewType.GetMethod('Encode',$flags)
+    $hostRows=[Activator]::CreateInstance($encode.GetParameters()[0].ParameterType)
+    $localRows=[Activator]::CreateInstance($hostRows.GetType())
+    $pins=[Activator]::CreateInstance($encode.GetParameters()[1].ParameterType)
+    $hostRows.Add($set)
+    $hostRows.Add((New-MapSet $oldKx))
+    $localRows.Add((New-MapSet $grand))
+    $snapshot=$viewType.GetMethod('Decode',$flags).Invoke($null,@($encode.Invoke($null,@($hostRows,$pins))))
+    $follow=$viewType.GetMethod('Resolve',$flags)
+    $rows=$follow.Invoke($snapshot,(,$localRows))
+    Assert-BrowserCheck ($set.GetType().GetField('Items',$flags).GetValue($rows[0]).Count -eq 0) 'Following a missing collection cannot substitute a template sibling'
+    $hostRows.RemoveAt(0)
+    $localRows.Add($set)
+    $snapshot=$viewType.GetMethod('Decode',$flags).Invoke($null,@($encode.Invoke($null,@($hostRows,$pins))))
+    Assert-BrowserCheck ($follow.Invoke($snapshot,(,$localRows))[0] -eq $set) 'Follow a legacy collection by its exact version ID'
+}
+Test-CatalogMatching
 $randomType=$plugin.GetType('LevelBrowser.RandomPool',$true)
 $randomPool=[Activator]::CreateInstance($randomType,$true)
 $candidates=$randomType.GetMethod('Candidates',$flags)

@@ -64,7 +64,7 @@ namespace LevelBrowser
                     bool blocked=false;
                     foreach (var peer in peers)
                     {
-                        var state=DiyMapPresence.Resolve(peer,set.Identity,item.Scene).State;
+                        var state=DiyMapPresence.ForCollection(peer,set,item.Scene).State;
                         if (state==DiyPresenceState.Missing||state==DiyPresenceState.MissingKitchen||
                             state==DiyPresenceState.Loading)
                         {

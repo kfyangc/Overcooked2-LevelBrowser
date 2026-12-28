@@ -29,9 +29,15 @@ namespace LevelBrowser
         internal void Set(char kind,string data)
         {
             Token=kind+Guid.NewGuid().ToString("N");
-            Packet=null;
-            if (Utf8.GetByteCount(data)>MaxBytes) { Token="U"; return; }
-            Packet=Utf8.GetBytes(Token+"|"+data);
+            Packet=Encode(data);
+            if (Packet==null) Token="U";
+        }
+
+        // The same revision can be requested by peers using different catalog keys.
+        internal byte[] Encode(string data)
+        {
+            if (data==null||Token==null||Token.Length!=TokenSize||Utf8.GetByteCount(data)>MaxBytes) return null;
+            return Utf8.GetBytes(Token+"|"+data);
         }
 
         internal bool Observe(string token,float now)
@@ -144,7 +150,7 @@ namespace LevelBrowser
                     if (hostList) peer.NextListReply=now+.25f;
                     else if (team) peer.NextTeamReply=now+.25f;
                     else peer.NextCatalogReply=now+1f;
-                    SendDocument(id,doc.Packet);
+                    SendDocument(id,doc==localCatalog?CatalogReply(RemotePrereqVersions(id)?[DiyLibrary.FastInitRow]):doc.Packet);
                     continue;
                 }
                 if ((team||hostList)&&id!=owner) continue;
