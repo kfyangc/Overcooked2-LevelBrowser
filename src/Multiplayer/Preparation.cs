@@ -70,7 +70,6 @@ namespace LevelBrowser
         bool Readable(Level l,int slot) => l.IsDiy?diyCatalog.Readable(slot):Empty(l,slot)||GetSlots(l.Pack).Saves[slot]!=null;
         bool Approved(Level l)
         {
-            if (ExternalPicker(l)!=null) return panel?.ChangingChef!=true&&panel?.ChoosingSlot!=true;
             int id=l.StorageId, slot=LocalSlot(id);
             // A pending picker must not acknowledge a new host request using
             // the previously confirmed slot while the guest is deciding.

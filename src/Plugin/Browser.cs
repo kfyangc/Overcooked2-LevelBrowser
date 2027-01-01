@@ -120,9 +120,6 @@ namespace LevelBrowser
             DestroyPanel();
             DiscardTemplate();
             hooks.UnpatchSelf();
-            SunnyReleased();
-            sunnyReturn=null;
-            tripActive=null;
             instance = null;
         }
 

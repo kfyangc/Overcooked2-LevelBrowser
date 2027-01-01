@@ -4,129 +4,43 @@ using HarmonyLib;
 
 namespace LevelBrowser
 {
-    // Both packs intercept DIYLevel's selection method. Older releases can
-    // contain the same scenes and save classes without installing that hook.
-    internal sealed class EmcPicker
+    // Keep the DIYLevel entry point and all its other patches (including
+    // FastInit's failure gate). Only the two EMC picker prefixes opt out
+    // while this thread dispatches the browser's selected scene.
+    internal static class EmcPicker
     {
-        internal readonly Assembly Assembly;
-        readonly FieldInfo current;
-        internal readonly bool Sunny;
+        [ThreadStatic] static string browserScene;
 
-        EmcPicker(Assembly assembly, FieldInfo current, bool sunny)
+        internal static void Select(Harmony hooks,MethodInfo select,string scene)
         {
-            Assembly=assembly;
-            this.current=current;
-            Sunny=sunny;
-        }
-
-        internal object Current => current.GetValue(null);
-
-        internal static EmcPicker Find(MethodInfo select,string scene)
-        {
-            if (select==null||string.IsNullOrEmpty(scene)) return null;
             var patches=Harmony.GetPatchInfo(select);
-            if (patches==null) return null;
-            foreach (var patch in patches.Prefixes)
+            if (patches!=null)
             {
-                var match=Match(patch.PatchMethod,scene);
-                if (match!=null) return match;
+                foreach (var patch in patches.Prefixes)
+                {
+                    var method=patch.PatchMethod;
+                    if (method?.Name!="SelectLevel"||method.ReturnType!=typeof(bool)) continue;
+                    var owner=method.DeclaringType?.FullName;
+                    if (owner!="EMC.IceCream.SunnyModMaps"&&owner!="EMC.Seafood.SeaJourney") continue;
+                    var args=method.GetParameters();
+                    if (args.Length!=1||args[0].ParameterType!=typeof(string)) continue;
+                    if (Harmony.GetPatchInfo(method)?.Owners.Contains(hooks.Id)==true) continue;
+                    hooks.Patch(method,prefix:new HarmonyMethod(typeof(EmcPicker),nameof(BeforePicker)));
+                }
             }
-            return null;
+
+            var previous=browserScene;
+            browserScene=scene;
+            try { select.Invoke(null,new object[]{scene}); }
+            finally { browserScene=previous; }
         }
 
-        internal static EmcPicker Match(MethodInfo method,string scene)
+        static bool BeforePicker(string __0,ref bool __result)
         {
-            if (method?.Name!="SelectLevel") return null;
-            var type=method.DeclaringType;
-            bool sunny=type?.FullName=="EMC.IceCream.SunnyModMaps";
-            if (!sunny&&type?.FullName!="EMC.Seafood.SeaJourney") return null;
-            var assembly=type.Assembly;
-            var stages=assembly.GetType(sunny?"EMC.IceCream.BayStage":"EMC.Seafood.SeaRecord");
-            var menu=assembly.GetType(sunny?"EMC.IceCream.BaySaveMenu":"EMC.Seafood.SeaPicker");
-            const BindingFlags flags=BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;
-            var stage=stages?.GetMethod(sunny?"FromScene":"StageOf",flags,null,new[]{typeof(string)},null);
-            var current=menu?.GetField("current",flags);
-            if (stage?.ReturnType!=typeof(int)||current==null) return null;
-            if ((int)stage.Invoke(null,new object[]{scene})>0)
-                return new EmcPicker(assembly,current,sunny);
-            return null;
-        }
-
-    }
-
-    public sealed partial class Browser
-    {
-        EmcPicker ExternalPicker(Level level) =>
-            level?.Kitchen==null ? null : diyCatalog?.PickerFor(level.Kitchen);
-
-        void OpenEmcPicker(EmcPicker picker,DiyLibrary.Kitchen kitchen)
-        {
-            var dlc=root.SearchAllForMenuOfType<FrontendDLCMenu>();
-            if (!dlc||picker.Current!=null) throw new InvalidOperationException("EMC menu unavailable");
-            if (picker.Sunny) InstallSunnyReturn(picker.Assembly);
-            // Match IslandSession.ResumeDlc. The picker needs an active parent
-            // until the slot is accepted, including on the frame it closes.
-            if ((!dlc.isActiveAndEnabled||dlc.CurrentGamepadUser==null)&&
-                !dlc.Show(root.CurrentGamepadUser,root,root.gameObject,false))
-                throw new InvalidOperationException("DLC menu refused focus");
-            diyCatalog.Launch(kitchen,root);
-            var opened=picker.Current;
-            if (opened==null)
-            {
-                Logger.LogWarning("[EMC] Selection declined for "+kitchen.Scene);
-                return;
-            }
-            if (picker.Sunny&&sunnyReturn!=null) sunnyPicker=new WeakReference(opened);
-            Logger.LogInfo("[EMC] Native picker opened for "+kitchen.Scene);
-        }
-
-        // Track the actual picker instance, not the scene. Cancelling and
-        // selecting the same stage from the DLC carousel must keep its map.
-        static WeakReference sunnyPicker;
-        static bool sunnyTrip;
-        static MethodInfo sunnyReturn;
-        static Func<bool> tripActive;
-        bool triedSunnyReturn;
-
-        void InstallSunnyReturn(Assembly assembly)
-        {
-            if (triedSunnyReturn) return;
-            triedSunnyReturn=true;
-            try
-            {
-                var menu=assembly.GetType("EMC.IceCream.BaySaveMenu",true);
-                var trip=assembly.GetType("EMC.IceCream.BayTrip",true);
-                var session=assembly.GetType("EMC.IceCream.IslandSession",true);
-                var leave=AccessTools.DeclaredMethod(session,"ReturnToMenu",Type.EmptyTypes);
-                if (leave==null) return;
-                tripActive=(Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>),AccessTools.PropertyGetter(trip,"Active"));
-                hooks.Patch(AccessTools.DeclaredMethod(menu,"Accept",new[]{typeof(int),typeof(bool)}),
-                    postfix:new HarmonyMethod(typeof(Browser),nameof(SunnyAccepted)));
-                hooks.Patch(AccessTools.DeclaredMethod(trip,"Release",Type.EmptyTypes),
-                    postfix:new HarmonyMethod(typeof(Browser),nameof(SunnyReleased)));
-                hooks.Patch(AccessTools.DeclaredMethod(session,"BackToMap",Type.EmptyTypes),
-                    prefix:new HarmonyMethod(typeof(Browser),nameof(BeforeSunnyMap)));
-                sunnyReturn=leave;
-            }
-            catch (Exception e) { Logger.LogWarning("[EMC] Keeping native Sunny Bay return: "+e); }
-        }
-
-        static void SunnyAccepted(object __instance)
-        {
-            if (!ReferenceEquals(sunnyPicker?.Target,__instance)) return;
-            sunnyTrip=tripActive();
-        }
-
-        static void SunnyReleased()
-        {
-            sunnyTrip=false;
-            sunnyPicker=null;
-        }
-
-        static bool BeforeSunnyMap()
-        {
-            if (!sunnyTrip||sunnyReturn==null) return true;
-            sunnyReturn.Invoke(null,null);
+            if (browserScene==null||browserScene!=__0) return true;
+            // The intercepted method is itself a bool prefix. Returning true
+            // from it lets DIYLevel open its standard DLC 15 dialog.
+            __result=true;
             return false;
         }
     }

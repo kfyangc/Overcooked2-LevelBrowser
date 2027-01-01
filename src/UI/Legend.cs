@@ -24,7 +24,6 @@ namespace LevelBrowser
             bool TextFavorite => keyboard&&keyFailed;
             enum Hint { None, Waiting, Host, HostSaveOnly, Guest, Browse, BrowseOnly, Pin, Unpin }
             Hint lastHint;
-            bool lastExternal;
             bool lastKeyboard,lastCollectionBack;
             RectTransform legendBackground;
             float originalRight,originalPivot;
@@ -244,13 +243,11 @@ namespace LevelBrowser
                     measuredGuest=browser.watching;
                     FitLegend();
                 }
-                bool external=browser.ExternalPicker(browser.Target)!=null;
-                if (!changed&&lastExternal==external&&lastHint==state&&lastKeyboard==keyboard&&lastCollectionBack==collectionBack) return;
+                if (!changed&&lastHint==state&&lastKeyboard==keyboard&&lastCollectionBack==collectionBack) return;
                 lastCollectionBack=collectionBack;
                 lastHint=state;
-                lastExternal=external;
                 lastKeyboard=keyboard;
-                renderedLegend=LegendLine(state,collectionBack,external);
+                renderedLegend=LegendLine(state,collectionBack);
                 // Keep the native localization tag and A/B markup intact.
                 legend.text=renderedLegend;
                 legend.CheckMarkup();
@@ -264,7 +261,7 @@ namespace LevelBrowser
                 return first>=0&&last>first?text.Substring(0,last+2)+" "+replacement:text;
             }
 
-            string LegendLine(Hint state,bool collectionBack,bool external=false)
+            string LegendLine(Hint state,bool collectionBack)
             {
                 string hint="";
                 if (state==Hint.Waiting) hint=Words.Get(Word.WaitingForHost);
@@ -277,7 +274,7 @@ namespace LevelBrowser
                 {
                     string first=state==Hint.Guest&&!browser.canBrowse?Words.Get(Word.FollowingHost):
                         (TextFavorite?"[F]":favoriteIcon)+" "+Words.Get(Word.FavoriteAction);
-                    hint=external?first:first+"  "+saveIcon+" "+Words.Get(Word.ChangeSave);
+                    hint=first+"  "+saveIcon+" "+Words.Get(Word.ChangeSave);
                 }
                 var actions=collectionBack?ReplaceCancelLabel(originalLegend,Words.Get(Word.BackToCollections)):originalLegend;
                 if (state==Hint.Browse||state==Hint.BrowseOnly)

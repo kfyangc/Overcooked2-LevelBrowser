@@ -88,7 +88,6 @@ namespace LevelBrowser
                 if (!b.invokingDiy)
                 {
                     b.diyDispatch.Clear();
-                    if (__instance.DLC==-1&&b.GuestView&&b.ExternalPicker(b.Target)?.Current!=null) b.LeaveView();
                     return;
                 }
                 if (__instance.DLC!=15) return;
@@ -121,13 +120,6 @@ namespace LevelBrowser
             // Pop the browser first. Removing it under another menu causes
             // FrontendRootMenu.OnMenuHide to close that menu as well.
             Close();
-            var external=ExternalPicker(level);
-            if (external!=null)
-            {
-                diyDispatch.Clear();
-                OpenEmcPicker(external,level.Kitchen);
-                return;
-            }
             pending=level;
             try
             {
@@ -137,7 +129,7 @@ namespace LevelBrowser
                     diyDispatch.Begin(launch);
                     Logger.LogInfo("[DiyModes] Requested mode="+launch.ModeFor(level.Kitchen.Scene)+" scene="+level.Kitchen.Scene);
                     invokingDiy=true;
-                    diyCatalog.Launch(level.Kitchen,root);
+                    diyCatalog.Launch(level.Kitchen,root,hooks);
                 }
                 else
                 {

@@ -18,8 +18,6 @@ namespace LevelBrowser
         internal sealed class Kitchen
         {
             internal object Info;
-            internal bool PickerChecked;
-            internal EmcPicker Picker;
             internal string Name, OtherName, Scene, Key, VersionKey;
             internal Sprite Image;
 
@@ -315,17 +313,7 @@ namespace LevelBrowser
             if (preview != null && target) preview.Invoke(null, new object[] { target, null });
         }
 
-        internal EmcPicker PickerFor(Kitchen item)
-        {
-            if (!item.PickerChecked)
-            {
-                item.Picker=EmcPicker.Find(select,item.Scene);
-                item.PickerChecked=true;
-            }
-            return item.Picker;
-        }
-
-        internal void Launch(Kitchen item, FrontendRootMenu root)
+        internal void Launch(Kitchen item, FrontendRootMenu root, Harmony hooks)
         {
             // DIYLevel dereferences the carousel handler before invoking Show.
             // Its normal menu only binds that handler in FrontendDLCMenu.Show.
@@ -340,7 +328,7 @@ namespace LevelBrowser
             {
                 field.SetValue(null, button);
                 handler.SetValue(button, dlc);
-                select.Invoke(null, new object[] { item.Scene });
+                EmcPicker.Select(hooks,select,item.Scene);
             }
             finally
             {
