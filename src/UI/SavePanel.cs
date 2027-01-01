@@ -168,14 +168,15 @@ namespace LevelBrowser
                     RefreshPrompt(level);
                     if (PromptOpen) return;
                 }
-                RefreshSaveAction(ShowSaveAction(b.GuestView,b.preparing,level!=null));
+                bool external=b.ExternalPicker(level)!=null;
+                RefreshSaveAction(ShowSaveAction(b.GuestView,b.preparing,level!=null&&!external));
                 RefreshQuickHide(level);
                 var theme=ThemeForMode(modeKind<0?0:modeKind);
                 scoreFrame.Fill(Color.white,theme.FrameBottom);
                 scoreDepth.Fill(theme.FrameDepth,theme.FrameDepth);
                 scoreDivider.Fill(theme.Divider,theme.Divider);
                 if (versionTable&&versionTable.activeSelf) PaintVersionTableTheme(theme);
-                saveStrip.SetActive(level!=null);
+                saveStrip.SetActive(level!=null&&!external);
                 if (b.watching&&level==null)
                 {
                     Label(enterTitle,Words.Get(b.CanStartFreeBrowse?Word.BrowseFree:Word.FollowingHost));
@@ -199,7 +200,7 @@ namespace LevelBrowser
                 for(int p=0;p<4;p++)
                 {
                     bool local=LocalColumn(p);
-                    int picked=local?slot:b.peerSlots[p];
+                    int picked=external?-1:local?slot:b.peerSlots[p];
                     if (p<Players)
                         summary+=(p+1)+"P "+(picked<0?(b.waitingFor==p+1?Words.Get(Word.PeerUnsynced):Words.Get(Word.PeerNative)):
                             (local?approved:b.peersReady[p])?Words.Get(Word.PeerReady):Words.Get(Word.PeerPending))+"  ";

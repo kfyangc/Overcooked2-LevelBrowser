@@ -23,14 +23,14 @@ namespace LevelBrowser
         {
             if (level==null) return DiyModes.CanChoose()?mode:Kind.Campaign;
             if (level.IsDiy)
-                return DiyModes.CanChoose()&&DiyModes.AllowsVariants(level.Kitchen.Info,Players)?mode:Kind.Campaign;
+                return ExternalPicker(level)==null&&DiyModes.CanChoose()&&DiyModes.AllowsVariants(level.Kitchen.Info,Players)?mode:Kind.Campaign;
             return MaskUtils.HasFlag(level.Scene.m_supportedGameModes,mode)?mode:Kind.Campaign;
         }
 
         void CycleMode()
         {
             var level=Target;
-            if (GuestView||Frozen) return;
+            if (GuestView||Frozen||ExternalPicker(level)!=null) return;
             if (InDiy||level?.IsDiy==true)
             {
                 if (!DiyModes.CanChoose()||(level!=null&&!DiyModes.AllowsVariants(level.Kitchen.Info,Players))) return;
@@ -108,7 +108,7 @@ namespace LevelBrowser
                     lastModeTarget=level;
                     lastModePlayers=Players;
                     refreshModeAt=Time.unscaledTime+.25f;
-                    diySelectable=DiyModes.CanChoose()&&
+                    diySelectable=browser.ExternalPicker(level)==null&&DiyModes.CanChoose()&&
                         (level==null||DiyModes.AllowsVariants(level.Kitchen.Info,lastModePlayers));
                 }
                 return diySelectable?(int)browser.mode:0;
@@ -130,6 +130,12 @@ namespace LevelBrowser
                 {
                     slotCaption="";
                     kind=b.guestMode;
+                    canCycle=false;
+                }
+                else if (b.ExternalPicker(level)!=null)
+                {
+                    slotCaption="";
+                    kind=(int)Kind.Campaign;
                     canCycle=false;
                 }
                 else if (Diy||level.IsDiy)

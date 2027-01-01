@@ -18,6 +18,8 @@ namespace LevelBrowser
         internal sealed class Kitchen
         {
             internal object Info;
+            internal bool PickerChecked;
+            internal EmcPicker Picker;
             internal string Name, OtherName, Scene, Key, VersionKey;
             internal Sprite Image;
 
@@ -311,6 +313,16 @@ namespace LevelBrowser
         internal void Cancel(Image target)
         {
             if (preview != null && target) preview.Invoke(null, new object[] { target, null });
+        }
+
+        internal EmcPicker PickerFor(Kitchen item)
+        {
+            if (!item.PickerChecked)
+            {
+                item.Picker=EmcPicker.Find(select,item.Scene);
+                item.PickerChecked=true;
+            }
+            return item.Picker;
         }
 
         internal void Launch(Kitchen item, FrontendRootMenu root)

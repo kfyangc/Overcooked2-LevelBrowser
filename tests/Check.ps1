@@ -465,6 +465,10 @@ try {
     $openSlots=($panel.Methods | Where-Object Name -eq 'OpenSlots').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($openSlots -contains 'LocalScore') -and ($openSlots -contains 'InitialSaveOption') -and
         ($openSlots -notcontains 'Approve')) 'Opening the picker shows local scores without changing saves'
+    $choose=($browser.Methods | Where-Object Name -eq "ChooseSave").Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($choose -contains "OpenEmcPicker") -and ([array]::IndexOf($choose,"OpenEmcPicker") -lt [array]::IndexOf($choose,"SetPicker"))) "EMC handoff precedes native save tracking"
+    $emc=($browser.Methods | Where-Object Name -eq "OpenEmcPicker").Body.Instructions.Operand.Name
+    Assert-BrowserCheck (($emc -contains "Show") -and ($emc -contains "Launch") -and ($emc -notcontains "SetPicker")) "EMC uses the DLC menu and DIY selection without a browser slot"
     $approved=($browser.Methods | Where-Object Name -eq 'Approved').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($approved -contains 'get_ChoosingSlot') 'Pending guest choice withholds the old approval'
     # The cached template can outlive the frontend hierarchy. Only the
@@ -795,7 +799,25 @@ public class ModeTestKitchen {
     public ModeTestKitchen config_1p, config_2p;
     public int[] scriptedRecipes;
 }
+namespace EMC.IceCream {
+    public class SunnyModMaps { static bool SelectLevel(string scene) { return false; } }
+    public class BayStage { static int FromScene(string scene) { return scene=="bay"?1:0; } }
+    public class BaySaveMenu { static object current = null; public static object Active { get { return current; } } }
+}
+namespace EMC.Seafood {
+    public class SeaJourney { static bool SelectLevel(string scene) { return false; } }
+    public class SeaRecord { static int StageOf(string scene) { return scene=="sea"?2:0; } }
+    public class SeaPicker { static object current = null; public static object Active { get { return current; } } }
+}
 '@
+$matchPicker=$plugin.GetType('LevelBrowser.EmcPicker',$true).GetMethod('Match',$flags)
+$bay=[EMC.IceCream.SunnyModMaps].GetMethod('SelectLevel',$flags)
+$sea=[EMC.Seafood.SeaJourney].GetMethod('SelectLevel',$flags)
+foreach ($scene in @('bay','sea','ordinary')) {
+    Assert-BrowserCheck (($null -ne $matchPicker.Invoke($null,@($bay,$scene))) -eq ($scene -eq 'bay')) "Sunny Bay owns only its stages ($scene)"
+    Assert-BrowserCheck (($null -ne $matchPicker.Invoke($null,@($sea,$scene))) -eq ($scene -eq 'sea')) "Seafood owns only its stages ($scene)"
+}
+Assert-BrowserCheck ($null -eq $matchPicker.Invoke($null,@($null,'bay'))) 'Legacy pack without a selection prefix keeps DIYLevel launch'
 $provider=[ModeTestKitchen]::new()
 $bridge=$plugin.GetType('LevelBrowser.DiyModes',$true)
 $allowed=$bridge.GetMethod('AllowsVariants',$flags)

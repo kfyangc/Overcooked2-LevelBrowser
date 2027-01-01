@@ -147,7 +147,7 @@ namespace LevelBrowser
             void OpenSlots(bool launch,int preferred=-1)
             {
                 var level=browser.Target;
-                if (level==null||browser.Frozen||browser.SlotSubmitted) return;
+                if (level==null||browser.Frozen||browser.SlotSubmitted||browser.ExternalPicker(level)!=null) return;
                 slotKey=level.Key;
                 startAfterApproval=launch&&!browser.watching;
                 currentSlot=browser.LocalSlot(level.StorageId);
