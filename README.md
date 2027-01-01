@@ -8,6 +8,7 @@ Browse the campaign, DLC and custom kitchens in *Overcooked! 2*, compare progres
 
 - *Overcooked! 2* on Steam for Windows with **BepInEx 5**.
 - For custom levels only, install [OC2DIYLevel](https://github.com/gua248/Overcooked2-LevelEditor) and the level sets you want to play.
+- DIYLevel 0.12.0 and later use the native catalog and multiplayer set check. DIYLevelFastInit is optional on older versions. A dash in the FastInit row means it is unnecessary.
 
 **Disable OC2DIYLevel-ExperienceOptimization (体验优化) before installing LevelBrowser.** Both plugins change how the game selects and synchronizes modes. BepInEx skips LevelBrowser if it detects the other plugin.
 
@@ -29,7 +30,7 @@ Browse the campaign, DLC and custom kitchens in *Overcooked! 2*, compare progres
 
 To uninstall, close the game and remove `LevelBrowser.dll`. To roll back, restore the previous DLL. Keep your configuration and DIY survival files if you want to retain favorites, pinned sets and personal bests.
 
-If you use DIYLevelFastInit, update both plugins and let the catalog finish loading once before updating your maps. LevelBrowser migrates matching favorites, pins and random pool choices to stable set IDs. Unmatched entries stay in your configuration. If you already updated a map, loading the old version once can restore the link. A kitchen whose internal scene name changed needs to be favorited again.
+If you use DIYLevelFastInit with DIYLevel before 0.12.0, update both plugins and let the catalog finish loading once before updating your maps. LevelBrowser migrates matching favorites, pins and random pool choices to stable set IDs. Unmatched entries stay in your configuration. If you already updated a map, loading the old version once can restore the link. A kitchen whose internal scene name changed needs to be favorited again.
 
 ## Controls
 
@@ -69,7 +70,9 @@ Each device confirms its own save slot the first time it plays a campaign in a l
 
 The host chooses Normal, Practice or Survival. Unsupported DIY kitchens use Normal. Official progression stays in the game's saves. DIYLevel handles custom levels and their regular scores.
 
-LevelBrowser stores DIY survival times alongside the regular DIY saves in `DIYLevel_SaveFile_Survival_0.save` through `DIYLevel_SaveFile_Survival_2.save`. These correspond to slots 1–3. Include them when backing up or moving your saves.
+DIYLevel 0.12.0 uses a separate save for each set and slot. LevelBrowser follows its fallback to the shared save if the set file is absent. Survival files use the same name with `_SaveFile_` replaced by `_SaveFile_Survival_`.
+
+On older versions, LevelBrowser stores DIY survival times alongside the regular DIY saves in `DIYLevel_SaveFile_Survival_0.save` through `DIYLevel_SaveFile_Survival_2.save`. These correspond to slots 1–3. Include them when backing up or moving your saves.
 
 ## Multiplayer
 

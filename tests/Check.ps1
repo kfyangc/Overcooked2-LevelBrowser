@@ -637,6 +637,7 @@ Assert-BrowserCheck ($null -ne $sceneLoad) 'Return via named scene'
 foreach ($name in @('BepInEx','0Harmony')) {
     [void][Reflection.Assembly]::LoadFrom("$GameDir/BepInEx/core/$name.dll")
 }
+& "$PSScriptRoot/DiyBundles.ps1" -Plugin $plugin -GameDir $GameDir
 & "$PSScriptRoot/EmcPicker.ps1" -Plugin $plugin
 # Reproduce the native manager sweeping non-current scene bundles after
 # loading the kitchen, InGameMenu, and then WorldMap. A single extra reference
@@ -973,6 +974,8 @@ try {
         $expected=[IO.Path]::Combine($sampleDir.FullName,"DIYLevel_SaveFile_Survival_$slot.save")
         Assert-BrowserCheck ($timeStore.GetMethod('SurvivalPath',$flags).Invoke($null,@($path)) -eq $expected) "Survival file for DIY slot $slot"
     }
+    $scoped=[IO.Path]::Combine($sampleDir.FullName,'DIYLevel_Pack_uid_SaveFile_2.save')
+    Assert-BrowserCheck ($timeStore.GetMethod('SurvivalPath',$flags).Invoke($null,@($scoped)) -eq $scoped.Replace('File_2','File_Survival_2')) 'Per-set survival file retains the package identifier'
     [IO.File]::WriteAllText($sampleSlot,'unchanged')
     $writeTime.Invoke($null,@($sampleSlot,'other','set/other',$decodeScore.Invoke($null,@('t:90')),'0.11.1'))
     foreach ($seconds in 61,125,30) {
@@ -1213,15 +1216,16 @@ foreach ($count in 1..4) {
     }
 }
 $testLibrary=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($diy)
-foreach ($fieldName in @('localResults','Sets')) {
+foreach ($fieldName in @('slots','Sets')) {
     $field=$diy.GetField($fieldName,$flags)
     $field.SetValue($testLibrary,[Activator]::CreateInstance($field.FieldType))
 }
-$diy.GetField('missing',$flags).SetValue($testLibrary,[bool[]]@($false,$false,$true))
-$diy.GetField('unreadable',$flags).SetValue($testLibrary,[bool[]]@($false,$false,$false))
-$diy.GetField('checkedSlots',$flags).SetValue($testLibrary,$true)
 $sets=$diy.GetField('Sets',$flags).GetValue($testLibrary)
-$scores=$diy.GetField('localResults',$flags).GetValue($testLibrary)
+$slots=$diy.GetField('slots',$flags).GetValue($testLibrary)
+$slotType=$plugin.GetType('LevelBrowser.DiyLibrary+Slot',$true)
+$group=[Array]::CreateInstance($slotType,3)
+foreach ($i in 0..2) { $group[$i]=[Activator]::CreateInstance($slotType,$true) }
+$slots.Add($testLibrary,$group)
 foreach ($groupScenes in @('A,B','B,C')) {
     $testSet=[Activator]::CreateInstance($plugin.GetType('LevelBrowser.DiyLibrary+Collection'),$true)
     $sets.Add($testSet)
@@ -1232,7 +1236,7 @@ foreach ($groupScenes in @('A,B','B,C')) {
         $results=[Array]::CreateInstance($scoreType,3)
         $results[0]=$formatScore.Invoke($null,@(500,4))
         $results[1]=$formatScore.Invoke($null,@(100,1))
-        $scores[$scene]=$results
+        foreach ($i in 0..1) { $slotType.GetField('Scores',$flags).GetValue($group[$i])[$scene]=$results[$i] }
     }
 }
 $total=$diy.GetMethod('StarTotal',$flags)

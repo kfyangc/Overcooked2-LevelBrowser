@@ -72,7 +72,7 @@ namespace LevelBrowser
         {
             if (guestReturn) guestReturn.gameObject.SetActive(CanReturnToBrowser());
             if (waitMask&&!waitMask.gameObject.activeInHierarchy) ClearWaitMask();
-            panel?.UpdateLaunchWait(mapLaunching || waitMask || (masked && masked.gameObject.activeInHierarchy));
+            panel?.UpdateLaunchWait((checkingSet && !selecting) || mapLaunching || waitMask || (masked && masked.gameObject.activeInHierarchy));
             if (!visible || panel == null) return;
             try { panel.Refresh(); }
             catch (Exception error) { PanelFailed("Refresh", error); }

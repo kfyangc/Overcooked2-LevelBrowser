@@ -98,7 +98,17 @@ namespace LevelBrowser
             static void Postfix(ref string __result, ref GameState __0, ref GameState __1)
             {
                 var b = instance;
-                if (!b || b.returnKey == null || b.round == null) return;
+                if (!b || b.returnKey == null) return;
+                if (b.round == null)
+                {
+                    if (b.directKitchen && b.directKitchen==GameUtils.GetGameSession() && __0==GameState.CampaignMap && __result=="WorldMap")
+                    {
+                        __result="StartScreen";
+                        __0=GameState.MainMenu;
+                        __1=GameState.NotSet;
+                    }
+                    return;
+                }
                 if (__0==GameState.LoadKitchen)
                 {
                     if (b.CampaignLevel!=null)

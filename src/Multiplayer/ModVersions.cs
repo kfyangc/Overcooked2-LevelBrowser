@@ -25,6 +25,14 @@ namespace LevelBrowser
             return parts >= 2 && digits > 0 ? value : null;
         }
 
+        internal static bool UsesNativeBundles(string version)
+        {
+            if (string.IsNullOrEmpty(version)) return false;
+            var parts=version.Split('.');
+            return parts.Length>=2 && int.TryParse(parts[0],out var major) &&
+                int.TryParse(parts[1],out var minor) && (major>0 || minor>=12);
+        }
+
         static string PluginVersion(string guid)
         {
             PluginInfo info;

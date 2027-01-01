@@ -17,6 +17,7 @@ namespace LevelBrowser
         const string RoundKey=Channel+"round", SavedKey=Channel+"saved";
         string round, savedRound;
         bool guestSelection;
+        GameSession directKitchen;
         bool HasLobby => lobby.IsValid() && lobby.IsLobby();
 
         internal static bool MatchesRoundToken(string token, string key) =>
@@ -25,6 +26,7 @@ namespace LevelBrowser
         void BeginRound(Level level, int actualIndex = -1)
         {
             RememberTarget(level);
+            directKitchen=level.IsDiy && DiyLibrary.Bundles!=null ? GameUtils.GetGameSession() : null;
             if (level.IsDiy)
             {
                 // DIYLevel owns its save and its transition to StartScreen.

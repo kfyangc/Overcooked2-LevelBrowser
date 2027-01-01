@@ -26,30 +26,30 @@ namespace LevelBrowser
             public int survivalModeTime;
         }
 
-        readonly Dictionary<string,SurvivalLevel>[] times=new Dictionary<string,SurvivalLevel>[3];
-
         internal LevelScore BestTime(Kitchen kitchen,int slot)
         {
-            if (Empty(slot)) return null;
-            if (times[slot]==null)
+            var data=GetSlot(kitchen,slot);
+            if (data.Missing) return null;
+            if (data.Times==null)
             {
-                try { times[slot]=ReadTimes(savePaths[slot]); }
+                try { data.Times=ReadTimes(data.Path); }
                 catch (Exception error)
                 {
                     Debug.LogWarning("[LevelBrowser] Cannot read DIY survival times: "+error);
-                    times[slot]=new Dictionary<string,SurvivalLevel>();
+                    data.Times=new Dictionary<string,SurvivalLevel>();
                 }
             }
             SurvivalLevel result;
-            return times[slot].TryGetValue(kitchen.Scene,out result)?LevelScore.TimeRecord(result.survivalModeTime):null;
+            return data.Times.TryGetValue(kitchen.Scene,out result)?LevelScore.TimeRecord(result.survivalModeTime):null;
         }
 
         static string SurvivalPath(string path)
         {
             string name=Path.GetFileName(path);
             for(int slot=0;slot<3;slot++)
-                if (string.Equals(name,"DIYLevel_SaveFile_"+slot+".save",StringComparison.OrdinalIgnoreCase))
-                    return Path.Combine(Path.GetDirectoryName(path),"DIYLevel_SaveFile_Survival_"+slot+".save");
+                if (name.StartsWith("DIYLevel_",StringComparison.OrdinalIgnoreCase) &&
+                    name.EndsWith("_SaveFile_"+slot+".save",StringComparison.OrdinalIgnoreCase))
+                    return Path.Combine(Path.GetDirectoryName(path),name.Substring(0,name.LastIndexOf('_')+1)+"Survival_"+slot+".save");
             throw new ArgumentException("Unexpected DIY save filename: "+name);
         }
 
@@ -96,12 +96,13 @@ namespace LevelBrowser
             else File.Move(file+".tmp",file);
         }
 
-        static string SurvivalName(Type manager,string scene)
+        static string SurvivalName(object current,string scene)
         {
-            var sets=(System.Collections.IEnumerable)AccessTools.Field(manager,"levelSetInfos").GetValue(null);
+            var sets=Catalog;
             foreach (var pair in sets)
             {
                 var set=Property(pair,"Value");
+                if (set==null || (current!=null && current!=set)) continue;
                 foreach (var info in (Array)Field(set,"levelInfos"))
                     if (Text(info,"sceneName")==scene)
                         return Text(set,"levelSetName")+"/"+Text(info,"levelName");
@@ -127,9 +128,12 @@ namespace LevelBrowser
                     var variants=scenes[score.iLevelID].SceneVarients;
                     if (variants==null||variants.Length==0) return;
                     var plugin=Chainloader.PluginInfos["dev.gua.overcooked.diylevel"];
-                    var manager=plugin.Instance.GetType().Assembly.GetType("OC2DIYLevel.DIYLevelAssetBundleManager",true);
+                    EnsureStaticBindings();
+                    var set=Bundles?.SessionSet;
+                    if (Bundles!=null && set==null) return;
+                    string path=Bundles?.SavePath(set,session.SaveSlot,true) ?? Slots.FileAddress(15,session.SaveSlot);
                     string scene=variants[0].SceneName;
-                    SaveTime(Slots.FileAddress(15,session.SaveSlot),scene,SurvivalName(manager,scene),
+                    SaveTime(path,scene,SurvivalName(set,scene),
                         LevelScore.TimeRecord(score.iSurvivalModeTime),plugin.Metadata.Version.ToString());
                 }
                 catch (Exception error)

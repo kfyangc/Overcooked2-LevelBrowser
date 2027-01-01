@@ -66,8 +66,8 @@ namespace LevelBrowser
         }
         bool SlotSubmitted => watching&&guestRequest!=null&&Target!=null&&Approved(Target);
         int PreviewSlot(Pack pack) => LocalSlot(pack.Id);
-        bool Empty(Level l,int slot) => l.IsDiy?diyCatalog.Empty(slot):GetSlots(l.Pack).Missing[slot];
-        bool Readable(Level l,int slot) => l.IsDiy?diyCatalog.Readable(slot):Empty(l,slot)||GetSlots(l.Pack).Saves[slot]!=null;
+        bool Empty(Level l,int slot) => l.IsDiy?diyCatalog.Empty(l.Kitchen,slot):GetSlots(l.Pack).Missing[slot];
+        bool Readable(Level l,int slot) => l.IsDiy?diyCatalog.Readable(l.Kitchen,slot):Empty(l,slot)||GetSlots(l.Pack).Saves[slot]!=null;
         bool Approved(Level l)
         {
             int id=l.StorageId, slot=LocalSlot(id);

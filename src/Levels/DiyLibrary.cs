@@ -17,9 +17,12 @@ namespace LevelBrowser
 
         internal sealed class Kitchen
         {
-            internal object Info;
+            internal object Info, Set;
+            internal string BundlePath;
+            internal List<Kitchen> Siblings;
             internal string Name, OtherName, Scene, Key, VersionKey;
             internal Sprite Image;
+            internal LevelScore[] Results;
 
             internal void SetKeys(DiyMapIdentity identity)
             {
@@ -74,13 +77,14 @@ namespace LevelBrowser
         }
 
         internal readonly List<Collection> Sets = new List<Collection>();
-        readonly FieldInfo catalog;
+        internal static DiyBundles Bundles { get; private set; }
         readonly MethodInfo select, preview;
         readonly FieldInfo boundImage, boundKey;
         object[] snapshot = new object[0];
         bool? lastChinese;
 
         static FieldInfo cachedCatalogField;
+        static IList Catalog => Bundles != null ? Bundles.Catalog : cachedCatalogField?.GetValue(null) as IList;
         static PropertyInfo cachedInitializedProp;
         static FieldInfo cachedFastInitLoadingField, cachedFastInitPreparingField;
         static bool staticBindingsLookedUp;
@@ -100,6 +104,13 @@ namespace LevelBrowser
             if (staticBindingsLookedUp || !Installed) return;
             var plugin = Chainloader.PluginInfos["dev.gua.overcooked.diylevel"].Instance;
             if (!plugin) return;
+            var modern = plugin.GetType().Assembly.GetType("OC2DIYLevel.LevelSetBundles.DIYLevelAssetBundleManager");
+            if (modern != null)
+            {
+                Bundles = new DiyBundles(modern);
+                staticBindingsLookedUp = true;
+                return;
+            }
             staticBindingsLookedUp = true;
             var manager = plugin.GetType().Assembly.GetType("OC2DIYLevel.DIYLevelAssetBundleManager", false);
             if (manager != null)
@@ -125,6 +136,7 @@ namespace LevelBrowser
         {
             if (!Installed) return false;
             EnsureStaticBindings();
+            if (Bundles != null) return !Bundles.Ready;
             if (cachedCatalogField == null) return true;
             if (cachedInitializedProp != null && !(bool)cachedInitializedProp.GetValue(null, null)) return true;
             if (cachedFastInitLoadingField != null && cachedFastInitLoadingField.GetValue(null) is bool loading && loading)
@@ -138,14 +150,14 @@ namespace LevelBrowser
         {
             if (!Installed) return new DiyCatalogSnapshot(false, null);
             EnsureStaticBindings();
-            if (IsCatalogLoading() || cachedCatalogField == null)
+            if (IsCatalogLoading())
             {
                 cachedSnapshotRefs = new object[0];
                 cachedLocalSnapshot = null;
                 return new DiyCatalogSnapshot(true, null);
             }
 
-            var raw = cachedCatalogField.GetValue(null) as IList;
+            var raw = Catalog;
             int count = raw == null ? 0 : raw.Count;
             bool same = cachedLocalSnapshot != null && count == cachedSnapshotRefs.Length;
             var currentRefs = same ? cachedSnapshotRefs : new object[count];
@@ -178,9 +190,10 @@ namespace LevelBrowser
 
         internal DiyLibrary()
         {
+            EnsureStaticBindings();
+            if (Bundles != null) return;
             var plugin = Chainloader.PluginInfos["dev.gua.overcooked.diylevel"].Instance;
             var assembly = plugin.GetType().Assembly;
-            catalog = AccessTools.Field(assembly.GetType("OC2DIYLevel.DIYLevelAssetBundleManager", true), "levelSetInfos");
             select = AccessTools.Method(assembly.GetType("OC2DIYLevel.DIYLevelEntryUI", true), "OnLevelSelected");
             var fast = AccessTools.TypeByName("DIYLevelFastInit.OnDemandResources");
             if (fast != null)
@@ -195,7 +208,7 @@ namespace LevelBrowser
         internal bool Refresh()
         {
             Words.Refresh();
-            var raw = catalog.GetValue(null) as IList;
+            var raw = Bundles != null && !Bundles.Ready ? null : Catalog;
             int count = raw == null ? 0 : raw.Count;
             var next = new object[count];
             bool changed = count != snapshot.Length || lastChinese != Words.IsChinese;
@@ -208,9 +221,19 @@ namespace LevelBrowser
             lastChinese = Words.IsChinese;
             Sets.Clear();
             libraryTotals=null;
-            foreach (var set in next)
+            for (int i=0;i<count;i++)
             {
+                var set = next[i];
                 var group = ReadCollection(set);
+                if (Bundles != null && group != null)
+                {
+                    string path = System.IO.Path.Combine((string)Property(raw[i], "Key"), Text(set, "infoBundleName"));
+                    foreach (var kitchen in group.Items)
+                    {
+                        kitchen.BundlePath = path;
+                        kitchen.Siblings = group.Items;
+                    }
+                }
                 if (group != null) Sets.Add(group);
             }
             snapshot = next;
@@ -220,7 +243,7 @@ namespace LevelBrowser
         // Both the UI and the lobby must reject the same empty or invalid kitchens.
         static Collection ReadCollection(object set)
         {
-            if (!(set as UnityEngine.Object)) return null;
+            if (set == null || (set is UnityEngine.Object obj && !obj)) return null;
             var items = Field(set, "levelInfos") as Array;
             if (items == null) return null;
             var zh = Text(set, "levelSetNameZH");
@@ -240,14 +263,14 @@ namespace LevelBrowser
             group.PinKey = Browser.CollectionKey(identity);
             foreach (var item in items)
             {
-                if (!(item as UnityEngine.Object)) continue;
+                if (item == null || (item is UnityEngine.Object unityItem && !unityItem)) continue;
                 string scene = Text(item, "sceneName");
                 if (scene.Length == 0) continue;
                 string chinese = Text(item, "levelNameZH"), english = Text(item, "levelName");
                 string title = DisplayName(chinese, english);
                 var kitchen=new Kitchen
                 {
-                    Info = item,
+                    Info = item, Set = set,
                     Scene = scene,
                     Name = title.Length == 0 ? scene : title,
                     OtherName = title == chinese ? english : chinese
@@ -260,40 +283,10 @@ namespace LevelBrowser
 
         internal bool Request(Image target, Kitchen kitchen)
         {
+            if (Bundles != null) return Bundles.Request(target, kitchen);
             kitchen.Image = Field(kitchen.Info, "screenshot") as Sprite;
             if (kitchen.Image || preview == null) return false;
             return !(bool)preview.Invoke(null, new object[] { target, kitchen.Info });
-        }
-
-        readonly bool[] missing = new bool[3];
-        readonly bool[] unreadable = new bool[3];
-        readonly string[] savePaths = new string[3];
-        bool checkedSlots;
-
-        void EnsureSlotsChecked()
-        {
-            if (checkedSlots) return;
-            var type = select.DeclaringType.Assembly.GetType("OC2DIYLevel.DIYLevelSaveManager", true);
-            var path = AccessTools.Method(type, "GetFileAddress");
-            for (int i = 0; i < 3; i++)
-            {
-                string file = savePaths[i] = (string)path.Invoke(null, new object[] { i });
-                missing[i] = !System.IO.File.Exists(file);
-                if (!missing[i]) unreadable[i] = !ReadLocalFile(type, file, i);
-            }
-            checkedSlots = true;
-        }
-
-        internal bool Empty(int slot)
-        {
-            EnsureSlotsChecked();
-            return missing[slot];
-        }
-
-        internal bool Readable(int slot)
-        {
-            EnsureSlotsChecked();
-            return missing[slot] || !unreadable[slot];
         }
 
         internal int Stars(Kitchen kitchen, int slot) => LocalResults(kitchen)[slot]?.Stars ?? 0;
@@ -306,7 +299,7 @@ namespace LevelBrowser
         }
 
         internal bool Answered(Image target) => target.sprite ||
-            (ReferenceEquals(boundImage.GetValue(null), target) && boundKey.GetValue(null) != null);
+            (Bundles != null ? !Bundles.Reading : ReferenceEquals(boundImage.GetValue(null), target) && boundKey.GetValue(null) != null);
 
         internal void Cancel(Image target)
         {

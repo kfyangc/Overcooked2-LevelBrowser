@@ -93,8 +93,9 @@ namespace LevelBrowser
                     for (int row = 0; row <= BrowserRow; row++)
                     {
                         string value = values[row];
+                        if (row==FastInitRow && value=="" && UsesNativeBundles(values[1])) value="—";
                         bool known = value != null, missing = value == "";
-                        bool comparable = known && !missing && !string.IsNullOrEmpty(localVersions[row]);
+                        bool comparable = known && !missing && value!="—" && !string.IsNullOrEmpty(localVersions[row]);
                         bool different = comparable && value != localVersions[row];
                         Color color = missing ? Rgb(0xffdfe0) : different ? Rgb(0xffebbe) :
                             comparable ? Rgb(0xc5f3e6) : Rgb(0xdceaf2);

@@ -613,7 +613,7 @@ namespace LevelBrowser
                     if (library.Answered(loader)||now>=deadline)
                     {
                         if (loader.sprite) loading.Image=loader.sprite;
-                        else retryAt[loading]=now+10;
+                        if (!loading.Image) retryAt[loading]=now+10;
                         CancelPreview();
                     }
                 }

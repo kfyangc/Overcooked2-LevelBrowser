@@ -108,11 +108,42 @@ namespace LevelBrowser
 
         void EndPicker(bool diyStarted=false)
         {
+            if (checkingSet)
+            {
+                checkingSet=false;
+                DiyLibrary.Bundles.EndCheck(diyStarted);
+            }
             diyDispatch.PickerClosed(diyStarted);
             SetPicker(null);
             selecting=null;
             pending=null;
             pickerShown=false;
+        }
+
+        bool checkingSet, dispatchVariant;
+
+        System.Collections.IEnumerator WaitForSet(Level level,LaunchRequest launch)
+        {
+            var bundles=DiyLibrary.Bundles;
+            while (checkingSet && bundles.Checking && (!bundles.Accepted || bundles.Reading) && root && Host)
+                yield return null;
+            if (!checkingSet || pending!=level) yield break;
+            try
+            {
+                if (!bundles.Checking || !bundles.Accepted || !root || !Host)
+                    throw new System.InvalidOperationException("DIYLevel did not confirm this set on all clients");
+                OpenPicker(level,launch);
+            }
+            catch (System.Exception error)
+            {
+                Logger.LogWarning("[DIY] "+error);
+                RememberTarget(level);
+                returning=true;
+                RevealPicker();
+                EndPicker();
+                panelError=Words.Get(bundles.Accepted ? Word.ErrorSlotUnavailable : Word.CheckVersion);
+                errorUntil=Time.unscaledTime+8;
+            }
         }
 
         void ChooseSave(Level level,LaunchRequest launch)
@@ -124,14 +155,36 @@ namespace LevelBrowser
             try
             {
                 SetPicker(launch);
+                if (level.IsDiy && DiyLibrary.Bundles!=null)
+                {
+                    DiyLibrary.Bundles.BeginCheck(level.Kitchen.Set);
+                    checkingSet=true;
+                    panel?.ShowLaunchWait(level);
+                    StartCoroutine(WaitForSet(level,launch));
+                }
+                else OpenPicker(level,launch);
+            }
+            catch
+            {
+                RevealPicker();
+                EndPicker();
+                throw;
+            }
+        }
+
+        void OpenPicker(Level level,LaunchRequest launch)
+        {
+            try
+            {
                 if (level.IsDiy)
                 {
                     diyDispatch.Begin(launch);
                     Logger.LogInfo("[DiyModes] Requested mode="+launch.ModeFor(level.Kitchen.Scene)+" scene="+level.Kitchen.Scene);
                     invokingDiy=true;
-                    diyCatalog.Launch(level.Kitchen,root,hooks);
+                    dispatchVariant=launch.ModeFor(level.Kitchen.Scene)!=GameModes.Kind.Campaign;
+                    if (!checkingSet) diyCatalog.Launch(level.Kitchen,root,hooks);
                 }
-                else
+                if (!level.IsDiy || checkingSet)
                 {
                     selecting=root.SearchAllForMenuOfType<SelectSaveDialog>();
                     if (selecting && selecting.name=="ClientSavePicker")
@@ -144,12 +197,6 @@ namespace LevelBrowser
                 if (!pickerShown) throw new System.InvalidOperationException("Save picker did not open for "+level.Key);
                 Logger.LogInfo("[Picker] Opened for "+level.Key);
             }
-            catch
-            {
-                RevealPicker();
-                EndPicker();
-                throw;
-            }
             finally { invokingDiy=false; }
         }
 
@@ -158,6 +205,27 @@ namespace LevelBrowser
         [HarmonyPatch(typeof(SaveSlotElement),"ServerLoadCampaign")]
         static class DiyStarted
         {
+            // Only replace the browser's own DLC 15 world-map dispatch.
+            [HarmonyPriority(Priority.First)]
+            static bool Prefix(SaveSlotElement __instance,GameSession session,ref bool ___m_bTriggeredLoad)
+            {
+                var b=instance;
+                if (!b || !b.checkingSet || b.pending?.IsDiy!=true || !b.selecting ||
+                    !__instance.transform.IsChildOf(b.selecting.transform) || session.DLC!=15) return true;
+                var bundles=DiyLibrary.Bundles;
+                var kitchen=b.pending.Kitchen;
+                if (!Host || !bundles.Checking || bundles.SessionSet!=kitchen.Set || bundles.Selected!=kitchen.Set)
+                {
+                    b.Logger.LogError("[DIY] Session changed before kitchen dispatch");
+                    b.RevealPicker();
+                    return false;
+                }
+                b.StartCoroutine(bundles.Dispatch(kitchen,session,b.dispatchVariant));
+                if (T17FrontendFlow.Instance) T17FrontendFlow.Instance.HideWaitingForPlayers();
+                ___m_bTriggeredLoad=true;
+                return false;
+            }
+
             static void Postfix(SaveSlotElement __instance,bool ___m_bTriggeredLoad)
             {
                 var b=instance;
@@ -214,7 +282,13 @@ namespace LevelBrowser
 
         bool SlotUnchanged(int dlc,int slot,bool empty)
         {
-            try { return Slots.FileMissing(Slots.FileAddress(dlc,slot))==empty; }
+            try
+            {
+                var bundles=DiyLibrary.Bundles;
+                if (dlc==15 && bundles!=null)
+                    return bundles.Selected!=null && Slots.FileMissing(bundles.SavePath(bundles.Selected,slot,true))==empty;
+                return Slots.FileMissing(Slots.FileAddress(dlc,slot))==empty;
+            }
             catch (System.Exception error)
             {
                 Logger.LogError("[Picker] Cannot verify slot "+slot+" for DLC "+dlc+": "+error);

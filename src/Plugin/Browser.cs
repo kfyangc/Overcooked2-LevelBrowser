@@ -111,6 +111,8 @@ namespace LevelBrowser
             configSettings?.Dispose();
             configSettings = null;
             searchKeys.Reset();
+            if (checkingSet) EndPicker();
+            DiyLibrary.Bundles?.Clear();
             DiyModes.Shutdown();
             if (storyEntry) storyEntry.Remove();
             storyEntry = null;
@@ -212,7 +214,7 @@ namespace LevelBrowser
 
         void Open(string restoreKey = null)
         {
-            if (!FrontendReady || visible || !Host || selecting) return;
+            if (!FrontendReady || visible || !Host || selecting || checkingSet) return;
 #if GUEST_PREVIEW
             if (previewGuest) LeaveView();
 #endif
