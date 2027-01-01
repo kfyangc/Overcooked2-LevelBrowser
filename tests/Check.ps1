@@ -639,6 +639,7 @@ foreach ($name in @('BepInEx','0Harmony')) {
 }
 & "$PSScriptRoot/DiyBundles.ps1" -Plugin $plugin -GameDir $GameDir
 & "$PSScriptRoot/EmcPicker.ps1" -Plugin $plugin
+& "$PSScriptRoot/DiyWorldMap.ps1" -Plugin $plugin
 # Reproduce the native manager sweeping non-current scene bundles after
 # loading the kitchen, InGameMenu, and then WorldMap. A single extra reference
 # would be lost on the second sweep. The next StartScreen load adds one.

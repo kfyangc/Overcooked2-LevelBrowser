@@ -110,6 +110,7 @@ namespace LevelBrowser
         {
             if (checkingSet)
             {
+                DiyWorldMap.Clear();
                 checkingSet=false;
                 DiyLibrary.Bundles.EndCheck(diyStarted);
             }
@@ -120,7 +121,7 @@ namespace LevelBrowser
             pickerShown=false;
         }
 
-        bool checkingSet, dispatchVariant;
+        bool checkingSet;
 
         System.Collections.IEnumerator WaitForSet(Level level,LaunchRequest launch)
         {
@@ -181,8 +182,14 @@ namespace LevelBrowser
                     diyDispatch.Begin(launch);
                     Logger.LogInfo("[DiyModes] Requested mode="+launch.ModeFor(level.Kitchen.Scene)+" scene="+level.Kitchen.Scene);
                     invokingDiy=true;
-                    dispatchVariant=launch.ModeFor(level.Kitchen.Scene)!=GameModes.Kind.Campaign;
                     if (!checkingSet) diyCatalog.Launch(level.Kitchen,root,hooks);
+                    else
+                    {
+                        var kitchen=level.Kitchen;
+                        bool variant=launch.ModeFor(kitchen.Scene)!=GameModes.Kind.Campaign;
+                        DiyWorldMap.Arm(hooks,DiyLibrary.Bundles.WorldMap,kitchen.Set,
+                            ()=>LaunchKitchen(kitchen,variant));
+                    }
                 }
                 if (!level.IsDiy || checkingSet)
                 {
@@ -200,32 +207,22 @@ namespace LevelBrowser
             finally { invokingDiy=false; }
         }
 
+        void LaunchKitchen(DiyLibrary.Kitchen kitchen,bool variant)
+        {
+            var bundles=DiyLibrary.Bundles;
+            var session=GameUtils.GetGameSession();
+            if (!Host || !session || session.DLC!=15 || !bundles.Checking ||
+                bundles.SessionSet!=kitchen.Set || bundles.Selected!=kitchen.Set)
+                throw new System.InvalidOperationException("DIY session changed before kitchen dispatch");
+            Logger.LogInfo("[Picker] Direct DIY kitchen "+kitchen.Scene);
+            StartCoroutine(bundles.Dispatch(kitchen,session,variant));
+        }
+
         // DIYLevel intercepts ServerLoadCampaign for DLC 15. Its successful
         // load flag is the same one the game sets for a campaign launch.
         [HarmonyPatch(typeof(SaveSlotElement),"ServerLoadCampaign")]
         static class DiyStarted
         {
-            // Only replace the browser's own DLC 15 world-map dispatch.
-            [HarmonyPriority(Priority.First)]
-            static bool Prefix(SaveSlotElement __instance,GameSession session,ref bool ___m_bTriggeredLoad)
-            {
-                var b=instance;
-                if (!b || !b.checkingSet || b.pending?.IsDiy!=true || !b.selecting ||
-                    !__instance.transform.IsChildOf(b.selecting.transform) || session.DLC!=15) return true;
-                var bundles=DiyLibrary.Bundles;
-                var kitchen=b.pending.Kitchen;
-                if (!Host || !bundles.Checking || bundles.SessionSet!=kitchen.Set || bundles.Selected!=kitchen.Set)
-                {
-                    b.Logger.LogError("[DIY] Session changed before kitchen dispatch");
-                    b.RevealPicker();
-                    return false;
-                }
-                b.StartCoroutine(bundles.Dispatch(kitchen,session,b.dispatchVariant));
-                if (T17FrontendFlow.Instance) T17FrontendFlow.Instance.HideWaitingForPlayers();
-                ___m_bTriggeredLoad=true;
-                return false;
-            }
-
             static void Postfix(SaveSlotElement __instance,bool ___m_bTriggeredLoad)
             {
                 var b=instance;

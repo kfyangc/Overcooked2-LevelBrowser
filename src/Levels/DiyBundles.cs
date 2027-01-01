@@ -24,6 +24,7 @@ namespace LevelBrowser
 
         static object Get(Type type,string name) => type.GetProperty(name).GetValue(null,null);
         static object Field(object obj,string name) => obj.GetType().GetField(name).GetValue(obj);
+        internal System.Reflection.MethodInfo WorldMap => manager.GetMethod("LoadWorldMapServer");
         internal bool Ready => (bool)Get(manager,"IsInitialized");
         internal IList Catalog => (IList)Get(manager,"levelSetInfos");
         internal object SessionSet => manager.GetField("sessionLevelSet").GetValue(null);

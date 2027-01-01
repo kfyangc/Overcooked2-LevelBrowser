@@ -47,7 +47,7 @@ $file=$getPath.Invoke($bridge,@($set,1,$false))
 $legacy=$getPath.Invoke($bridge,@($set,1,$true))
 Assert-BrowserCheck ($file.Contains($set.baseUID) -and $legacy.EndsWith('DIYLevel_SaveFile_1.save')) 'Native save path and fallback to the shared legacy slot'
 foreach ($contract in @(
-    @("$ns.DIYLevelAssetBundleManager",'get_levelSetInfos','get_IsInitialized','LoadLevelServer'),
+    @("$ns.DIYLevelAssetBundleManager",'get_levelSetInfos','get_IsInitialized','LoadWorldMapServer','LoadLevelServer'),
     @("$ns.LevelSetLoader",'Select','get_Current','Begin','get_Finished'),
     @("$ns.InfoBundle",'Load','get_Info','Dispose'),
     @('OC2DIYLevel.Networking.DIYLevelCommunication','BeginLevelSetCheck','EndLevelSetCheck','get_levelSetCheck'),
@@ -58,3 +58,13 @@ foreach ($contract in @(
         Assert-BrowserCheck ($null -ne $type.GetMethod($name)) "Native $($type.Name).$name"
     }
 }
+$module=[Mono.Cecil.ModuleDefinition]::ReadModule($path)
+try {
+    $picker=$module.GetType('OC2DIYLevel.Patch').Methods | Where-Object Name -eq 'SaveSlotElement_ServerLoadCampaign_Patch'
+    $target=$adapter.GetProperty('WorldMap',$flags).GetValue($bridge,$null)
+    $calls=@($picker.Body.Instructions | Where-Object {
+        $_.OpCode.Name -eq 'call' -and $_.Operand.Name -eq $target.Name -and
+        $_.Operand.DeclaringType.FullName -eq $target.DeclaringType.FullName
+    })
+    Assert-BrowserCheck ($calls.Count -eq 1) 'The installed DIYLevel picker calls the intercepted world map method once'
+} finally { $module.Dispose() }
