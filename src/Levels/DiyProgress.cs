@@ -13,7 +13,6 @@ namespace LevelBrowser
             internal string Path;
             internal bool Missing, Unreadable;
             internal readonly Dictionary<string,LevelScore> Scores = new Dictionary<string,LevelScore>();
-            internal Dictionary<string,SurvivalLevel> Times;
         }
 
         readonly Dictionary<string,Slot> files = new Dictionary<string,Slot>(StringComparer.OrdinalIgnoreCase);

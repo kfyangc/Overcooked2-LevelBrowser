@@ -975,7 +975,7 @@ try {
         Assert-BrowserCheck ($timeStore.GetMethod('SurvivalPath',$flags).Invoke($null,@($path)) -eq $expected) "Survival file for DIY slot $slot"
     }
     $scoped=[IO.Path]::Combine($sampleDir.FullName,'DIYLevel_Pack_uid_SaveFile_2.save')
-    Assert-BrowserCheck ($timeStore.GetMethod('SurvivalPath',$flags).Invoke($null,@($scoped)) -eq $scoped.Replace('File_2','File_Survival_2')) 'Per-set survival file retains the package identifier'
+    Assert-BrowserCheck ($timeStore.GetMethod('SurvivalPath',$flags).Invoke($null,@($scoped)) -eq [IO.Path]::Combine($sampleDir.FullName,'DIYLevel_SaveFile_Survival_2.save')) 'Per-set saves use the shared survival file for that slot'
     [IO.File]::WriteAllText($sampleSlot,'unchanged')
     $writeTime.Invoke($null,@($sampleSlot,'other','set/other',$decodeScore.Invoke($null,@('t:90')),'0.11.1'))
     foreach ($seconds in 61,125,30) {
@@ -992,13 +992,44 @@ try {
     Assert-BrowserCheck ($savedTimes['test|scene'].survivalModeTime -eq 125 -and
         $savedTimes['other'].survivalModeTime -eq 90) 'Survival progress follows slot and scene regardless of creation time'
     Assert-BrowserCheck ([IO.File]::ReadAllText($sampleSlot) -eq 'unchanged') 'DIY survival does not modify the original slot'
+    # Reproduce the effective slot selected by DIYLevel after a set gets its own save.
+    function Get-ScopedTime([string]$path,[int]$index,[string]$scene) {
+        $library=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($timeStore)
+        foreach ($name in 'slots','timeFiles') {
+            $field=$timeStore.GetField($name,$flags)
+            if ($field) { $field.SetValue($library,[Activator]::CreateInstance($field.FieldType)) }
+        }
+        $kitchenType=$timeStore.GetNestedType('Kitchen',$flags)
+        $kitchen=[Activator]::CreateInstance($kitchenType,$true)
+        $kitchenType.GetField('Scene',$flags).SetValue($kitchen,$scene)
+        $slotType=$timeStore.GetNestedType('Slot',$flags)
+        $group=[Array]::CreateInstance($slotType,3)
+        $group[$index]=[Activator]::CreateInstance($slotType,$true)
+        $slotType.GetField('Path',$flags).SetValue($group[$index],$path)
+        $timeStore.GetField('slots',$flags).GetValue($library).Add($library,$group)
+        $result=$timeStore.GetMethod('BestTime',$flags).Invoke($library,@($kitchen,$index))
+        if ($result) { return $scoreType.GetField('Seconds',$flags).GetValue($result) }
+    }
+    [string]$packSlot=Join-Path $sampleDir.FullName 'DIYLevel_Test_uid_SaveFile_0.save'
+    $packTimes=$packSlot.Replace('File_0','File_Survival_0')
+    [IO.File]::WriteAllText($packSlot,'unchanged')
+    Assert-BrowserCheck ((Get-ScopedTime $packSlot 0 'test|scene') -eq 125) 'A new set save still shows shared survival times'
+    $writeTime.Invoke($null,@($packSlot,'test|scene','set/test',$decodeScore.Invoke($null,@('t:12')),'0.12.0'))
+    Assert-BrowserCheck ((Get-ScopedTime $packSlot 0 'test|scene') -eq 125 -and
+        (Get-ScopedTime $packSlot 0 'other') -eq 90) 'Keep better shared times and other scenes'
+    [IO.File]::Delete($sampleSlot)
+    $writeTime.Invoke($null,@($sampleSlot,'test|scene','set/test',$decodeScore.Invoke($null,@('t:150')),'0.12.0'))
+    Assert-BrowserCheck ((Get-ScopedTime $packSlot 0 'test|scene') -eq 150 -and
+        $null -eq (Get-ScopedTime $scoped 2 'test|scene') -and
+        $readTimes.Invoke($null,@($sampleSlot))['test|scene'].survivalModeTime -eq 150 -and
+        ![IO.File]::Exists($packTimes) -and ![IO.File]::Exists($sampleSlot)) 'Update only the shared survival file even without a shared campaign save'
     [IO.File]::WriteAllText($timeFile,'{}')
     $rejected=$false
     try { $writeTime.Invoke($null,@($sampleSlot,'other','set/other',$decodeScore.Invoke($null,@('t:99')),'0.11.1')) }
     catch { $rejected=$true }
     Assert-BrowserCheck ($rejected -and [IO.File]::ReadAllText($timeFile) -eq '{}') 'Do not overwrite unreadable survival records'
 } finally {
-    foreach ($file in $sampleSlot,$timeFile,"$timeFile.tmp") { [IO.File]::Delete($file) }
+    foreach ($file in $sampleSlot,$timeFile,"$timeFile.tmp",$packSlot,$packTimes) { if ($file) { [IO.File]::Delete($file) } }
     $sampleDir.Delete()
 }
 foreach ($example in @('0,0','1500,4','65534,3')) {

@@ -8,8 +8,7 @@ using UnityEngine;
 
 namespace LevelBrowser
 {
-    // DIYLevel 0.11.1 serializes stars and highScore only. Keep the native
-    // survival result alongside its slot without changing the DIY save schema.
+    // All DIY sets share one survival file per slot, including on DIYLevel 0.12.
     internal sealed partial class DiyLibrary
     {
         sealed class SurvivalSave
@@ -26,21 +25,27 @@ namespace LevelBrowser
             public int survivalModeTime;
         }
 
+        readonly Dictionary<int,Dictionary<string,SurvivalLevel>> timeFiles =
+            new Dictionary<int,Dictionary<string,SurvivalLevel>>();
+
         internal LevelScore BestTime(Kitchen kitchen,int slot)
         {
-            var data=GetSlot(kitchen,slot);
-            if (data.Missing) return null;
-            if (data.Times==null)
+            if (!timeFiles.TryGetValue(slot,out var times))
             {
-                try { data.Times=ReadTimes(data.Path); }
+                try
+                {
+                    string path=Bundles?.SavePath(null,slot,false) ?? GetSlot(kitchen,slot).Path;
+                    times=ReadTimes(path);
+                }
                 catch (Exception error)
                 {
                     Debug.LogWarning("[LevelBrowser] Cannot read DIY survival times: "+error);
-                    data.Times=new Dictionary<string,SurvivalLevel>();
+                    times=new Dictionary<string,SurvivalLevel>();
                 }
+                timeFiles.Add(slot,times);
             }
             SurvivalLevel result;
-            return data.Times.TryGetValue(kitchen.Scene,out result)?LevelScore.TimeRecord(result.survivalModeTime):null;
+            return times.TryGetValue(kitchen.Scene,out result)?LevelScore.TimeRecord(result.survivalModeTime):null;
         }
 
         static string SurvivalPath(string path)
@@ -49,7 +54,7 @@ namespace LevelBrowser
             for(int slot=0;slot<3;slot++)
                 if (name.StartsWith("DIYLevel_",StringComparison.OrdinalIgnoreCase) &&
                     name.EndsWith("_SaveFile_"+slot+".save",StringComparison.OrdinalIgnoreCase))
-                    return Path.Combine(Path.GetDirectoryName(path),name.Substring(0,name.LastIndexOf('_')+1)+"Survival_"+slot+".save");
+                    return Path.Combine(Path.GetDirectoryName(path),"DIYLevel_SaveFile_Survival_"+slot+".save");
             throw new ArgumentException("Unexpected DIY save filename: "+name);
         }
 
@@ -74,7 +79,7 @@ namespace LevelBrowser
 
         internal static void SaveTime(string path,string scene,string name,LevelScore result,string version)
         {
-            if (result==null||result.Seconds<=0||string.IsNullOrEmpty(scene)||!File.Exists(path)) return;
+            if (result==null||result.Seconds<=0||string.IsNullOrEmpty(scene)) return;
             var best=ReadTimes(path);
             SurvivalLevel previous;
             best.TryGetValue(scene,out previous);
@@ -91,6 +96,7 @@ namespace LevelBrowser
             var writer=new JsonWriter { PrettyPrint=true,IndentValue=4 };
             JsonMapper.ToJson(data,writer);
             string file=SurvivalPath(path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
             File.WriteAllText(file+".tmp",writer.ToString());
             if (File.Exists(file)) File.Replace(file+".tmp",file,null);
             else File.Move(file+".tmp",file);
@@ -131,7 +137,7 @@ namespace LevelBrowser
                     EnsureStaticBindings();
                     var set=Bundles?.SessionSet;
                     if (Bundles!=null && set==null) return;
-                    string path=Bundles?.SavePath(set,session.SaveSlot,true) ?? Slots.FileAddress(15,session.SaveSlot);
+                    string path=Bundles?.SavePath(null,session.SaveSlot,false) ?? Slots.FileAddress(15,session.SaveSlot);
                     string scene=variants[0].SceneName;
                     SaveTime(path,scene,SurvivalName(set,scene),
                         LevelScore.TimeRecord(score.iSurvivalModeTime),plugin.Metadata.Version.ToString());
