@@ -8,7 +8,7 @@ Browse the campaign, DLC and custom kitchens in *Overcooked! 2*, compare progres
 
 - *Overcooked! 2* on Steam for Windows with **BepInEx 5**.
 - For custom levels only, install [OC2DIYLevel](https://github.com/gua248/Overcooked2-LevelEditor) and the level sets you want to play.
-- DIYLevel 0.12.0 and later use the native catalog and multiplayer set check. DIYLevelFastInit is optional on older versions. A dash in the FastInit row means it is unnecessary.
+- From DIYLevel 0.12.0, LevelBrowser uses native set checks and reads visible covers in the background. Older versions use the original DIYLevel catalog and screenshots. DIYLevelFastInit is no longer required.
 
 **Disable OC2DIYLevel-ExperienceOptimization (体验优化) before installing LevelBrowser.** Both plugins change how the game selects and synchronizes modes. BepInEx skips LevelBrowser if it detects the other plugin.
 
@@ -30,7 +30,7 @@ Browse the campaign, DLC and custom kitchens in *Overcooked! 2*, compare progres
 
 To uninstall, close the game and remove `LevelBrowser.dll`. To roll back, restore the previous DLL. Keep your configuration and DIY survival files if you want to retain favorites, pinned sets and personal bests.
 
-If you use DIYLevelFastInit with DIYLevel before 0.12.0, update both plugins and let the catalog finish loading once before updating your maps. LevelBrowser migrates matching favorites, pins and random pool choices to stable set IDs. Unmatched entries stay in your configuration. If you already updated a map, loading the old version once can restore the link. A kitchen whose internal scene name changed needs to be favorited again.
+Let the catalog finish loading once before updating your maps. LevelBrowser migrates matching favorites, pins and random pool choices to stable set IDs. Unmatched entries stay in your configuration. If you already updated a map, loading the old version once can restore the link. A kitchen whose internal scene name changed needs to be favorited again.
 
 ## Controls
 
@@ -84,7 +84,7 @@ Use the same LevelBrowser version for shared browsing, recommendations and indep
 - **DIY collections** follow the host's displayed order, including search results and read-only orange pins. Missing packs keep their positions as team-only cards. Free browsing restores your own catalog and pins.
 - **Hosts** can review suggestions under **Favorites & picks → Team picks**. Each guest can suggest a level every two seconds. The lobby keeps up to 40 distinct levels and groups teammates’ votes for the same level.
 - **DIY compatibility** is checked for the selected kitchen. A known missing level or an ongoing catalog sync blocks launch. All local packs stay visible even when a teammate has not reported their catalog. Packs available only to teammates appear at the end for reference. If versions differ, confirm again within five seconds to proceed. LevelBrowser shares catalog details and scores for viewed levels through Steam, without transferring level files or complete saves.
-- **DIY version checks** use scene names to distinguish maps that share a template ID. If an older FastInit build reports only a version ID, LevelBrowser can match that ID against the installed map. Older LevelBrowser builds may combine several maps into one report and lose the link between scenes and versions. Update LevelBrowser on both the host and guests if this causes a version warning.
+- **DIY version checks** use scene names to distinguish maps that share a template ID. If an older catalog reports only a version ID, LevelBrowser can match that ID against the installed map. Older LevelBrowser builds may combine several maps into one report and lose the link between scenes and versions. Update LevelBrowser on both the host and guests if this causes a version warning.
 - **Players without LevelBrowser** use the game's save selection. Their current scores appear only after the game synchronizes them. Mixed lobbies retain the world map. Solo and fully modded sessions can skip it after a regular round once saving is confirmed.
 
 ## Configuration

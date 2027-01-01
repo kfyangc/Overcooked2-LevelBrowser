@@ -5,7 +5,6 @@ using System.Reflection;
 using BepInEx.Bootstrap;
 using HarmonyLib;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace LevelBrowser
 {
@@ -19,7 +18,8 @@ namespace LevelBrowser
         {
             internal object Info, Set;
             internal string BundlePath;
-            internal List<Kitchen> Siblings;
+            internal string CoverKey;
+            internal bool NoCover, NativeCover;
             internal string Name, OtherName, Scene, Key, VersionKey;
             internal Sprite Image;
             internal LevelScore[] Results;
@@ -78,15 +78,13 @@ namespace LevelBrowser
 
         internal readonly List<Collection> Sets = new List<Collection>();
         internal static DiyBundles Bundles { get; private set; }
-        readonly MethodInfo select, preview;
-        readonly FieldInfo boundImage, boundKey;
+        readonly MethodInfo select;
         object[] snapshot = new object[0];
         bool? lastChinese;
 
         static FieldInfo cachedCatalogField;
         static IList Catalog => Bundles != null ? Bundles.Catalog : cachedCatalogField?.GetValue(null) as IList;
         static PropertyInfo cachedInitializedProp;
-        static FieldInfo cachedFastInitLoadingField, cachedFastInitPreparingField;
         static bool staticBindingsLookedUp;
         static object[] cachedSnapshotRefs = new object[0];
         static DiyCatalogSnapshot cachedLocalSnapshot;
@@ -118,12 +116,6 @@ namespace LevelBrowser
                 cachedCatalogField = AccessTools.Field(manager, "levelSetInfos");
                 cachedInitializedProp = AccessTools.Property(manager, "IsInitialized");
             }
-            var fastInit = AccessTools.TypeByName("DIYLevelFastInit.FastInitPlugin");
-            if (fastInit != null)
-            {
-                cachedFastInitLoadingField = AccessTools.Field(fastInit, "Loading");
-                cachedFastInitPreparingField = AccessTools.Field(fastInit, "InfoFilesPreparing");
-            }
         }
 
         internal static void ResetSnapshotCache()
@@ -139,10 +131,6 @@ namespace LevelBrowser
             if (Bundles != null) return !Bundles.Ready;
             if (cachedCatalogField == null) return true;
             if (cachedInitializedProp != null && !(bool)cachedInitializedProp.GetValue(null, null)) return true;
-            if (cachedFastInitLoadingField != null && cachedFastInitLoadingField.GetValue(null) is bool loading && loading)
-                return true;
-            if (cachedFastInitPreparingField != null && cachedFastInitPreparingField.GetValue(null) is bool preparing && preparing)
-                return true;
             return false;
         }
 
@@ -195,14 +183,6 @@ namespace LevelBrowser
             var plugin = Chainloader.PluginInfos["dev.gua.overcooked.diylevel"].Instance;
             var assembly = plugin.GetType().Assembly;
             select = AccessTools.Method(assembly.GetType("OC2DIYLevel.DIYLevelEntryUI", true), "OnLevelSelected");
-            var fast = AccessTools.TypeByName("DIYLevelFastInit.OnDemandResources");
-            if (fast != null)
-            {
-                preview = AccessTools.Method(fast, "PreviewPrefix");
-                var cache = fast.Assembly.GetType("DIYLevelFastInit.ThumbnailCache", true);
-                boundImage = AccessTools.Field(cache, "_image");
-                boundKey = AccessTools.Field(cache, "_boundKey");
-            }
         }
 
         internal bool Refresh()
@@ -228,10 +208,11 @@ namespace LevelBrowser
                 if (Bundles != null && group != null)
                 {
                     string path = System.IO.Path.Combine((string)Property(raw[i], "Key"), Text(set, "infoBundleName"));
+                    string stamp = path+"|"+Field(set,"infoBundleSize")+"|"+Field(set,"infoBundleLastWriteTime")+"|";
                     foreach (var kitchen in group.Items)
                     {
                         kitchen.BundlePath = path;
-                        kitchen.Siblings = group.Items;
+                        kitchen.CoverKey = stamp+kitchen.Scene;
                     }
                 }
                 if (group != null) Sets.Add(group);
@@ -281,12 +262,14 @@ namespace LevelBrowser
             return group.Items.Count == 0 ? null : group;
         }
 
-        internal bool Request(Image target, Kitchen kitchen)
+        internal static void Request(Kitchen kitchen)
         {
-            if (Bundles != null) return Bundles.Request(target, kitchen);
-            kitchen.Image = Field(kitchen.Info, "screenshot") as Sprite;
-            if (kitchen.Image || preview == null) return false;
-            return !(bool)preview.Invoke(null, new object[] { target, kitchen.Info });
+            if (Bundles!=null) Bundles.Request(kitchen);
+            else if (!kitchen.Image && !kitchen.NoCover)
+            {
+                kitchen.Image=Field(kitchen.Info,"screenshot") as Sprite;
+                kitchen.NoCover=!kitchen.Image;
+            }
         }
 
         internal int Stars(Kitchen kitchen, int slot) => LocalResults(kitchen)[slot]?.Stars ?? 0;
@@ -296,14 +279,6 @@ namespace LevelBrowser
             if (group.Items.Count == 0) return -1;
             if (group.Completed >= 0) return group.Completed;
             return group.Completed = group.Items.FindAll(k => Array.Exists(LocalResults(k), v => v != null)).Count;
-        }
-
-        internal bool Answered(Image target) => target.sprite ||
-            (Bundles != null ? !Bundles.Reading : ReferenceEquals(boundImage.GetValue(null), target) && boundKey.GetValue(null) != null);
-
-        internal void Cancel(Image target)
-        {
-            if (preview != null && target) preview.Invoke(null, new object[] { target, null });
         }
 
         internal void Launch(Kitchen item, FrontendRootMenu root, Harmony hooks)

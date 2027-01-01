@@ -150,7 +150,7 @@ namespace LevelBrowser
                     if (hostList) peer.NextListReply=now+.25f;
                     else if (team) peer.NextTeamReply=now+.25f;
                     else peer.NextCatalogReply=now+1f;
-                    SendDocument(id,doc==localCatalog?CatalogReply(RemotePrereqVersions(id)?[DiyLibrary.FastInitRow]):doc.Packet);
+                    SendDocument(id,doc.Packet);
                     continue;
                 }
                 if ((team||hostList)&&id!=owner) continue;

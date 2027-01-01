@@ -43,9 +43,6 @@ namespace LevelBrowser
 
         public override int GetHashCode() => Key.GetHashCode();
 
-        internal string WireKey(bool useVersionUid) =>
-            useVersionUid&&!string.IsNullOrEmpty(VersionUid)?VersionUid:Key;
-
         internal bool MatchesKey(string key) => Key==key||(!string.IsNullOrEmpty(VersionUid)&&VersionUid==key);
 
         // Names can distinguish siblings of the same template. Never match unrelated IDs by name.
@@ -88,7 +85,7 @@ namespace LevelBrowser
         internal readonly bool Loading;
         internal readonly List<DiyCatalogEntry> Entries=new List<DiyCatalogEntry>();
         readonly Dictionary<string,List<DiyCatalogEntry>> byKey=new Dictionary<string,List<DiyCatalogEntry>>(StringComparer.Ordinal);
-        internal readonly string Payload,VersionPayload;
+        internal readonly string Payload;
 
         internal DiyCatalogSnapshot(bool loading, IEnumerable<DiyCatalogEntry> entries)
         {
@@ -104,9 +101,7 @@ namespace LevelBrowser
             }
             // Send one row per installed set. Flattening by baseUID loses the scene/version pairing.
             rows.Sort((a,b)=>string.CompareOrdinal(a.Identity.Key,b.Identity.Key));
-            Payload=EncodeEntries(rows,false);
-            if (rows.Exists(e=>!string.IsNullOrEmpty(e.Identity.VersionUid)))
-                VersionPayload=EncodeEntries(rows,true);
+            Payload=EncodeEntries(rows);
             foreach (var row in rows) Index(row);
         }
 
@@ -204,7 +199,7 @@ namespace LevelBrowser
             return sb.ToString();
         }
 
-        static string EncodeEntries(List<DiyCatalogEntry> entries,bool useVersionUid)
+        static string EncodeEntries(List<DiyCatalogEntry> entries)
         {
             if (entries.Count == 0) return "";
             var sb = new StringBuilder();
@@ -212,7 +207,7 @@ namespace LevelBrowser
             {
                 var e = entries[i];
                 if (i > 0) sb.Append('\n');
-                sb.Append(Escape(e.Identity.WireKey(useVersionUid))).Append('\t')
+                sb.Append(Escape(e.Identity.Key)).Append('\t')
                   .Append(Escape(e.Identity.ChineseName)).Append('\t')
                   .Append(Escape(e.Identity.EnglishName)).Append('\t')
                   .Append(Escape(e.Identity.Author)).Append('\t');

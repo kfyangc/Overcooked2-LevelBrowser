@@ -182,7 +182,7 @@ try {
         ($clearDiySearch -contains 'DeactivateInputField')) 'Leaving DIY clears the search field and cached filter queries'
     Assert-BrowserCheck (($versionTableInit.Operand -contains 'BepInEx') -and
         ($versionTableInit.Operand -notcontains 'FastInit') -and
-        (@($versionTableInit.Operand.Name | Where-Object { $_ -eq 'Get' }).Count -ge 6)) 'Version table uses localized names except BepInEx'
+        (@($versionTableInit.Operand.Name | Where-Object { $_ -eq 'Get' }).Count -ge 5)) 'Version table uses localized names except BepInEx'
     $diyRebind=($panel.Methods | Where-Object Name -eq 'RebuildDiy').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($rebind -contains 'get_FocusedSource') -and ($diyRebind -contains 'get_FocusedSource') -and
         (@($createGroups.Operand.Name | Where-Object { $_ -eq 'OnButtonSelect' }).Count -ge 2)) 'Preview sources and packs without forcing selection into the grid'
@@ -290,7 +290,7 @@ try {
     $endCall = $started.Body.Instructions | Where-Object { $_.Operand.Name -eq 'EndPicker' }
     $dispatchOps = ($diyModesType.Methods | Where-Object Name -eq 'PrepareDispatch').Body.Instructions.Operand.Name
     Assert-BrowserCheck ($endCall.Previous.OpCode.Name -eq 'ldc.i4.1' -and ($endOps -contains 'PickerClosed') -and
-        ($dispatchOps -contains 'Take')) 'Successful DIY picker hands off to the actual game dispatch, including delayed FastInit loads'
+        ($dispatchOps -contains 'Take')) 'Successful DIY picker hands off to the actual game dispatch, including delayed kitchen loads'
     $installCalls = ($diyModesType.Methods | Where-Object Name -eq 'Install').Body.Instructions |
         Where-Object { $_.Operand -is [Mono.Cecil.MethodReference] -and $_.Operand.Name -eq 'Install' -and $_.Operand.DeclaringType.FullName -eq 'LevelBrowser.DiyModeSync' }
     Assert-BrowserCheck ([bool]$installCalls) 'DiyModes.Install calls the built-in round sync installer'
@@ -865,7 +865,7 @@ $modeFor = $launchType.GetMethod('ModeFor',$flags)
 Assert-BrowserCheck ($modeFor.Invoke($first,@('scene')) -eq [GameModes.Kind]::Survival -and
     $modeFor.Invoke($first,@('other')) -eq [GameModes.Kind]::Campaign) 'DIY mode is scoped to the requested scene'
 $dispatchType=$plugin.GetType('LevelBrowser.DiyDispatch')
-Assert-BrowserCheck ($null -ne $dispatchType) 'FastInit dispatch must retain the requested mode after picker completion'
+Assert-BrowserCheck ($null -ne $dispatchType) 'DIY dispatch must retain the requested mode after picker completion'
 $dispatch=[Activator]::CreateInstance($dispatchType,$true)
 $begin=$dispatchType.GetMethod('Begin',$flags)
 $finish=$dispatchType.GetMethod('PickerClosed',$flags)
@@ -875,7 +875,7 @@ foreach ($kind in @([GameModes.Kind]::Practice,[GameModes.Kind]::Survival)) {
     foreach ($delayed in @($false,$true)) {
         $begin.Invoke($dispatch,@($req))
         if ($delayed) { $finish.Invoke($dispatch,@($true)) }
-        Assert-BrowserCheck ($take.Invoke($dispatch,@('s_test_level')) -eq $kind) "DIY $kind reaches dispatch with FastInit delay=$delayed"
+        Assert-BrowserCheck ($take.Invoke($dispatch,@('s_test_level')) -eq $kind) "DIY $kind reaches dispatch with config delay=$delayed"
         if (!$delayed) { $finish.Invoke($dispatch,@($true)) }
         Assert-BrowserCheck ($take.Invoke($dispatch,@('s_test_level')) -eq [GameModes.Kind]::Campaign) 'Native reentry cannot reuse a consumed mode'
     }
@@ -1244,9 +1244,9 @@ Assert-BrowserCheck ($total.Invoke($testLibrary,@($null,0)) -eq 12 -and
     $total.Invoke($testLibrary,@($sets[0],0)) -eq 8) 'Library and collection totals count each installed scene once'
 Assert-BrowserCheck ($total.Invoke($testLibrary,@($null,1)) -eq 3 -and
     $total.Invoke($testLibrary,@($sets[1],2)) -eq 0) 'DIY star totals follow the active slot including empty saves'
-Assert-BrowserCheck ($getWord.Invoke($null,@(8,[Enum]::Parse($wordType,'ModFastInit'))) -eq '快速载入') 'Chinese version table uses a localized FastInit label'
+Assert-BrowserCheck (!([Enum]::GetNames($wordType) -contains 'ModFastInit')) 'Retired plugin has no version table row'
 Assert-BrowserCheck (($view.Operand.Name -contains 'StarTotal') -and ($header -contains 'hostDiyStars')) 'Share the host star total even when guest catalogs differ'
-Assert-BrowserCheck ($browserRow -eq 5) 'Mod version table has 6 rows without Experience Optimization'
+Assert-BrowserCheck ($browserRow -eq 5) 'Keep six wire fields for older browsers'
 Assert-BrowserCheck (!([Enum]::GetNames($wordType) -contains 'ModExperience') -and
     !([Enum]::GetNames($wordType) -contains 'ModesRequireExperience')) 'Experience Optimization labels removed from language enum'
 $encVer = $diy.GetMethod('EncodeLocalVersions',$flags)
@@ -1304,7 +1304,6 @@ $pUnrep = $resolve.Invoke($null,@($null,$id1,$null))
 function Test-CatalogMatching {
     $browserType=$plugin.GetType('LevelBrowser.Browser',$true)
     $room=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($browserType)
-    $reply=$browserType.GetMethod('CatalogReply',$flags)
     function New-MapEntry([string]$name,[string]$baseId,[string]$versionId,[string]$version,[string[]]$scenes) {
         $identity=[Activator]::CreateInstance($idType,$flags,$null,@($name,$name,'Chef',$baseId,$versionId),$null)
         $entry=[Activator]::CreateInstance($entryType,$flags,$null,@($identity),$null)
@@ -1312,7 +1311,7 @@ function Test-CatalogMatching {
         $entryType.GetField('Scenes',$flags).GetValue($entry).UnionWith($scenes)
         return $entry
     }
-    function Send-Catalog($records,[string]$recipientFastInit='1.10.3') {
+    function Send-Catalog($records) {
         $list=[Activator]::CreateInstance($entryList.GetType())
         foreach($record in $records) { $list.Add($record) }
         $local=[Activator]::CreateInstance($snapType,$flags,$null,@($false,$list),$null)
@@ -1323,9 +1322,7 @@ function Test-CatalogMatching {
         [void]$doc.GetMethod('Set',$flags).Invoke($tx,@([char]'C',$data))
         [void]$doc.GetMethod('Observe',$flags).Invoke($rx,@($doc.GetField('Token',$flags).GetValue($tx),[single]0))
         $browserType.GetField('localCatalog',$flags).SetValue($room,$tx)
-        $alt=$snapType.GetField('VersionPayload',$flags).GetValue($local)
-        $browserType.GetField('versionCatalogPacket',$flags).SetValue($room,$doc.GetMethod('Encode',$flags).Invoke($tx,@($alt)))
-        $bytes=$reply.Invoke($room,@($recipientFastInit))
+        $bytes=$doc.GetField('Packet',$flags).GetValue($tx)
         $wire=$doc.GetMethod('Read',$flags).Invoke($rx,@($bytes,$bytes.Length))
         if(!$wire){throw 'Catalog did not survive the room document round trip'}
         return $snapType.GetMethod('Decode',$flags).Invoke($null,@($false,$wire))
@@ -1375,16 +1372,6 @@ function Test-CatalogMatching {
     Assert-BrowserCheck ((Get-MapStatus $incomplete $kx $null) -eq 'MissingKitchen 1.15.0' -and
         (Get-MapStatus $incomplete $kx 's_kx1') -eq 'Loaded 1.15.0' -and
         (Get-MapStatus $incomplete $kx 's_kx2') -eq 'MissingKitchen') 'Shared base IDs preserve full-set checks and allow only installed scenes'
-    $oldReply=Send-Catalog @($grand,$kx) '1.10.2'
-    Assert-BrowserCheck ((Get-MapStatus $oldReply $oldKx 's_kx1') -eq 'Loaded 1.15.0' -and
-        (Get-MapStatus $together $oldKx 's_kx1') -eq 'Missing') 'Legacy catalog reply uses the version UID only for the older recipient'
-    $normalPacket=$reply.Invoke($room,@('1.10.3'))
-    $oldPacket=$reply.Invoke($room,@('1.10.2'))
-    Assert-BrowserCheck (![object]::ReferenceEquals($normalPacket,$oldPacket) -and
-        [object]::ReferenceEquals($normalPacket,$reply.Invoke($room,@('1.11.0'))) -and
-        [object]::ReferenceEquals($normalPacket,$reply.Invoke($room,@($null))) -and
-        [object]::ReferenceEquals($oldPacket,$reply.Invoke($room,@('1.9.9'))) -and
-        [object]::ReferenceEquals($normalPacket,$reply.Invoke($room,@('1.10.3')))) 'Mixed catalog recipients keep independent replies'
     Assert-BrowserCheck ((Get-MapStatus (Send-Catalog @($grand,$oldKx)) $kx 's_kx1') -eq 'Loaded 1.15.0') 'A template sibling cannot mask an exact legacy UID in a partially cached catalog'
 
     $set=New-MapSet $kx

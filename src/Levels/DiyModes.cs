@@ -155,7 +155,7 @@ namespace LevelBrowser
                  options.visibility == OnlineMultiplayerSessionVisibility.eClosed);
         }
 
-        // FastInit may supply only lightweight metadata. When the full config
+        // The catalog may supply only lightweight metadata. When the full config
         // isn't loaded yet, PrepareDispatch checks the real kitchen at dispatch.
         internal static bool AllowsVariants(object info, int players)
         {

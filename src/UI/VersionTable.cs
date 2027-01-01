@@ -10,14 +10,14 @@ namespace LevelBrowser
         sealed partial class NativePanel
         {
             GameObject versionTable;
-            readonly PanelGraphic[] versionRowHeaders = new PanelGraphic[BrowserRow + 2];
-            readonly T17Text[] versionRowTexts = new T17Text[BrowserRow + 2];
-            readonly PanelGraphic[,] versionTiles = new PanelGraphic[4, BrowserRow + 2];
-            readonly T17Text[,] versionLabels = new T17Text[4, BrowserRow + 2];
+            readonly PanelGraphic[] versionRowHeaders = new PanelGraphic[BrowserRow + 1];
+            readonly T17Text[] versionRowTexts = new T17Text[BrowserRow + 1];
+            readonly PanelGraphic[,] versionTiles = new PanelGraphic[4, BrowserRow + 1];
+            readonly T17Text[,] versionLabels = new T17Text[4, BrowserRow + 1];
             string[] localVersions;
             int versionColumns;
 
-            const float VersionRowStep = 52, VersionRowHeight = 48;
+            const float VersionRowStep = 61, VersionRowHeight = 56;
 
             void CreateVersionTable(Transform parent)
             {
@@ -31,7 +31,6 @@ namespace LevelBrowser
                     "BepInEx",
                     Words.Get(Word.ModDiyLevel),
                     Words.Get(Word.ModRuntime),
-                    Words.Get(Word.ModFastInit),
                     Words.Get(Word.ModDisconnectFix),
                     Words.Get(Word.ModLevelBrowser)
                 };
@@ -77,7 +76,7 @@ namespace LevelBrowser
                     versionColumns = columns;
                     float width = 282f / columns;
                     for (int col = 0; col < 4; col++)
-                    for (int row = 0; row <= BrowserRow + 1; row++)
+                    for (int row = 0; row <= BrowserRow; row++)
                     {
                         var cell = versionTiles[col, row];
                         cell.gameObject.SetActive(col < columns);
@@ -90,13 +89,13 @@ namespace LevelBrowser
                 {
                     bool local = count == 0 || users._items[col] != null && users._items[col].IsLocal;
                     var values = local ? localVersions : reports[col] ?? new string[BrowserRow + 1];
-                    for (int row = 0; row <= BrowserRow; row++)
+                    for (int row = 0; row < BrowserRow; row++)
                     {
-                        string value = values[row];
-                        if (row==FastInitRow && value=="" && UsesNativeBundles(values[1])) value="—";
+                        int index = row < ReservedRow ? row : row + 1;
+                        string value = values[index];
                         bool known = value != null, missing = value == "";
-                        bool comparable = known && !missing && value!="—" && !string.IsNullOrEmpty(localVersions[row]);
-                        bool different = comparable && value != localVersions[row];
+                        bool comparable = known && !missing && !string.IsNullOrEmpty(localVersions[index]);
+                        bool different = comparable && value != localVersions[index];
                         Color color = missing ? Rgb(0xffdfe0) : different ? Rgb(0xffebbe) :
                             comparable ? Rgb(0xc5f3e6) : Rgb(0xdceaf2);
                         versionTiles[col, row + 1].Fill(color, color);

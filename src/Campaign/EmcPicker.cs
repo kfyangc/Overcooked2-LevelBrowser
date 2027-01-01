@@ -4,8 +4,7 @@ using HarmonyLib;
 
 namespace LevelBrowser
 {
-    // Keep the DIYLevel entry point and all its other patches (including
-    // FastInit's failure gate). Only the two EMC picker prefixes opt out
+    // Keep the legacy DIYLevel entry point. Only the two EMC picker prefixes opt out
     // while this thread dispatches the browser's selected scene.
     internal static class EmcPicker
     {

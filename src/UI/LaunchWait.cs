@@ -12,7 +12,7 @@ namespace LevelBrowser
             internal bool HasLaunchWait => launchWait && waitCaption;
 
             // The native picker owns input. Keep the visual outside its hidden
-            // CanvasGroup, including FastInit's deferred scene preparation.
+            // CanvasGroup, including DIYLevel's deferred scene preparation.
             internal void ShowLaunchWait(Level level,bool waiting=false)
             {
                 if (waiting && waitCaption) Label(waitCaption,Words.Get(Word.WaitingForSaves));

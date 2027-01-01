@@ -8,15 +8,13 @@ namespace LevelBrowser
 {
     public sealed partial class Browser
     {
-        string sentCatalogSignature,sentVersionCatalog;
-        byte[] versionCatalogPacket;
+        string sentCatalogSignature;
         float nextCatalogSyncAt;
         static readonly DiyCatalogSnapshot WaitingCatalog=new DiyCatalogSnapshot(true,null);
 
         void ResetDiyCatalogSync()
         {
-            sentCatalogSignature=sentVersionCatalog=null;
-            versionCatalogPacket=null;
+            sentCatalogSignature=null;
             nextCatalogSyncAt=0;
             transferPeers.Clear();
             localCatalog.Token=localTeam.Token=null;
@@ -31,7 +29,7 @@ namespace LevelBrowser
             nextCatalogSyncAt=now+1f;
             var snapshot=DiyLibrary.Installed?DiyLibrary.CaptureLocalSnapshot():new DiyCatalogSnapshot(false,null);
             string signature=snapshot.Loading?null:snapshot.Payload;
-            if (localCatalog.Token!=null&&signature==sentCatalogSignature&&snapshot.VersionPayload==sentVersionCatalog) return;
+            if (localCatalog.Token!=null&&signature==sentCatalogSignature) return;
             if (snapshot.Loading)
             {
                 localCatalog.Token="L";
@@ -40,26 +38,6 @@ namespace LevelBrowser
             }
             else Advertise(localCatalog,'C',snapshot.Payload);
             sentCatalogSignature=signature;
-            sentVersionCatalog=snapshot.VersionPayload;
-            versionCatalogPacket=localCatalog.Encode(sentVersionCatalog);
-        }
-
-        // Before FastInit 1.10.3 the cached LevelSetInfoSO only carried uid, not baseUID.
-        internal static bool NeedsVersionUid(string fastInit)
-        {
-            if (string.IsNullOrEmpty(fastInit)) return false;
-            var parts=fastInit.Split('.');
-            int major,minor,patch=0;
-            if (parts.Length<2||!int.TryParse(parts[0],out major)||!int.TryParse(parts[1],out minor)||
-                (parts.Length>2&&!int.TryParse(parts[2],out patch))) return false;
-            return major==1&&(minor<10||minor==10&&patch<3);
-        }
-
-        byte[] CatalogReply(string fastInit)
-        {
-            if (versionCatalogPacket!=null&&NeedsVersionUid(fastInit))
-                return versionCatalogPacket;
-            return localCatalog.Packet;
         }
 
         // The cursor and save request are shared by the room. Use an alias only if a

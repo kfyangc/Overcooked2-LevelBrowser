@@ -160,7 +160,7 @@ namespace LevelBrowser
                     checkCatalogAt=Time.unscaledTime+1;
                     if ((active||browser.HasDiyFavorites)&&browser.RefreshDiyCatalog())
                     {
-                        if (active) { CancelPreview(); retryAt.Clear(); browser.RefreshFavorites(); }
+                        if (active) { CancelPreview(); browser.RefreshFavorites(); }
                         else UpdateFavoriteCount();
                     }
                 }

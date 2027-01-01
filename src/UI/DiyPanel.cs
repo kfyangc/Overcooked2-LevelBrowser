@@ -48,10 +48,6 @@ namespace LevelBrowser
                 summary.alignment=TextAnchor.MiddleLeft;
                 CreateDiySearch(board);
                 CreateVersionTable(heading.transform.parent);
-                var receiver=new GameObject("ThumbnailReceiver",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));
-                receiver.transform.SetParent(board,false);
-                loader=receiver.GetComponent<Image>();
-                loader.enabled=false;
                 DisplayDiy(false);
             }
 
@@ -592,31 +588,11 @@ namespace LevelBrowser
                 diyBlock=report.Blocked?report.Status:null;
             }
 
-            Image loader;
-            Kitchen loading;
-            float deadline;
-            readonly Dictionary<Kitchen,float> retryAt=new Dictionary<Kitchen,float>();
+            internal void CancelPreview() => Bundles?.CancelReads();
 
-            internal void CancelPreview()
-            {
-                if (loading!=null&&loader) library.Cancel(loader);
-                loading=null;
-            }
-
-            // FastInit has one asynchronous image binding. Serialize requests
-            // and never retain ownership of sprites evicted by its LRU cache.
             void RefreshPictures()
             {
-                float now=Time.unscaledTime;
-                if (loading!=null)
-                {
-                    if (library.Answered(loader)||now>=deadline)
-                    {
-                        if (loader.sprite) loading.Image=loader.sprite;
-                        if (!loading.Image) retryAt[loading]=now+10;
-                        CancelPreview();
-                    }
-                }
+                Bundles?.Pump();
                 int selected=Diy?diyIndex:browser.index;
                 int count=Diy?diyCards.Count:bound.Count;
                 int first=Mathf.Max(0,Mathf.FloorToInt(kitchens.m_ContentParent.anchoredPosition.y/Pitch))*Columns;
@@ -627,12 +603,7 @@ namespace LevelBrowser
                     var item=Diy?diyCards[n].item:bound[n].Kitchen;
                     if (item==null) continue;
                     var photo=Diy?diyCards[n].photo:cards[n].photo;
-                    float retry;
-                    if (!item.Image&&loading==null&&(!retryAt.TryGetValue(item,out retry)||retry<=now))
-                    {
-                        if (library.Request(loader,item)) { loading=item; deadline=now+3; }
-                        else if (!item.Image) retryAt[item]=now+10;
-                    }
+                    Request(item);
                     photo.Photo(item.Image);
                     photo.Fill(item.Image?Color.white:Deep,item.Image?Color.white:Ink);
                 }
@@ -647,7 +618,7 @@ namespace LevelBrowser
                 {
                     openedSet=null;
                     dirtyGrid=true;
-                    retryAt.Clear();
+                    CancelPreview();
                     UpdateFavoriteCount();
                 }
                 if (openedSet==null&&(dirtyGrid||now>=nextCheck)) UpdateLibrary();

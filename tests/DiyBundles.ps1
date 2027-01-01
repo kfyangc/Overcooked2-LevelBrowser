@@ -2,11 +2,23 @@ param($Plugin,$GameDir)
 $ErrorActionPreference='Stop'
 $flags=[Reflection.BindingFlags]'NonPublic,Public,Instance,Static'
 $diy=$Plugin.GetType('LevelBrowser.DiyLibrary',$true)
-$native=$diy.GetMethod('UsesNativeBundles',$flags)
-foreach ($version in '0.10.0','0.11.1','0.12.0','0.13.1','1.0.0') {
-    Assert-BrowserCheck ($native.Invoke($null,@($version)) -eq ([version]$version -ge [version]'0.12')) "FastInit display for DIYLevel $version"
-}
+$reader=$Plugin.GetType('LevelBrowser.DirectCoverReader',$true).GetMethod('ReadCover',$flags)
+$bad=$reader.Invoke($null,@($Plugin.Location,'test_scene',$null))
+Assert-BrowserCheck ($bad.GetType().GetField('Status',$flags).GetValue($bad).ToString() -eq 'Fallback') 'Non-UnityFS files fall back to the native preview'
 if ($Plugin.GetReferencedAssemblies().Name -match 'DIYLevel') { throw 'Hard dependency on DIYLevel or FastInit' }
+$block=$Plugin.GetType('LevelBrowser.DirectCoverReader+BlockReader',$true).GetMethod('DecodeLz4Into',$flags)
+$literal=[byte[]]@(0x40,1,2,3,4)
+$decoded=[byte[]]::new(4)
+$block.Invoke($null,@($literal,5,$decoded,4))
+Assert-BrowserCheck (($decoded -join ',') -eq '1,2,3,4') 'Read literal LZ4 cover table'
+$repeat=[byte[]]@(0x20,1,2,2,0)
+$decoded=[byte[]]::new(6)
+$block.Invoke($null,@($repeat,5,$decoded,6))
+Assert-BrowserCheck (($decoded -join ',') -eq '1,2,1,2,1,2') 'Decode overlapping LZ4 matches'
+$badOffset=$false
+try { $block.Invoke($null,@([byte[]]@(0,0,0),3,$decoded,6)) }
+catch { $badOffset=$_.Exception.GetBaseException() -is [IO.IOException] }
+Assert-BrowserCheck $badOffset 'Reject a zero LZ4 offset'
 $path=Join-Path $GameDir 'BepInEx/plugins/OC2DIYLevel/OC2DIYLevel.dll'
 if (!(Test-Path -LiteralPath $path)) { return }
 $assembly=[Reflection.Assembly]::LoadFrom($path)

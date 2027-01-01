@@ -52,8 +52,7 @@ namespace LevelBrowser
             => !diy && !reload && storage==loadedStorage && slot==loadedSlot;
     }
 
-    // Stock DIYLevel dispatches inside ServerLoadCampaign. FastInit resumes it
-    // later, after the picker has already reported a successful launch.
+    // Keep the requested mode until the native kitchen config is ready.
     internal sealed class DiyDispatch
     {
         LaunchRequest pending;
