@@ -124,6 +124,42 @@ try {
     }
     $report=$check.Invoke($browser,@($group,0,'s_browser_test'))
     Assert-BrowserCheck (!$report.GetType().GetField('Blocked',$flags).GetValue($report)) 'Valid native set remains available locally'
+
+    # A legacy host supplies no set until the kitchen loads. The native picker
+    # reports NotExist for every slot, including ones with local progress.
+    $browserType=$browser.GetType()
+    $planField=$browserType.GetField('plan',$flags)
+    $plan=[Activator]::CreateInstance($planField.FieldType,$true)
+    $planField.SetValue($browser,$plan)
+    $guestAuto=$browserType.GetField('guestAuto',$flags)
+    $verify=$browserType.GetMethod('SlotUnchanged',$flags)
+    $approve=$plan.GetType().GetMethod('ApproveDiy',$flags)
+    $approve.Invoke($plan,@(1,'setA',$false))
+    Assert-BrowserCheck (!$verify.Invoke($browser,@(15,1,$true,$true))) 'Missing set cannot authorize a host launch'
+    $guestAuto.SetValue($browser,$true)
+    Assert-BrowserCheck ($verify.Invoke($browser,@(15,1,$true,$true))) 'Legacy host guest submits the approved slot even for an existing save'
+    Assert-BrowserCheck (!$verify.Invoke($browser,@(15,0,$true,$true))) 'No automatic substitution of a different DIY slot'
+    Assert-BrowserCheck (!$verify.Invoke($browser,@(15,1,$false,$true))) 'Only the native no-preview placeholder can defer loading'
+    foreach ($slot in 0..2) {
+        Assert-BrowserCheck ($verify.Invoke($browser,@(15,$slot,$true,$false))) "Legacy host guest can manually choose slot $slot"
+    }
+    Assert-BrowserCheck (!$verify.Invoke($browser,@(15,-1,$true,$false))) 'Do not treat no-save as a deferred DIY slot'
+    $plan.GetType().GetMethod('Leave',$flags).Invoke($plan,@())
+    Assert-BrowserCheck (!$verify.Invoke($browser,@(15,1,$true,$true))) 'Remembered slot without consent cannot be submitted to a legacy host'
+    $selected=$manager.GetField('selectedLevelSet',$flags)
+    $previousSet=$selected.GetValue($null)
+    try {
+        $selected.SetValue($null,$set)
+        $target=$adapter.GetMethod('SavePath',$flags).Invoke($bridge,@($set,1))
+        $source=$adapter.GetMethod('ReadPath',$flags).Invoke($bridge,@($set,1))
+        $empty=![IO.File]::Exists($source)
+        $approve.Invoke($plan,@(1,$target,$empty))
+        Assert-BrowserCheck ($verify.Invoke($browser,@(15,1,$empty,$true))) 'Known set accepts an unchanged file'
+        $approve.Invoke($plan,@(1,$target,(!$empty)))
+        Assert-BrowserCheck (!$verify.Invoke($browser,@(15,1,(!$empty),$true))) 'Known set still checks disk even for a confirmed guest slot'
+    } finally {
+        $selected.SetValue($null,$previousSet)
+    }
 } finally {
     $bundles.SetValue($null,$previous,$null)
 }

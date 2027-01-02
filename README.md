@@ -76,6 +76,8 @@ Each player chooses a DIY slot number once per lobby. Choosing slot 1 in set A a
 
 DIYLevel 0.12.0 uses a separate save for each set and slot. LevelBrowser follows its fallback to the shared save if the set file is absent. The star total counts each scene once per save file.
 
+When the host runs DIYLevel earlier than 0.12, guests on 0.12 can reuse their confirmed DIY slot number. If the native picker shows “No preview”, guests can still choose a slot manually. DIYLevel loads the save for that set when the kitchen opens.
+
 On all supported versions, LevelBrowser stores the best survival time per scene across all sets in `DIYLevel_SaveFile_Survival_0.save` through `DIYLevel_SaveFile_Survival_2.save`. These correspond to slots 1–3. Include them when backing up or moving your saves.
 
 ## Multiplayer

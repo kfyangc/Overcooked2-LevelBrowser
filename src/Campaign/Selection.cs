@@ -282,8 +282,15 @@ namespace LevelBrowser
             {
                 var bundles=DiyLibrary.Bundles;
                 if (dlc==15 && bundles!=null)
-                    return bundles.Selected!=null && (!automatic||plan.MatchesDiy(slot,bundles.SavePath(bundles.Selected,slot),empty))
-                        && Slots.FileMissing(bundles.ReadPath(bundles.Selected,slot))==empty;
+                {
+                    var set=bundles.Selected;
+                    // With a legacy host, DIYLevel reports NotExist for all three
+                    // slots and loads the chosen number when the kitchen arrives.
+                    if (set==null)
+                        return guestAuto && empty && slot>=0 && slot<3 && (!automatic||plan.MatchesDiySlot(slot));
+                    return (!automatic||plan.MatchesDiy(slot,bundles.SavePath(set,slot),empty))
+                        && Slots.FileMissing(bundles.ReadPath(set,slot))==empty;
+                }
                 return (!automatic||plan.Matches(dlc,slot,empty)) && Slots.FileMissing(Slots.FileAddress(dlc,slot))==empty;
             }
             catch (System.Exception error)
@@ -359,8 +366,11 @@ namespace LevelBrowser
                 if (picker&&(b.IsBrowserPicker(picker)||(!Host&&b.guestSelection&&picker==b.guestDialog)))
                 {
                     var bundles=DiyLibrary.Bundles;
-                    if (__instance.DLC==15&&bundles?.Selected!=null)
-                        b.plan.ApproveDiy(__instance.Slot,bundles.SavePath(bundles.Selected,__instance.Slot),false);
+                    if (__instance.DLC==15&&bundles!=null)
+                    {
+                        var set=bundles.Selected;
+                        b.plan.ApproveDiy(__instance.Slot,set==null?null:bundles.SavePath(set,__instance.Slot),false);
+                    }
                     else b.plan.Loaded(__instance.DLC,__instance.Slot);
                 }
             }

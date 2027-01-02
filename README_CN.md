@@ -102,6 +102,8 @@
 
 DIYLevel 0.12.0 按关卡集和槽位分别保存进度。缺少对应文件时，速选与 DIYLevel 一样回退到旧公共存档。
 
+房主使用低于 0.12 的 DIYLevel 时，0.12 客机仍可沿用已确认的 DIY 档号。原生选档窗口若显示「无预览」，也可以手动选档。进入关卡时，DIYLevel 才会读取对应关卡集的存档。
+
 DIYLevel 0.12.0 和旧版都不保存生存时间。LevelBrowser 按场景名记录最佳生存时间，所有关卡集共用 `DIYLevel_SaveFile_Survival_0.save`、`DIYLevel_SaveFile_Survival_1.save` 和 `DIYLevel_SaveFile_Survival_2.save`，对应界面中的存档 1 至 3。备份时请一并保留。
 
 生存存档沿用 DIYLevel 的 UTF-8 双层 JSON。外层保存 DIYLevel 版本 `version`、单关 JSON 字符串数组 `levelDataJson` 和最近结算的场景名 `lastLevelEntered`。每条记录包含 `sceneName`、`levelName` 和最佳生存秒数 `survivalModeTime`。按档号和场景名匹配。备份或重置进度时，请一并处理同档号的生存文件。

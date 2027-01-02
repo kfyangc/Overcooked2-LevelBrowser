@@ -943,6 +943,13 @@ Assert-BrowserCheck (Invoke-SavePlan ReadyDiy @(1,'A2',$false,$true)) 'An empty 
 Assert-BrowserCheck (!(Invoke-SavePlan MatchesDiy @(0,'A',$false))) 'Old slot cannot be submitted'
 Invoke-SavePlan Leave @()
 Assert-BrowserCheck (!(Invoke-SavePlan ReadyDiy @(1,'A2',$false,$true))) 'Leaving clears DIY confirmations'
+Invoke-SavePlan ApproveDiy @(2,$null,$false)
+Assert-BrowserCheck (Invoke-SavePlan MatchesDiySlot @(2)) 'Native selection without a set confirms the shared number'
+Assert-BrowserCheck (!(Invoke-SavePlan MatchesDiy @(2,'A3',$false))) 'Deferred selection does not invent a file state'
+Assert-BrowserCheck (Invoke-SavePlan ReadyDiy @(2,'A3',$true,$true)) 'Deferred slot carries over to an empty set'
+Assert-BrowserCheck (Invoke-SavePlan ReadyDiy @(2,'B3',$false,$true)) 'Deferred slot carries over to a populated set'
+Invoke-SavePlan Select @(15,1)
+Assert-BrowserCheck (!(Invoke-SavePlan MatchesDiySlot @(1))) 'Changing the shared number clears deferred consent'
 $parse=$plugin.GetType('LevelBrowser.Browser').GetMethod('ReadPlan',$flags)
 $sceneToken=$plugin.GetType('LevelBrowser.Browser').GetMethod('SceneToken',$flags)
 $encoded=$sceneToken.Invoke($null,@('kit:chen|1,2'))

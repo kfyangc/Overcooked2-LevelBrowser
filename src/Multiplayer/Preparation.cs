@@ -13,6 +13,7 @@ namespace LevelBrowser
         readonly Dictionary<int,int> slots=new Dictionary<int,int>();
         readonly Dictionary<int,bool> approvals=new Dictionary<int,bool>();
         // 0.12 shares the chosen number, but each set has its own file state.
+        bool diyConfirmed;
         readonly Dictionary<string,bool> diyEmpty=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);
 
         internal int Get(int dlc,int fallback)
@@ -30,7 +31,7 @@ namespace LevelBrowser
             if (!slots.TryGetValue(dlc,out before)||before!=slot)
             {
                 approvals.Remove(dlc);
-                if (dlc==15) diyEmpty.Clear();
+                if (dlc==15) ClearDiy();
             }
             slots[dlc]=slot;
         }
@@ -51,24 +52,34 @@ namespace LevelBrowser
         internal void ApproveDiy(int slot,string path,bool empty)
         {
             Select(15,slot);
-            diyEmpty[path]=empty;
+            diyConfirmed=true;
+            // A guest of a legacy host only knows the slot number at this point.
+            if (path!=null) diyEmpty[path]=empty;
         }
+
+        internal bool MatchesDiySlot(int slot) => diyConfirmed && slots[15]==slot;
 
         internal bool ReadyDiy(int slot,string path,bool empty,bool readable)
         {
-            if (!readable||diyEmpty.Count==0||slots[15]!=slot) return false;
+            if (!readable||!MatchesDiySlot(slot)) return false;
             if (diyEmpty.TryGetValue(path,out var expected)) return expected==empty;
             diyEmpty[path]=empty;
             return true;
         }
 
         internal bool MatchesDiy(int slot,string path,bool empty) =>
-            diyEmpty.TryGetValue(path,out var expected)&&slots[15]==slot&&expected==empty;
+            MatchesDiySlot(slot)&&diyEmpty.TryGetValue(path,out var expected)&&expected==empty;
+
+        void ClearDiy()
+        {
+            diyConfirmed=false;
+            diyEmpty.Clear();
+        }
 
         internal void Leave()
         {
             approvals.Clear();
-            diyEmpty.Clear();
+            ClearDiy();
         }
         internal bool TryGet(int dlc,out int slot) => slots.TryGetValue(dlc,out slot);
     }
