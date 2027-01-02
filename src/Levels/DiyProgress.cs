@@ -17,6 +17,14 @@ namespace LevelBrowser
 
         readonly Dictionary<string,Slot> files = new Dictionary<string,Slot>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<object,Slot[]> slots = new Dictionary<object,Slot[]>();
+        readonly Dictionary<object,string[]> saveTargets = new Dictionary<object,string[]>();
+
+        // The read path may fall back to the same legacy file for several sets.
+        internal string SaveTarget(Kitchen item,int index)
+        {
+            if (!saveTargets.TryGetValue(item.Set,out var paths)) saveTargets[item.Set]=paths=new string[3];
+            return paths[index]??(paths[index]=Bundles.SavePath(item.Set,index));
+        }
 
         Slot GetSlot(Kitchen item,int index)
         {

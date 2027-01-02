@@ -276,14 +276,15 @@ namespace LevelBrowser
                 : guestAuto && dialog==guestDialog);
         }
 
-        bool SlotUnchanged(int dlc,int slot,bool empty)
+        bool SlotUnchanged(int dlc,int slot,bool empty,bool automatic)
         {
             try
             {
                 var bundles=DiyLibrary.Bundles;
                 if (dlc==15 && bundles!=null)
-                    return bundles.Selected!=null && Slots.FileMissing(bundles.ReadPath(bundles.Selected,slot))==empty;
-                return Slots.FileMissing(Slots.FileAddress(dlc,slot))==empty;
+                    return bundles.Selected!=null && (!automatic||plan.MatchesDiy(slot,bundles.SavePath(bundles.Selected,slot),empty))
+                        && Slots.FileMissing(bundles.ReadPath(bundles.Selected,slot))==empty;
+                return (!automatic||plan.Matches(dlc,slot,empty)) && Slots.FileMissing(Slots.FileAddress(dlc,slot))==empty;
             }
             catch (System.Exception error)
             {
@@ -305,8 +306,7 @@ namespace LevelBrowser
                 var picker=__instance.GetComponentInParent<SelectSaveDialog>();
                 if (!picker||!b.IsBrowserPicker(picker)) return true;
                 int id=__instance.DLC,slot=__instance.Slot;
-                if (___m_slotState==SaveLoadResult.NotExist&&(!b.masked||b.plan.Matches(id,slot,true))&&
-                    b.SlotUnchanged(id,slot,true)) return true;
+                if (___m_slotState==SaveLoadResult.NotExist&&b.SlotUnchanged(id,slot,true,b.masked)) return true;
                 b.Logger.LogWarning("[Picker] Refused creation after the selected slot changed.");
                 b.RevealPicker();
                 b.panelError=Words.Get(Word.ErrorSaveChanged);
@@ -329,8 +329,7 @@ namespace LevelBrowser
                 if (element.Slot!=slot || element.DLC!=picker.DLC) continue;
                 var state=(SaveLoadResult?)AccessTools.Field(typeof(SaveSlotElement),"m_slotState").GetValue(element);
                 if ((state==SaveLoadResult.Exists||state==SaveLoadResult.NotExist)&&
-                    plan.Matches(picker.DLC,slot,state==SaveLoadResult.NotExist)&&
-                    SlotUnchanged(picker.DLC,slot,state==SaveLoadResult.NotExist))
+                    SlotUnchanged(picker.DLC,slot,state==SaveLoadResult.NotExist,true))
                 {
                     if (picker.CachedEventSystem) picker.CachedEventSystem.SetSelectedGameObject(element.gameObject);
                     // SaveSlotElement.Update and CleanUp must own the same iterator.
@@ -358,7 +357,12 @@ namespace LevelBrowser
                 if (!b||!__instance.SaveGameReady||__instance.Slot<0||__instance.Slot>=3) return;
                 var picker=__instance.GetComponentInParent<SelectSaveDialog>();
                 if (picker&&(b.IsBrowserPicker(picker)||(!Host&&b.guestSelection&&picker==b.guestDialog)))
-                    b.plan.Loaded(__instance.DLC,__instance.Slot);
+                {
+                    var bundles=DiyLibrary.Bundles;
+                    if (__instance.DLC==15&&bundles?.Selected!=null)
+                        b.plan.ApproveDiy(__instance.Slot,bundles.SavePath(bundles.Selected,__instance.Slot),false);
+                    else b.plan.Loaded(__instance.DLC,__instance.Slot);
+                }
             }
         }
 

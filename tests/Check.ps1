@@ -927,6 +927,22 @@ Assert-BrowserCheck (!(Invoke-SavePlan Matches @(-1,0,$false))) 'Switching back 
 Invoke-SavePlan Leave @()
 Assert-BrowserCheck (!(Invoke-SavePlan Matches @(15,2,$false))) 'Leaving lobby clears consent'
 Assert-BrowserCheck ((Invoke-SavePlan Get @(15,0)) -eq 2) 'Leaving lobby remembers slot'
+Assert-BrowserCheck (!(Invoke-SavePlan ReadyDiy @(2,'A',$false,$true))) 'Remembering a number alone does not confirm a DIY save'
+Invoke-SavePlan ApproveDiy @(0,'A',$false)
+Assert-BrowserCheck (!(Invoke-SavePlan MatchesDiy @(0,'B',$false))) 'Native picker requires a preview for the selected set'
+Assert-BrowserCheck (Invoke-SavePlan ReadyDiy @(0,'B',$true,$true)) 'A filled slot carries over to an empty slot in another set'
+Assert-BrowserCheck (Invoke-SavePlan MatchesDiy @(0,'B',$true)) 'The new set can create its own save'
+Assert-BrowserCheck (!(Invoke-SavePlan MatchesDiy @(0,'B',$false))) 'A file appearing after preview stops auto-selection'
+Assert-BrowserCheck (!(Invoke-SavePlan ReadyDiy @(0,'A',$true,$true))) 'Switching back detects a disappeared file'
+Assert-BrowserCheck (!(Invoke-SavePlan ReadyDiy @(0,'C',$false,$false))) 'An unreadable save cannot inherit confirmation'
+Invoke-SavePlan ApproveDiy @(0,'B',$false)
+Assert-BrowserCheck (Invoke-SavePlan MatchesDiy @(0,'B',$false)) 'A newly loaded DIY save is reusable'
+Invoke-SavePlan ApproveDiy @(1,'B2',$true)
+Assert-BrowserCheck ((Invoke-SavePlan Get @(15,0)) -eq 1) 'Changing the DIY number updates all sets'
+Assert-BrowserCheck (Invoke-SavePlan ReadyDiy @(1,'A2',$false,$true)) 'An empty slot carries over to a filled slot in another set'
+Assert-BrowserCheck (!(Invoke-SavePlan MatchesDiy @(0,'A',$false))) 'Old slot cannot be submitted'
+Invoke-SavePlan Leave @()
+Assert-BrowserCheck (!(Invoke-SavePlan ReadyDiy @(1,'A2',$false,$true))) 'Leaving clears DIY confirmations'
 $parse=$plugin.GetType('LevelBrowser.Browser').GetMethod('ReadPlan',$flags)
 $sceneToken=$plugin.GetType('LevelBrowser.Browser').GetMethod('SceneToken',$flags)
 $encoded=$sceneToken.Invoke($null,@('kit:chen|1,2'))

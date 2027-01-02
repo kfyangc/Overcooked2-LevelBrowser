@@ -12,6 +12,8 @@ namespace LevelBrowser
     {
         readonly Dictionary<int,int> slots=new Dictionary<int,int>();
         readonly Dictionary<int,bool> approvals=new Dictionary<int,bool>();
+        // 0.12 shares the chosen number, but each set has its own file state.
+        readonly Dictionary<string,bool> diyEmpty=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);
 
         internal int Get(int dlc,int fallback)
         {
@@ -25,7 +27,11 @@ namespace LevelBrowser
         {
             if (slot<0||slot>=3) throw new ArgumentOutOfRangeException("slot");
             int before;
-            if (!slots.TryGetValue(dlc,out before)||before!=slot) approvals.Remove(dlc);
+            if (!slots.TryGetValue(dlc,out before)||before!=slot)
+            {
+                approvals.Remove(dlc);
+                if (dlc==15) diyEmpty.Clear();
+            }
             slots[dlc]=slot;
         }
 
@@ -42,7 +48,28 @@ namespace LevelBrowser
                 slots.TryGetValue(dlc,out selected)&&selected==slot;
         }
         internal void Loaded(int dlc,int slot) => Approve(dlc,slot,false);
-        internal void Leave() => approvals.Clear();
+        internal void ApproveDiy(int slot,string path,bool empty)
+        {
+            Select(15,slot);
+            diyEmpty[path]=empty;
+        }
+
+        internal bool ReadyDiy(int slot,string path,bool empty,bool readable)
+        {
+            if (!readable||diyEmpty.Count==0||slots[15]!=slot) return false;
+            if (diyEmpty.TryGetValue(path,out var expected)) return expected==empty;
+            diyEmpty[path]=empty;
+            return true;
+        }
+
+        internal bool MatchesDiy(int slot,string path,bool empty) =>
+            diyEmpty.TryGetValue(path,out var expected)&&slots[15]==slot&&expected==empty;
+
+        internal void Leave()
+        {
+            approvals.Clear();
+            diyEmpty.Clear();
+        }
         internal bool TryGet(int dlc,out int slot) => slots.TryGetValue(dlc,out slot);
     }
 
@@ -73,7 +100,10 @@ namespace LevelBrowser
             int id=l.StorageId, slot=LocalSlot(id);
             // A pending picker must not acknowledge a new host request using
             // the previously confirmed slot while the guest is deciding.
-            return panel?.ChangingChef!=true&&panel?.ChoosingSlot!=true&&plan.Matches(id,slot,Empty(l,slot));
+            if (panel?.ChangingChef==true||panel?.ChoosingSlot==true) return false;
+            if (l.IsDiy&&DiyLibrary.Bundles!=null)
+                return plan.ReadyDiy(slot,diyCatalog.SaveTarget(l.Kitchen,slot),Empty(l,slot),Readable(l,slot));
+            return plan.Matches(id,slot,Empty(l,slot));
         }
         bool Approve(int slot)
         {
@@ -81,7 +111,9 @@ namespace LevelBrowser
             if (l==null||!visible||preparing||mapLaunching||slot<0||slot>=3) return false;
             int dlc=l.StorageId;
             if (!Readable(l,slot)) return false;
-            plan.Approve(dlc,slot,Empty(l,slot));
+            if (l.IsDiy&&DiyLibrary.Bundles!=null)
+                plan.ApproveDiy(slot,diyCatalog.SaveTarget(l.Kitchen,slot),Empty(l,slot));
+            else plan.Approve(dlc,slot,Empty(l,slot));
             revision++;
             pollAfter=0;
             return true;

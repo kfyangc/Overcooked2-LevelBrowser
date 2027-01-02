@@ -72,6 +72,8 @@ The host chooses Normal, Practice or Survival. Unsupported DIY kitchens use Norm
 
 All supported versions use each set’s `metadata.json`. LevelBrowser rebuilds missing or stale metadata from the `info` bundle in the background. Read-only sets can still use in-memory data.
 
+Each player chooses a DIY slot number once per lobby. Choosing slot 1 in set A also selects slot 1 in set B, even when that slot is empty. Changing the number applies to all DIY sets.
+
 DIYLevel 0.12.0 uses a separate save for each set and slot. LevelBrowser follows its fallback to the shared save if the set file is absent. The star total counts each scene once per save file.
 
 On all supported versions, LevelBrowser stores the best survival time per scene across all sets in `DIYLevel_SaveFile_Survival_0.save` through `DIYLevel_SaveFile_Survival_2.save`. These correspond to slots 1–3. Include them when backing up or moving your saves.

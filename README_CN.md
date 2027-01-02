@@ -98,7 +98,9 @@
 
 各版本共用关卡集目录下的 `metadata.json`。文件缺失、损坏或与 `info` 资源包不匹配时，速选会在后台重建。目录不可写时仍可使用内存中的关卡信息。
 
-DIYLevel 0.12.0 按关卡集和槽位读取存档。缺少对应文件时，速选与 DIYLevel 一样回退到旧公共存档。
+同一房间内，每位玩家选一次 DIY 档位即可。比如在 A 关卡集选择 1 号档，切换到 B 时会自动使用 B 的 1 号档，即使它是空档也无需重选。手动换档后，其他 DIY 关卡集也沿用新档号。
+
+DIYLevel 0.12.0 按关卡集和槽位分别保存进度。缺少对应文件时，速选与 DIYLevel 一样回退到旧公共存档。
 
 DIYLevel 0.12.0 和旧版都不保存生存时间。LevelBrowser 按场景名记录最佳生存时间，所有关卡集共用 `DIYLevel_SaveFile_Survival_0.save`、`DIYLevel_SaveFile_Survival_1.save` 和 `DIYLevel_SaveFile_Survival_2.save`，对应界面中的存档 1 至 3。备份时请一并保留。
 
