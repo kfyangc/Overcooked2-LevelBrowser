@@ -22,7 +22,7 @@ namespace LevelBrowser
             string warning;
             bool dirtyGrid;
             bool resetMedals;
-            T17Text summary;
+            T17Text summary, diyLoading;
             GameObject diyBar;
             readonly List<DiyCard> diyCards=new List<DiyCard>();
             readonly List<Collection> displayed=new List<Collection>();
@@ -46,6 +46,7 @@ namespace LevelBrowser
                 var t=diyBar.transform;
                 summary=TextAt(t,10,0,SearchX-Left-30,55,25);
                 summary.alignment=TextAnchor.MiddleLeft;
+                diyLoading=TextAt(board,Left,WallTop+(WallHeight-60)/2,GridWidth,60,32);
                 CreateDiySearch(board);
                 CreateVersionTable(heading.transform.parent);
                 DisplayDiy(false);
@@ -127,6 +128,7 @@ namespace LevelBrowser
                 searchAt=float.PositiveInfinity;
                 Diy=value;
                 diyBar.SetActive(value);
+                diyLoading.gameObject.SetActive(false);
                 search.gameObject.SetActive(value);
                 searchButton.gameObject.SetActive(value);
                 ButtonOf(clearSearch).SetActive(value);
@@ -431,6 +433,9 @@ namespace LevelBrowser
                 Label(searchCaption,search.text.Length==0?searchHint.text:search.text);
                 var items=stack?null:openedSet.Search(kitchenQuery);
                 int count=stack?displayed.Count:items.Count;
+                bool loading=stack&&count==0&&library.Loading;
+                diyLoading.gameObject.SetActive(loading);
+                if (loading) Label(diyLoading,Words.Get(Word.WaitingForDiyLevel));
                 if (!stack)
                 {
                     string amount=kitchenQuery.Length==0?Words.Levels(count,true):
@@ -496,8 +501,8 @@ namespace LevelBrowser
                 if (count==0)
                 {
                     Label(heading,"DIY");
-                    bool hidden=!browser.watching&&libraryQuery.Length==0&&browser.visibility.Hidden.Count>0;
-                    Label(note,Words.Get(!stack?Word.NoMatchingLevels:library.Sets.Count==0?Word.WaitingForDiyLevel:
+                    bool hidden=!browser.watching&&library.Sets.Count>0&&libraryQuery.Length==0&&browser.visibility.Hidden.Count>0;
+                    Label(note,loading?"":Words.Get(!stack?Word.NoMatchingLevels:
                         hidden?Word.AllLevelsHidden:Word.NoMatchingCollections));
                     if (!stack) foreach(var tile in tiles) tile.gameObject.SetActive(false);
                     if (stack) Label(summary,"");

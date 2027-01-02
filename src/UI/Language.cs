@@ -296,7 +296,7 @@ internal static class Words
         // NoMatchingLevels
         new[] { "No matching levels", "Aucun niveau correspondant", "Nessun livello corrispondente", "Keine passenden Level", "No hay niveles coincidentes", "Подходящих уровней нет", "Nenhuma fase correspondente", "Brak pasujących poziomów", "没有匹配的关卡", "一致するステージがありません", "일치하는 스테이지가 없습니다", "沒有符合的關卡" },
         // WaitingForDiyLevel
-        new[] { "Waiting for DIYLevel", "En attente de DIYLevel", "In attesa di DIYLevel", "Warte auf DIYLevel", "Esperando a DIYLevel", "Ожидание DIYLevel", "Aguardando DIYLevel", "Oczekiwanie na DIYLevel", "等待 DIYLevel 加载关卡集", "DIYLevel の読み込み待機中", "DIYLevel 로딩 대기 중", "等待 DIYLevel 載入關卡集" },
+        new[] { "DIYLevel is preparing levels. Please wait…", "DIYLevel prépare les niveaux. Veuillez patienter…", "DIYLevel sta preparando i livelli. Attendi…", "DIYLevel bereitet die Level vor. Bitte warten…", "DIYLevel está preparando los niveles. Espera un momento…", "DIYLevel готовит уровни. Подождите…", "O DIYLevel está preparando as fases. Aguarde…", "DIYLevel przygotowuje poziomy. Poczekaj…", "DIYLevel 正在准备关卡，请稍候…", "DIYLevel がステージを準備しています。お待ちください…", "DIYLevel에서 스테이지를 준비 중입니다. 잠시만 기다려 주세요…", "DIYLevel 正在準備關卡，請稍候…" },
         // NoMatchingCollections
         new[] { "No matching collections", "Aucune collection correspondante", "Nessuna raccolta corrispondente", "Keine passenden Sammlungen", "No hay colecciones coincidentes", "Подходящих наборов нет", "Nenhuma coleção correspondente", "Brak pasujących pakietów", "没有匹配的关卡集", "一致するコレクションがありません", "일치하는 컬렉션이 없습니다", "沒有符合的關卡集" },
         // Collections

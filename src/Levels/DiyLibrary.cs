@@ -81,6 +81,7 @@ namespace LevelBrowser
         internal static DiyBundles Bundles { get; private set; }
         readonly MethodInfo select;
         CatalogBatch snapshot;
+        internal bool Loading => snapshot==null;
         bool? lastChinese;
 
         static FieldInfo cachedCatalogField;
