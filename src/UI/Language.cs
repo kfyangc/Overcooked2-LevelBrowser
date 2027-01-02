@@ -93,6 +93,7 @@ internal enum Word
     CheckVersion,
     Unknown,
     NotReady,
+    LocalOnly,
     ErrorSaveChanged,
     ErrorSlotUnavailable,
     ErrorSaveAckMissing,
@@ -318,6 +319,8 @@ internal static class Words
         new[] { "Unknown", "Inconnu", "Sconosciuto", "Unbekannt", "Desconocido", "Неизвестно", "Desconhecido", "Nieznane", "未确认", "未確認", "미확인", "未確認" },
         // NotReady
         new[] { "Not ready", "Pas prêt", "Non pronto", "Nicht bereit", "No listo", "Не готово", "Não pronto", "Niegotowe", "尚未就绪", "準備未完了", "준비 안 됨", "尚未就緒" },
+        // LocalOnly
+        new[] { "Local only (no UID)", "Local uniquement (sans UID)", "Solo locale (senza UID)", "Nur lokal (ohne UID)", "Solo local (sin UID)", "Только локально (нет UID)", "Só local (sem UID)", "Tylko lokalnie (brak UID)", "仅限本地（缺少有效 UID）", "ローカル限定（UID なし）", "로컬 전용 (UID 없음)", "僅限本機（缺少有效 UID）" },
         // ErrorSaveChanged
         new[] { "Save changed. Creation stopped. Cancel and select the slot again.", "La sauvegarde a changé. Création annulée. Annulez et choisissez à nouveau le slot.", "Il salvataggio è cambiato. Creazione interrotta. Annulla e seleziona di nuovo lo slot.", "Spielstand geändert. Erstellung gestoppt. Abbrechen und Slot erneut wählen.", "La partida cambió. Creación detenida. Cancela y vuelve a elegir el slot.", "Сохранение изменилось. Создание отменено. Отмените и выберите слот заново.", "O save mudou. Criação interrompida. Cancele e selecione o slot novamente.", "Zapis uległ zmianie. Tworzenie przerwane. Anuluj i wybierz zapis ponownie.", "存档已变化，已停止新建。请取消并重新选档。", "セーブが変更されたため作成を中止しました。キャンセルして選び直してください。", "저장 파일이 변경되어 생성을 중단했습니다. 취소하고 다시 선택하세요.", "存檔已變更，已停止新建。請取消並重新選檔。" },
         // ErrorSlotUnavailable

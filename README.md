@@ -8,7 +8,7 @@ Browse the campaign, DLC and custom kitchens in *Overcooked! 2*, compare progres
 
 - *Overcooked! 2* on Steam for Windows with **BepInEx 5**.
 - For custom levels only, install [OC2DIYLevel](https://github.com/gua248/Overcooked2-LevelEditor) and the level sets you want to play.
-- From DIYLevel 0.12.0, LevelBrowser uses native set checks. On all supported versions, visible covers load in the background from each set’s `info` bundle. DIYLevelFastInit is no longer required.
+- From DIYLevel 0.12.0, LevelBrowser uses native set checks. On all supported versions, visible covers load in the background from each set’s `info` bundle. DIYLevelFastInit is no longer required. DIYLevel 0.12 needs a valid set UID for multiplayer. Sets without one are available for local play.
 
 **Disable OC2DIYLevel-ExperienceOptimization (体验优化) before installing LevelBrowser.** Both plugins change how the game selects and synchronizes modes. BepInEx skips LevelBrowser if it detects the other plugin.
 

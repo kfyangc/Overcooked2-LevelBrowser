@@ -46,12 +46,25 @@ namespace LevelBrowser
         internal bool Checking => owner!=null;
         internal bool Accepted { get; private set; }
 
+        // The native check succeeds locally with no clients. Remote peers
+        // resolve a set by UID, never by a synthesized name or template ID.
+        internal static Guid ParseUid(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return Guid.Empty;
+            try { return new Guid(text); }
+            catch (FormatException) { return Guid.Empty; }
+            catch (OverflowException) { return Guid.Empty; }
+        }
+
+        internal static bool LocalOnly(object set,int remoteCount) =>
+            remoteCount>0 && ParseUid((string)Field(set,"uid"))==Guid.Empty;
+
         internal void BeginCheck(object set)
         {
             if (Check!=null) throw new InvalidOperationException("DIYLevel check already active");
             Accepted=false;
-            var uid=new Guid((string)Field(set,"uid"));
-            var baseUid=new Guid((string)Field(set,"baseUID"));
+            var uid=ParseUid((string)Field(set,"uid"));
+            var baseUid=ParseUid((string)Field(set,"baseUID"));
             Selected=set;
             owner=()=>owner=null;
             Func<bool> complete=()=>

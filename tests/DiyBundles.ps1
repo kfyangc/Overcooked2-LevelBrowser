@@ -83,9 +83,16 @@ if (!$manager) {
 }
 $adapter=$Plugin.GetType('LevelBrowser.DiyBundles',$true)
 $bridge=$adapter.GetConstructors($flags)[0].Invoke(@($manager))
+$parseUid=$adapter.GetMethod('ParseUid',$flags)
+foreach ($invalid in @($null,'','bad-uid',[guid]::Empty.ToString())) {
+    Assert-BrowserCheck ($parseUid.Invoke($null,@($invalid)) -eq [guid]::Empty) 'Missing and malformed map IDs do not throw'
+}
 $set=[Activator]::CreateInstance($assembly.GetType("$ns.LevelSetMetadata",$true))
 $set.levelSetName='BrowserTest'
+$localOnly=$adapter.GetMethod('LocalOnly',$flags)
+Assert-BrowserCheck (!$localOnly.Invoke($null,@($set,0)) -and $localOnly.Invoke($null,@($set,1))) 'An unidentified map works locally and is blocked with guests'
 $set.uid=[guid]::NewGuid().ToString()
+Assert-BrowserCheck (!$localOnly.Invoke($null,@($set,1))) 'A valid UID can be checked even when the template ID is absent'
 $set.baseUID=[guid]::NewGuid().ToString()
 $item=[Activator]::CreateInstance($assembly.GetType("$ns.LevelMetadata",$true))
 $item.sceneName='s_browser_test'

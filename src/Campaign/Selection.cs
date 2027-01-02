@@ -177,21 +177,20 @@ namespace LevelBrowser
         {
             try
             {
+                invokingDiy=level.IsDiy;
                 if (level.IsDiy)
                 {
+                    var kitchen=level.Kitchen;
+                    var mode=launch.ModeFor(kitchen.Scene);
                     diyDispatch.Begin(launch);
-                    Logger.LogInfo("[DiyModes] Requested mode="+launch.ModeFor(level.Kitchen.Scene)+" scene="+level.Kitchen.Scene);
-                    invokingDiy=true;
-                    if (!checkingSet) diyCatalog.Launch(level.Kitchen,root,hooks);
-                    else
-                    {
-                        var kitchen=level.Kitchen;
-                        bool variant=launch.ModeFor(kitchen.Scene)!=GameModes.Kind.Campaign;
+                    Logger.LogInfo("[DiyModes] Requested mode="+mode+" scene="+kitchen.Scene);
+                    if (checkingSet)
                         DiyWorldMap.Arm(hooks,DiyLibrary.Bundles.WorldMap,kitchen.Set,
-                            ()=>LaunchKitchen(kitchen,variant));
-                    }
+                            ()=>LaunchKitchen(kitchen,mode!=GameModes.Kind.Campaign));
                 }
-                if (!level.IsDiy || checkingSet)
+                // Legacy OnLevelSelected opens its own picker and runs other mods' guards.
+                if (level.IsDiy && !checkingSet) diyCatalog.Launch(level.Kitchen,root,hooks);
+                else
                 {
                     selecting=root.SearchAllForMenuOfType<SelectSaveDialog>();
                     if (selecting && selecting.name=="ClientSavePicker")

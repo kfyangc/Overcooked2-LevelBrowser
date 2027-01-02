@@ -8,7 +8,7 @@
 
 - Windows Steam 版《胡闹厨房 2》和 **BepInEx 5**。
 - 仅游玩自制关卡时需要 [OC2DIYLevel](https://github.com/gua248/Overcooked2-LevelEditor) 和对应关卡集。
-- DIYLevel 0.12.0 起使用原生目录和联机关卡集检查。速选在新旧版本中都从关卡集的 `info` 资源包后台读取可见封面，无需安装 DIYLevelFastInit。
+- DIYLevel 0.12.0 起使用原生目录和联机关卡集检查。速选在新旧版本中都从关卡集的 `info` 资源包后台读取可见封面，无需安装 DIYLevelFastInit。DIYLevel 0.12 的联机检查需要有效的关卡集 UID，缺少有效 UID 的地图仅限本地游玩。
 
 ## 安装和使用
 

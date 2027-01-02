@@ -115,6 +115,12 @@ namespace LevelBrowser
             if (remoteCount == 0)
                 return new Report { Status = Words.Get(Word.FilterLocal), Details = "1P   " + group.Version };
 
+            if (Bundles!=null && group.Items.Count>0 && DiyBundles.LocalOnly(group.Items[0].Set,remoteCount))
+            {
+                string status=Words.Get(Word.LocalOnly);
+                return new Report { Blocked=true, Warn=true, Filter=3, Status=status, Details=status };
+            }
+
             var users = ClientUserSystem.m_Users;
             int count = Math.Min(4, users.Count);
             int reported = 0, observed = 0;
@@ -164,8 +170,7 @@ namespace LevelBrowser
                 Warn = warn,
                 Details = string.Join("\n", details.ToArray()),
                 Filter = filter,
-                Status = missing ?? waiting ?? mismatch ?? (blocked ? Words.Get(Word.NotReady) :
-                    warn ? Words.Get(Word.FilterUnverified) : Words.Get(Word.FilterReady))
+                Status = missing ?? waiting ?? mismatch ?? Words.Get(warn ? Word.FilterUnverified : Word.FilterReady)
             };
         }
     }
