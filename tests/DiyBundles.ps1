@@ -83,17 +83,26 @@ if (!$manager) {
 }
 $adapter=$Plugin.GetType('LevelBrowser.DiyBundles',$true)
 $bridge=$adapter.GetConstructors($flags)[0].Invoke(@($manager))
-$parseUid=$adapter.GetMethod('ParseUid',$flags)
-foreach ($invalid in @($null,'','bad-uid',[guid]::Empty.ToString())) {
-    Assert-BrowserCheck ($parseUid.Invoke($null,@($invalid)) -eq [guid]::Empty) 'Missing and malformed map IDs do not throw'
-}
+$readIds=$adapter.GetMethod('TryReadIds',$flags)
 $set=[Activator]::CreateInstance($assembly.GetType("$ns.LevelSetMetadata",$true))
 $set.levelSetName='BrowserTest'
-$localOnly=$adapter.GetMethod('LocalOnly',$flags)
-Assert-BrowserCheck (!$localOnly.Invoke($null,@($set,0)) -and $localOnly.Invoke($null,@($set,1))) 'An unidentified map works locally and is blocked with guests'
-$set.uid=[guid]::NewGuid().ToString()
-Assert-BrowserCheck (!$localOnly.Invoke($null,@($set,1))) 'A valid UID can be checked even when the template ID is absent'
-$set.baseUID=[guid]::NewGuid().ToString()
+$base=[guid]::NewGuid()
+$id=[guid]::NewGuid()
+foreach ($key in 'uid','baseUID') {
+    foreach ($invalid in @($null,'','bad-uid')) {
+        $set.uid=$id.ToString()
+        $set.baseUID=$base.ToString()
+        $set.$key=$invalid
+        Assert-BrowserCheck (!$readIds.Invoke($null,@($set,$null,$null))) "Reject absent or malformed $key before native selection"
+    }
+}
+$set.uid=$id.ToString()
+$set.baseUID=$base.ToString()
+$pair=[object[]]@($set,$null,$null)
+Assert-BrowserCheck ($readIds.Invoke($null,$pair) -and $pair[1] -eq $id -and $pair[2] -eq $base) 'Preserve both exported IDs for the native set check'
+$check=$Plugin.GetType('LevelBrowser.Browser',$true).GetMethod('CheckDiyCollection',$flags)
+$bundles=$diy.GetProperty('Bundles',$flags)
+$previous=$bundles.GetValue($null,$null)
 $item=[Activator]::CreateInstance($assembly.GetType("$ns.LevelMetadata",$true))
 $item.sceneName='s_browser_test'
 $item.levelName='Test'
@@ -101,6 +110,23 @@ $set.levelInfos=@($null,$item)
 $group=$diy.GetMethod('ReadCollection',$flags).Invoke($null,@($set,$null,'catalog'))
 $items=$group.GetType().GetField('Items',$flags).GetValue($group)
 Assert-BrowserCheck ($items.Count -eq 1 -and $items[0].GetType().GetField('Set',$flags).GetValue($items[0]) -eq $set) 'Read plain DIY metadata and retain the owning set'
+try {
+    $bundles.SetValue($null,$bridge,$null)
+    $browser=[Runtime.Serialization.FormatterServices]::GetUninitializedObject($check.DeclaringType)
+    foreach ($key in 'uid','baseUID') {
+        $original=$set.$key
+        $set.$key=''
+        foreach ($remote in 0,1) {
+            $report=$check.Invoke($browser,@($group,$remote,'s_browser_test'))
+            Assert-BrowserCheck ($report.GetType().GetField('Blocked',$flags).GetValue($report)) "No local or multiplayer exception for missing $key with $remote guests"
+        }
+        $set.$key=$original
+    }
+    $report=$check.Invoke($browser,@($group,0,'s_browser_test'))
+    Assert-BrowserCheck (!$report.GetType().GetField('Blocked',$flags).GetValue($report)) 'Valid native set remains available locally'
+} finally {
+    $bundles.SetValue($null,$previous,$null)
+}
 $getPath=$adapter.GetMethod('SavePath',$flags)
 $file=$getPath.Invoke($bridge,@($set,1))
 $legacy=$adapter.GetMethod('ReadPath',$flags).Invoke($bridge,@($set,1))

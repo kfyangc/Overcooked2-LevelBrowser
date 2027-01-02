@@ -112,14 +112,13 @@ namespace LevelBrowser
 
         internal Report CheckDiyCollection(Collection group, int remoteCount, string scene = null)
         {
-            if (remoteCount == 0)
-                return new Report { Status = Words.Get(Word.FilterLocal), Details = "1P   " + group.Version };
-
-            if (Bundles!=null && group.Items.Count>0 && DiyBundles.LocalOnly(group.Items[0].Set,remoteCount))
+            if (Bundles!=null && group.Items.Count>0 && !DiyBundles.TryReadIds(group.Items[0].Set,out _,out _))
             {
-                string status=Words.Get(Word.LocalOnly);
+                string status=Words.Get(Word.InvalidSetId);
                 return new Report { Blocked=true, Warn=true, Filter=3, Status=status, Details=status };
             }
+            if (remoteCount == 0)
+                return new Report { Status = Words.Get(Word.FilterLocal), Details = "1P   " + group.Version };
 
             var users = ClientUserSystem.m_Users;
             int count = Math.Min(4, users.Count);
