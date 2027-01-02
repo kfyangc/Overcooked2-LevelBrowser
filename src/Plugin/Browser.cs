@@ -147,6 +147,9 @@ namespace LevelBrowser
                 if (instance.root!=__instance)
                 {
                     instance.diyCatalog=null;
+                    // Start metadata IO while the frontend is opening.
+                    try { DiyLibrary.IsCatalogLoading(); }
+                    catch (Exception error) { instance.Logger.LogWarning("[DIY] Cannot preload catalog: "+error); }
                     instance.returning=instance.returnKey!=null;
                     instance.mapSaveNotice=false;
                 }

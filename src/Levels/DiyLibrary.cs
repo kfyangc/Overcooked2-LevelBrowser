@@ -80,14 +80,14 @@ namespace LevelBrowser
         internal static readonly DiyCovers Covers = new DiyCovers();
         internal static DiyBundles Bundles { get; private set; }
         readonly MethodInfo select;
-        object[] snapshot = new object[0];
+        CatalogBatch snapshot;
         bool? lastChinese;
 
         static FieldInfo cachedCatalogField;
         static IList Catalog => Bundles != null ? Bundles.Catalog : cachedCatalogField?.GetValue(null) as IList;
         static PropertyInfo cachedInitializedProp;
         static bool staticBindingsLookedUp;
-        static object[] cachedSnapshotRefs = new object[0];
+        static CatalogBatch currentBatch;
         static DiyCatalogSnapshot cachedLocalSnapshot;
 
         internal static bool Installed => Chainloader.PluginInfos.ContainsKey("dev.gua.overcooked.diylevel");
@@ -120,62 +120,99 @@ namespace LevelBrowser
             }
         }
 
-        internal static void ResetSnapshotCache()
+        sealed class CatalogRow
         {
-            cachedSnapshotRefs = new object[0];
-            cachedLocalSnapshot = null;
+            internal object Native;
+            internal string Folder, Warning;
+            internal DiyMetadata Data;
         }
+
+        // One ordered snapshot for the lobby and the UI. The worker never
+        // dereferences Unity objects or replaces a native session object.
+        sealed class CatalogBatch
+        {
+            internal readonly CatalogRow[] Rows;
+            internal volatile bool Ready;
+
+            internal CatalogBatch(IList raw)
+            {
+                Rows=new CatalogRow[raw.Count];
+                for (int i=0;i<Rows.Length;i++)
+                    Rows[i]=new CatalogRow { Native=Property(raw[i],"Value"), Folder=(string)Property(raw[i],"Key") };
+                if (Rows.Length==0 || !System.Threading.ThreadPool.QueueUserWorkItem(Load)) Ready=true;
+            }
+
+            internal bool Matches(IList raw)
+            {
+                if (Rows.Length!=raw.Count) return false;
+                for (int i=0;i<Rows.Length;i++)
+                    if (!ReferenceEquals(Rows[i].Native,Property(raw[i],"Value")) ||
+                        Rows[i].Folder!=(string)Property(raw[i],"Key")) return false;
+                return true;
+            }
+
+            void Load(object state)
+            {
+                foreach (var row in Rows)
+                {
+                    try { row.Data=DiyMetadata.Load(row.Folder,out row.Warning); }
+                    catch (Exception error) { row.Warning=error.Message; }
+                }
+                Ready=true;
+            }
+        }
+
+        internal static void ResetSnapshotCache() => cachedLocalSnapshot=null;
 
         internal static bool IsCatalogLoading()
         {
             if (!Installed) return false;
             EnsureStaticBindings();
-            if (Bundles != null) return !Bundles.Ready;
-            if (cachedCatalogField == null) return true;
-            if (cachedInitializedProp != null && !(bool)cachedInitializedProp.GetValue(null, null)) return true;
-            return false;
+            bool ready=Bundles!=null ? Bundles.Ready : cachedCatalogField!=null &&
+                (cachedInitializedProp==null || (bool)cachedInitializedProp.GetValue(null,null));
+            var raw=ready ? Catalog : null;
+            if (raw==null)
+            {
+                currentBatch=null;
+                ResetSnapshotCache();
+                return true;
+            }
+            if (currentBatch==null || !currentBatch.Matches(raw))
+            {
+                currentBatch=new CatalogBatch(raw);
+                ResetSnapshotCache();
+            }
+            return !currentBatch.Ready;
+        }
+
+        static IEnumerable<Collection> Collections(CatalogBatch batch)
+        {
+            foreach (var row in batch.Rows)
+            {
+                if (row.Warning!=null)
+                {
+                    Debug.LogWarning("[LevelBrowser] "+row.Folder+"/metadata.json: "+row.Warning);
+                    row.Warning=null;
+                }
+                var group=ReadCollection(row.Native,row.Data,row.Folder);
+                if (group!=null) yield return group;
+            }
         }
 
         internal static DiyCatalogSnapshot CaptureLocalSnapshot()
         {
-            if (!Installed) return new DiyCatalogSnapshot(false, null);
-            EnsureStaticBindings();
-            if (IsCatalogLoading())
+            if (!Installed) return new DiyCatalogSnapshot(false,null);
+            if (IsCatalogLoading()) return new DiyCatalogSnapshot(true,null);
+            if (cachedLocalSnapshot!=null) return cachedLocalSnapshot;
+            var entries=new List<DiyCatalogEntry>();
+            foreach (var group in Collections(currentBatch))
             {
-                cachedSnapshotRefs = new object[0];
-                cachedLocalSnapshot = null;
-                return new DiyCatalogSnapshot(true, null);
-            }
-
-            var raw = Catalog;
-            int count = raw == null ? 0 : raw.Count;
-            bool same = cachedLocalSnapshot != null && count == cachedSnapshotRefs.Length;
-            var currentRefs = same ? cachedSnapshotRefs : new object[count];
-            for (int i = 0; i < count; i++)
-            {
-                var set = Property(raw[i], "Value");
-                if (same && !ReferenceEquals(set, cachedSnapshotRefs[i]))
-                {
-                    same = false;
-                    currentRefs = new object[count];
-                    Array.Copy(cachedSnapshotRefs, currentRefs, i);
-                }
-                if (!same) currentRefs[i] = set;
-            }
-            if (same) return cachedLocalSnapshot;
-
-            var entries = new List<DiyCatalogEntry>();
-            for (int i = 0; i < count; i++)
-            {
-                var group = ReadCollection(currentRefs[i]);
-                if (group == null) continue;
-                var entry = new DiyCatalogEntry(group.Identity);
+                var entry=new DiyCatalogEntry(group.Identity);
                 entry.AddVersion(group.Version);
                 foreach (var kitchen in group.Items) entry.Scenes.Add(kitchen.Scene);
                 entries.Add(entry);
             }
-            cachedSnapshotRefs = currentRefs;
-            return cachedLocalSnapshot = new DiyCatalogSnapshot(false, entries);
+            return cachedLocalSnapshot=new DiyCatalogSnapshot(false,entries);
         }
 
         internal DiyLibrary()
@@ -190,68 +227,67 @@ namespace LevelBrowser
         internal bool Refresh()
         {
             Words.Refresh();
-            var raw = Bundles != null && !Bundles.Ready ? null : Catalog;
-            int count = raw == null ? 0 : raw.Count;
-            var next = new object[count];
-            bool changed = count != snapshot.Length || lastChinese != Words.IsChinese;
-            for (int i = 0; i < count; i++)
-            {
-                next[i] = Property(raw[i], "Value");
-                changed |= i >= snapshot.Length || !ReferenceEquals(next[i], snapshot[i]);
-            }
-            if (!changed) return false;
-            lastChinese = Words.IsChinese;
+            var next=IsCatalogLoading() ? null : currentBatch;
+            if (next==snapshot && lastChinese==Words.IsChinese) return false;
+            lastChinese=Words.IsChinese;
             Sets.Clear();
             libraryTotals=null;
-            for (int i=0;i<count;i++)
-            {
-                var set = next[i];
-                var group = ReadCollection(set);
-                if (group == null) continue;
-                string folder = (string)Property(raw[i], "Key");
-                string stamp = folder+"|"+Text(set,"uid")+"|"+group.Version+"|";
-                foreach (var kitchen in group.Items)
-                {
-                    kitchen.Folder = folder;
-                    kitchen.CoverKey = stamp+kitchen.Scene;
-                }
-                Sets.Add(group);
-            }
-            snapshot = next;
+            if (next!=null) Sets.AddRange(Collections(next));
+            snapshot=next;
             return true;
         }
 
         // Both the UI and the lobby must reject the same empty or invalid kitchens.
-        static Collection ReadCollection(object set)
+        static Collection ReadCollection(object set,DiyMetadata data,string folder)
         {
             if (set == null || (set is UnityEngine.Object obj && !obj)) return null;
             var items = Field(set, "levelInfos") as Array;
             if (items == null) return null;
-            var zh = Text(set, "levelSetNameZH");
-            var en = Text(set, "levelSetName");
+            // A hot replacement may have changed the files since the plugin
+            // built its directory. Only expose kitchens the session can resolve.
+            if (data!=null)
+            {
+                if (items.Length!=data.Levels.Length) data=null;
+                else for (int i=0;i<items.Length;i++)
+                {
+                    var info=items.GetValue(i);
+                    if (info==null || Text(info,"sceneName")!=data.Levels[i].sceneName)
+                    {
+                        data=null;
+                        break;
+                    }
+                }
+            }
+            var zh = data?.levelSetNameZH ?? Text(set,"levelSetNameZH");
+            var en = data?.levelSetName ?? Text(set,"levelSetName");
             var group = new Collection
             {
                 Name = DisplayName(zh, en),
                 Chinese = zh,
                 English = en,
-                Author = Text(set, "author"),
-                Version = Text(set, "version").Trim()
+                Author = data?.author ?? Text(set,"author"),
+                Version = (data?.version ?? Text(set,"version")).Trim()
             };
-            var baseUid=AccessTools.Field(set.GetType(),"baseUID")?.GetValue(set) as string;
-            group.Identity = new DiyMapIdentity(zh, en, group.Author, baseUid, Text(set, "uid"));
+            var baseUid=data?.baseUID ?? AccessTools.Field(set.GetType(),"baseUID")?.GetValue(set) as string;
+            string uid=data?.uid ?? Text(set,"uid");
+            group.Identity = new DiyMapIdentity(zh, en, group.Author, baseUid, uid);
             if (!group.Identity.IsValid) return null;
             string identity = group.Identity.Key;
             group.PinKey = Browser.CollectionKey(identity);
-            foreach (var item in items)
+            string stamp=folder+"|"+uid+"|"+group.Version+"|"+data?.infoBundleLastWriteTime+"|";
+            for (int i=0;i<items.Length;i++)
             {
+                var item=items.GetValue(i);
+                var level=data?.Levels[i];
                 if (item == null || (item is UnityEngine.Object unityItem && !unityItem)) continue;
-                string scene = Text(item, "sceneName");
+                string scene = level?.sceneName ?? Text(item,"sceneName");
                 if (scene.Length == 0) continue;
-                string chinese = Text(item, "levelNameZH"), english = Text(item, "levelName");
+                string chinese=level?.levelNameZH ?? Text(item,"levelNameZH");
+                string english=level?.levelName ?? Text(item,"levelName");
                 string title = DisplayName(chinese, english);
                 var kitchen=new Kitchen
                 {
-                    Info = item, Set = set,
+                    Info = item, Set = set, Folder=folder, CoverKey=stamp+scene,
                     Scene = scene,
                     Name = title.Length == 0 ? scene : title,
                     OtherName = title == chinese ? english : chinese

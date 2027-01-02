@@ -27,7 +27,7 @@ namespace LevelBrowser
             float now=UnityEngine.Time.unscaledTime;
             if (now<nextCatalogSyncAt) return;
             nextCatalogSyncAt=now+1f;
-            var snapshot=DiyLibrary.Installed?DiyLibrary.CaptureLocalSnapshot():new DiyCatalogSnapshot(false,null);
+            var snapshot=DiyLibrary.CaptureLocalSnapshot();
             string signature=snapshot.Loading?null:snapshot.Payload;
             if (localCatalog.Token!=null&&signature==sentCatalogSignature) return;
             if (snapshot.Loading)

@@ -32,7 +32,28 @@ try {
     while (!$data.GetValue($reads[0]) -and $timer.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 10 }
     Assert-BrowserCheck ($reason.GetValue($data.GetValue($reads[0])) -like '*Unsupported UnityFS header*') 'Background worker reads the info file with only a folder and scene'
     $covers.GetType().GetMethod('CancelReads',$flags).Invoke($covers,@())
+    $metadata=$Plugin.GetType('LevelBrowser.DiyMetadata',$true)
+    $read=$metadata.GetMethod('Read',$flags)
+    $metadataPath=[IO.Path]::Combine($fixture.FullName,'metadata.json')
+    $sample=@{metadataVersion=1;infoBundleName='info_test';infoBundleSize=2;
+        infoBundleLastWriteTime=[IO.File]::GetLastWriteTimeUtc($info).Ticks
+        levelInfosJson=@('{"levelName":"One","sceneName":"s_first"}')}
+    function Read-CatalogFixture {
+        [IO.File]::WriteAllText($metadataPath,($sample | ConvertTo-Json -Compress))
+        $read.Invoke($null,@($metadataPath,$fixture.FullName))
+    }
+    $valid=Read-CatalogFixture
+    Assert-BrowserCheck ($metadata.GetField('Levels',$flags).GetValue($valid)[0].sceneName -eq 's_first') 'Read v1 metadata with a nested level JSON string'
+    foreach ($key in 'metadataVersion','infoBundleName','infoBundleSize','infoBundleLastWriteTime') {
+        $old=$sample[$key]
+        if ($key -eq 'infoBundleName') { $sample[$key]='info_other' } else { $sample[$key]++ }
+        Assert-BrowserCheck ($null -eq (Read-CatalogFixture)) "Reject stale metadata for $key"
+        $sample[$key]=$old
+    }
+    $sample.Remove('metadataVersion')
+    Assert-BrowserCheck ($null -eq (Read-CatalogFixture)) 'Missing metadata version must trigger regeneration'
 } finally {
+    if ($metadataPath) { [IO.File]::Delete($metadataPath) }
     foreach ($file in $info,"$info.manifest","$info.meta") { [IO.File]::Delete($file) }
     $fixture.Delete()
 }
@@ -70,7 +91,7 @@ $item=[Activator]::CreateInstance($assembly.GetType("$ns.LevelMetadata",$true))
 $item.sceneName='s_browser_test'
 $item.levelName='Test'
 $set.levelInfos=@($null,$item)
-$group=$diy.GetMethod('ReadCollection',$flags).Invoke($null,@($set))
+$group=$diy.GetMethod('ReadCollection',$flags).Invoke($null,@($set,$null,'catalog'))
 $items=$group.GetType().GetField('Items',$flags).GetValue($group)
 Assert-BrowserCheck ($items.Count -eq 1 -and $items[0].GetType().GetField('Set',$flags).GetValue($items[0]) -eq $set) 'Read plain DIY metadata and retain the owning set'
 $getPath=$adapter.GetMethod('SavePath',$flags)

@@ -30,7 +30,7 @@ namespace LevelBrowser
     /// Reads cover Sprite/Texture2D payloads directly from bounded LZ4/raw UnityFS info bundles
     /// on a background managed thread without touching Unity or BepInEx APIs.
     /// </summary>
-    internal static class DirectCoverReader
+    internal static partial class DirectCoverReader
     {
         internal const int MaxWidth = 320;
         internal const int MaxHeight = 180;
@@ -153,7 +153,6 @@ namespace LevelBrowser
             internal int Width;
             internal int Height;
             internal int Format;
-            internal int MipCount;
             internal long InlineDataRelOffset;
             internal int InlineDataLength;
             internal long StreamOffset;
@@ -493,7 +492,7 @@ namespace LevelBrowser
                 {
                     NodeInfo node = nodes[i];
                     if ((node.Flags & 4) == 0) continue;
-                    ParseSerializedFile(reader, node, nodesByName, index);
+                    ReadCovers(reader,node,nodesByName,index,ReadObjectTable(reader,node));
                 }
             }
 
@@ -569,8 +568,7 @@ namespace LevelBrowser
             }
         }
 
-        private static void ParseSerializedFile(BlockReader blockReader, NodeInfo node,
-            Dictionary<string, NodeInfo> nodesByName, SetIndex index)
+        private static Dictionary<long,ObjectEntry> ReadObjectTable(BlockReader blockReader,NodeInfo node,List<string> externals=null)
         {
             byte[] header = blockReader.ReadRange(node.Offset, 20);
             int metadataSize = Big32(header, 0);
@@ -616,8 +614,30 @@ namespace LevelBrowser
                         objects[id] = new ObjectEntry { Type = types[typeIdx], Offset = offset, Size = checked((int)objLen) };
                     }
                 }
+                if (externals!=null)
+                {
+                    int scripts=Count(reader,MaxItems);
+                    for (int i=0;i<scripts;i++)
+                    {
+                        SkipBytes(reader,4);
+                        Align(reader);
+                        SkipBytes(reader,8);
+                    }
+                    int files=Count(reader,MaxItems);
+                    for (int i=0;i<files;i++)
+                    {
+                        ReadCString(reader,4096);
+                        SkipBytes(reader,20);
+                        externals.Add(StreamNodeName(ReadCString(reader,4096)));
+                    }
+                }
             }
+            return objects;
+        }
 
+        private static void ReadCovers(BlockReader blockReader,NodeInfo node,
+            Dictionary<string,NodeInfo> nodesByName,SetIndex index,Dictionary<long,ObjectEntry> objects)
+        {
             Dictionary<long, string> scripts = new Dictionary<long, string>();
             foreach (ObjectEntry obj in objects.Values)
             {
@@ -874,11 +894,6 @@ namespace LevelBrowser
                         info.Format = reader.ReadInt32();
                         if ((fields[i].Meta & 0x4000) != 0) Align(reader);
                     }
-                    else if (name == "m_MipCount" && fields[i].Size == 4)
-                    {
-                        info.MipCount = reader.ReadInt32();
-                        if ((fields[i].Meta & 0x4000) != 0) Align(reader);
-                    }
                     else if (name == "image data" && fields[i].Type == "TypelessData")
                     {
                         int len = Count(reader, MaxRawBytes);
@@ -952,20 +967,13 @@ namespace LevelBrowser
                         bytes = checked(width * height * 4);
                         return true;
                     case FormatDxt1:
-                        if ((width & 3) != 0 || (height & 3) != 0)
-                        {
-                            error = "DXT1 dimensions not multiple of 4";
-                            return false;
-                        }
-                        bytes = checked((width / 4) * (height / 4) * 8);
-                        return true;
                     case FormatDxt5:
                         if ((width & 3) != 0 || (height & 3) != 0)
                         {
-                            error = "DXT5 dimensions not multiple of 4";
+                            error = "DXT dimensions not multiple of 4";
                             return false;
                         }
-                        bytes = checked((width / 4) * (height / 4) * 16);
+                        bytes = checked((width / 4) * (height / 4) * (format == FormatDxt1 ? 8 : 16));
                         return true;
                     default:
                         error = "unsupported texture format " + format;

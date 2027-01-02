@@ -70,7 +70,9 @@ Each device confirms its own save slot the first time it plays a campaign in a l
 
 The host chooses Normal, Practice or Survival. Unsupported DIY kitchens use Normal. Official progression stays in the game's saves. DIYLevel handles custom levels and their regular scores.
 
-DIYLevel 0.12.0 uses a separate save for each set and slot. LevelBrowser follows its fallback to the shared save if the set file is absent.
+All supported versions use each set’s `metadata.json`. LevelBrowser rebuilds missing or stale metadata from the `info` bundle in the background. Read-only sets can still use in-memory data.
+
+DIYLevel 0.12.0 uses a separate save for each set and slot. LevelBrowser follows its fallback to the shared save if the set file is absent. The star total counts each scene once per save file.
 
 On all supported versions, LevelBrowser stores the best survival time per scene across all sets in `DIYLevel_SaveFile_Survival_0.save` through `DIYLevel_SaveFile_Survival_2.save`. These correspond to slots 1–3. Include them when backing up or moving your saves.
 

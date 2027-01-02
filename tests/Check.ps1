@@ -1025,7 +1025,14 @@ try {
 } finally {
     $directoryField.SetValue($null,$previousDirectory)
     foreach ($file in $sampleSlot,$timeFile,"$timeFile.tmp",$packSlot,$packTimes) { if ($file) { [IO.File]::Delete($file) } }
-    $sampleDir.Delete()
+    # Windows can report a just-deleted file as pending while its last handle closes.
+    for ($attempt=0; ; $attempt++) {
+        try { $sampleDir.Delete(); break }
+        catch [IO.IOException] {
+            if ($attempt -ge 5) { throw }
+            Start-Sleep -Milliseconds 50
+        }
+    }
 }
 foreach ($example in @('0,0','1500,4','65534,3')) {
     $record=$decodeScore.Invoke($null,@($example))
