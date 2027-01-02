@@ -74,8 +74,8 @@ $group=$diy.GetMethod('ReadCollection',$flags).Invoke($null,@($set))
 $items=$group.GetType().GetField('Items',$flags).GetValue($group)
 Assert-BrowserCheck ($items.Count -eq 1 -and $items[0].GetType().GetField('Set',$flags).GetValue($items[0]) -eq $set) 'Read plain DIY metadata and retain the owning set'
 $getPath=$adapter.GetMethod('SavePath',$flags)
-$file=$getPath.Invoke($bridge,@($set,1,$false))
-$legacy=$getPath.Invoke($bridge,@($set,1,$true))
+$file=$getPath.Invoke($bridge,@($set,1))
+$legacy=$adapter.GetMethod('ReadPath',$flags).Invoke($bridge,@($set,1))
 Assert-BrowserCheck ($file.Contains($set.baseUID) -and $legacy.EndsWith('DIYLevel_SaveFile_1.save')) 'Native save path and fallback to the shared legacy slot'
 foreach ($contract in @(
     @("$ns.DIYLevelAssetBundleManager",'get_levelSetInfos','get_IsInitialized','LoadWorldMapServer','LoadLevelServer'),

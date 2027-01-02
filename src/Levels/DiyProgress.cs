@@ -25,7 +25,7 @@ namespace LevelBrowser
             if (group[index] != null) return group[index];
             Type manager = Bundles?.SaveManager ??
                 select.DeclaringType.Assembly.GetType("OC2DIYLevel.DIYLevelSaveManager",true);
-            string path = Bundles != null ? Bundles.SavePath(item.Set,index,true) :
+            string path = Bundles != null ? Bundles.ReadPath(item.Set,index) :
                 (string)AccessTools.Method(manager,"GetFileAddress").Invoke(null,new object[]{index});
             if (!files.TryGetValue(path,out var slot))
             {
@@ -49,7 +49,7 @@ namespace LevelBrowser
             if (totals==null)
             {
                 totals=new int[3];
-                var seen=new HashSet<string>(StringComparer.Ordinal);
+                var seen=new Dictionary<Slot,HashSet<string>>();
                 if (set==null)
                 {
                     foreach (var group in Sets) AddStars(group,seen,totals);
@@ -64,15 +64,18 @@ namespace LevelBrowser
             return totals[slot];
         }
 
-        void AddStars(Collection set, HashSet<string> seen, int[] totals)
+        void AddStars(Collection set, Dictionary<Slot,HashSet<string>> seen, int[] totals)
         {
             foreach (var kitchen in set.Items)
             {
-                if (!seen.Add(Bundles == null ? kitchen.Scene : kitchen.Key)) continue;
                 for (int i=0;i<3;i++)
                 {
                     if (totals[i]<0) continue;
                     var slot=GetSlot(kitchen,i);
+                    // GetSlot interns slots by resolved path, including shared legacy files.
+                    if (!seen.TryGetValue(slot,out var scenes))
+                        seen.Add(slot,scenes=new HashSet<string>(StringComparer.Ordinal));
+                    if (!scenes.Add(kitchen.Scene)) continue;
                     if (slot.Unreadable) totals[i]=-1;
                     else if (slot.Scores.TryGetValue(kitchen.Scene,out var score)) totals[i]+=score?.Stars??0;
                 }

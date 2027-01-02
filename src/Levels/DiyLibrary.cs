@@ -103,6 +103,7 @@ namespace LevelBrowser
             if (staticBindingsLookedUp || !Installed) return;
             var plugin = Chainloader.PluginInfos["dev.gua.overcooked.diylevel"].Instance;
             if (!plugin) return;
+            saveDirectory=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(plugin.GetType().Assembly.Location),"savefiles");
             var modern = plugin.GetType().Assembly.GetType("OC2DIYLevel.LevelSetBundles.DIYLevelAssetBundleManager");
             if (modern != null)
             {

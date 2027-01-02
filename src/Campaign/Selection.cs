@@ -283,7 +283,7 @@ namespace LevelBrowser
             {
                 var bundles=DiyLibrary.Bundles;
                 if (dlc==15 && bundles!=null)
-                    return bundles.Selected!=null && Slots.FileMissing(bundles.SavePath(bundles.Selected,slot,true))==empty;
+                    return bundles.Selected!=null && Slots.FileMissing(bundles.ReadPath(bundles.Selected,slot))==empty;
                 return Slots.FileMissing(Slots.FileAddress(dlc,slot))==empty;
             }
             catch (System.Exception error)

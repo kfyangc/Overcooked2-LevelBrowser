@@ -30,12 +30,13 @@ namespace LevelBrowser
             private set => manager.GetField("selectedLevelSet").SetValue(null,value);
         }
 
-        internal string SavePath(object set,int slot,bool fallback)
+        internal string SavePath(object set,int slot) =>
+            (string)SaveManager.GetMethod("GetFileAddress").Invoke(null,new object[]{set,slot});
+
+        internal string ReadPath(object set,int slot)
         {
-            var path=SaveManager.GetMethod("GetFileAddress");
-            string file=(string)path.Invoke(null,new object[]{set,slot});
-            return fallback && set!=null && Slots.FileMissing(file)
-                ? (string)path.Invoke(null,new object[]{null,slot}) : file;
+            string file=SavePath(set,slot);
+            return set!=null && Slots.FileMissing(file) ? SavePath(null,slot) : file;
         }
 
         // The native request also selects the matching set on each guest before

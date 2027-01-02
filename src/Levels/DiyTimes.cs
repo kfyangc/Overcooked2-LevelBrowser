@@ -25,6 +25,7 @@ namespace LevelBrowser
             public int survivalModeTime;
         }
 
+        static string saveDirectory;
         readonly Dictionary<int,Dictionary<string,SurvivalLevel>> timeFiles =
             new Dictionary<int,Dictionary<string,SurvivalLevel>>();
 
@@ -34,8 +35,7 @@ namespace LevelBrowser
             {
                 try
                 {
-                    string path=Bundles?.SavePath(null,slot,false) ?? GetSlot(kitchen,slot).Path;
-                    times=ReadTimes(path);
+                    times=ReadTimes(SurvivalPath(slot));
                 }
                 catch (Exception error)
                 {
@@ -48,20 +48,15 @@ namespace LevelBrowser
             return times.TryGetValue(kitchen.Scene,out result)?LevelScore.TimeRecord(result.survivalModeTime):null;
         }
 
-        static string SurvivalPath(string path)
+        static string SurvivalPath(int slot)
         {
-            string name=Path.GetFileName(path);
-            for(int slot=0;slot<3;slot++)
-                if (name.StartsWith("DIYLevel_",StringComparison.OrdinalIgnoreCase) &&
-                    name.EndsWith("_SaveFile_"+slot+".save",StringComparison.OrdinalIgnoreCase))
-                    return Path.Combine(Path.GetDirectoryName(path),"DIYLevel_SaveFile_Survival_"+slot+".save");
-            throw new ArgumentException("Unexpected DIY save filename: "+name);
+            if (slot<0 || slot>=3) throw new ArgumentOutOfRangeException(nameof(slot));
+            return Path.Combine(saveDirectory,"DIYLevel_SaveFile_Survival_"+slot+".save");
         }
 
-        static Dictionary<string,SurvivalLevel> ReadTimes(string path)
+        static Dictionary<string,SurvivalLevel> ReadTimes(string file)
         {
             var best=new Dictionary<string,SurvivalLevel>(StringComparer.Ordinal);
-            string file=SurvivalPath(path);
             if (!File.Exists(file)) return best;
             var data=JsonMapper.ToObject<SurvivalSave>(File.ReadAllText(file));
             if (data?.levelDataJson==null) throw new FormatException("Missing DIY survival levelDataJson");
@@ -77,10 +72,11 @@ namespace LevelBrowser
             return best;
         }
 
-        internal static void SaveTime(string path,string scene,string name,LevelScore result,string version)
+        internal static void SaveTime(int slot,string scene,string name,LevelScore result,string version)
         {
             if (result==null||result.Seconds<=0||string.IsNullOrEmpty(scene)) return;
-            var best=ReadTimes(path);
+            string file=SurvivalPath(slot);
+            var best=ReadTimes(file);
             SurvivalLevel previous;
             best.TryGetValue(scene,out previous);
             best[scene]=new SurvivalLevel {
@@ -95,7 +91,6 @@ namespace LevelBrowser
             };
             var writer=new JsonWriter { PrettyPrint=true,IndentValue=4 };
             JsonMapper.ToJson(data,writer);
-            string file=SurvivalPath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             File.WriteAllText(file+".tmp",writer.ToString());
             if (File.Exists(file)) File.Replace(file+".tmp",file,null);
@@ -137,9 +132,8 @@ namespace LevelBrowser
                     EnsureStaticBindings();
                     var set=Bundles?.SessionSet;
                     if (Bundles!=null && set==null) return;
-                    string path=Bundles?.SavePath(null,session.SaveSlot,false) ?? Slots.FileAddress(15,session.SaveSlot);
                     string scene=variants[0].SceneName;
-                    SaveTime(path,scene,SurvivalName(set,scene),
+                    SaveTime(session.SaveSlot,scene,SurvivalName(set,scene),
                         LevelScore.TimeRecord(score.iSurvivalModeTime),plugin.Metadata.Version.ToString());
                 }
                 catch (Exception error)
