@@ -112,7 +112,7 @@ namespace LevelBrowser
             configSettings = null;
             searchKeys.Reset();
             if (checkingSet) EndPicker();
-            DiyLibrary.Bundles?.Clear();
+            DiyLibrary.Covers.Clear();
             DiyModes.Shutdown();
             if (storyEntry) storyEntry.Remove();
             storyEntry = null;

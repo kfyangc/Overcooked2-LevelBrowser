@@ -317,11 +317,17 @@ namespace LevelBrowser
             lock (IndexLock) IndexCache.Clear();
         }
 
-        internal static DirectCoverData ReadCover(string infoPath, string sceneName, Func<bool> cancelled)
+        // Both catalog formats identify the set by its directory. Only
+        // the background worker touches the file system.
+        internal static DirectCoverData ReadCover(string folder, string sceneName, Func<bool> cancelled)
         {
             try
             {
-                return ReadCoverCore(infoPath, sceneName, cancelled);
+                if (cancelled != null && cancelled()) throw new OperationCanceledException();
+                string path = Array.Find(Directory.GetFiles(folder, "info*"), file =>
+                    !file.EndsWith(".manifest", StringComparison.OrdinalIgnoreCase) &&
+                    !file.EndsWith(".meta", StringComparison.OrdinalIgnoreCase));
+                return ReadCoverCore(path, sceneName, cancelled);
             }
             catch (OperationCanceledException)
             {
@@ -766,7 +772,13 @@ namespace LevelBrowser
                 string nodeName = StreamNodeName(tex.StreamPath);
                 NodeInfo resNode;
                 if (!nodesByName.TryGetValue(nodeName, out resNode))
-                    return FallbackTarget("external stream file: " + nodeName);
+                {
+                    // Repacked bundles may retain the old CAB name in the texture.
+                    // Accept only an unambiguous local serialized file/stream pair.
+                    if (nodesByName.Count != 2 || !nodeName.EndsWith(".resS", StringComparison.OrdinalIgnoreCase)
+                        || !nodesByName.TryGetValue(serializedNode.Name + ".resS", out resNode))
+                        return FallbackTarget("external stream file: " + nodeName);
+                }
                 if (tex.StreamOffset < 0 || tex.StreamSize < (uint)mip0Bytes || tex.StreamOffset > resNode.Size - mip0Bytes)
                     return FallbackTarget("stream data out of bounds");
                 dataOffset = resNode.Offset + tex.StreamOffset;

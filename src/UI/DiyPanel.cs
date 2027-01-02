@@ -588,11 +588,11 @@ namespace LevelBrowser
                 diyBlock=report.Blocked?report.Status:null;
             }
 
-            internal void CancelPreview() => Bundles?.CancelReads();
+            internal void CancelPreview() => Covers.CancelReads();
 
             void RefreshPictures()
             {
-                Bundles?.Pump();
+                Covers.Pump();
                 int selected=Diy?diyIndex:browser.index;
                 int count=Diy?diyCards.Count:bound.Count;
                 int first=Mathf.Max(0,Mathf.FloorToInt(kitchens.m_ContentParent.anchoredPosition.y/Pitch))*Columns;
@@ -603,7 +603,7 @@ namespace LevelBrowser
                     var item=Diy?diyCards[n].item:bound[n].Kitchen;
                     if (item==null) continue;
                     var photo=Diy?diyCards[n].photo:cards[n].photo;
-                    Request(item);
+                    Covers.Request(item,Time.frameCount);
                     photo.Photo(item.Image);
                     photo.Fill(item.Image?Color.white:Deep,item.Image?Color.white:Ink);
                 }

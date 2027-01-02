@@ -126,7 +126,7 @@ namespace LevelBrowser
         System.Collections.IEnumerator WaitForSet(Level level,LaunchRequest launch)
         {
             var bundles=DiyLibrary.Bundles;
-            while (checkingSet && bundles.Checking && (!bundles.Accepted || bundles.Reading) && root && Host)
+            while (checkingSet && bundles.Checking && !bundles.Accepted && root && Host)
                 yield return null;
             if (!checkingSet || pending!=level) yield break;
             try

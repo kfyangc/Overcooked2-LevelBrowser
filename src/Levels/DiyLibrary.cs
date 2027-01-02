@@ -17,9 +17,9 @@ namespace LevelBrowser
         internal sealed class Kitchen
         {
             internal object Info, Set;
-            internal string BundlePath;
+            internal string Folder;
             internal string CoverKey;
-            internal bool NoCover, NativeCover;
+            internal bool NoCover;
             internal string Name, OtherName, Scene, Key, VersionKey;
             internal Sprite Image;
             internal LevelScore[] Results;
@@ -77,6 +77,7 @@ namespace LevelBrowser
         }
 
         internal readonly List<Collection> Sets = new List<Collection>();
+        internal static readonly DiyCovers Covers = new DiyCovers();
         internal static DiyBundles Bundles { get; private set; }
         readonly MethodInfo select;
         object[] snapshot = new object[0];
@@ -205,17 +206,15 @@ namespace LevelBrowser
             {
                 var set = next[i];
                 var group = ReadCollection(set);
-                if (Bundles != null && group != null)
+                if (group == null) continue;
+                string folder = (string)Property(raw[i], "Key");
+                string stamp = folder+"|"+Text(set,"uid")+"|"+group.Version+"|";
+                foreach (var kitchen in group.Items)
                 {
-                    string path = System.IO.Path.Combine((string)Property(raw[i], "Key"), Text(set, "infoBundleName"));
-                    string stamp = path+"|"+Field(set,"infoBundleSize")+"|"+Field(set,"infoBundleLastWriteTime")+"|";
-                    foreach (var kitchen in group.Items)
-                    {
-                        kitchen.BundlePath = path;
-                        kitchen.CoverKey = stamp+kitchen.Scene;
-                    }
+                    kitchen.Folder = folder;
+                    kitchen.CoverKey = stamp+kitchen.Scene;
                 }
-                if (group != null) Sets.Add(group);
+                Sets.Add(group);
             }
             snapshot = next;
             return true;
@@ -260,16 +259,6 @@ namespace LevelBrowser
                 group.Items.Add(kitchen);
             }
             return group.Items.Count == 0 ? null : group;
-        }
-
-        internal static void Request(Kitchen kitchen)
-        {
-            if (Bundles!=null) Bundles.Request(kitchen);
-            else if (!kitchen.Image && !kitchen.NoCover)
-            {
-                kitchen.Image=Field(kitchen.Info,"screenshot") as Sprite;
-                kitchen.NoCover=!kitchen.Image;
-            }
         }
 
         internal int Stars(Kitchen kitchen, int slot) => LocalResults(kitchen)[slot]?.Stars ?? 0;

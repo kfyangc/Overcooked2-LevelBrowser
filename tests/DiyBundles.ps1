@@ -3,8 +3,39 @@ $ErrorActionPreference='Stop'
 $flags=[Reflection.BindingFlags]'NonPublic,Public,Instance,Static'
 $diy=$Plugin.GetType('LevelBrowser.DiyLibrary',$true)
 $reader=$Plugin.GetType('LevelBrowser.DirectCoverReader',$true).GetMethod('ReadCover',$flags)
-$bad=$reader.Invoke($null,@($Plugin.Location,'test_scene',$null))
-Assert-BrowserCheck ($bad.GetType().GetField('Status',$flags).GetValue($bad).ToString() -eq 'Fallback') 'Non-UnityFS files fall back to the native preview'
+$fixture=[IO.Directory]::CreateDirectory([IO.Path]::Combine([IO.Path]::GetTempPath(),[guid]::NewGuid().ToString('N')))
+try {
+    $info=[IO.Path]::Combine($fixture.FullName,'info_test')
+    [IO.File]::WriteAllText("$info.manifest",'ignore')
+    [IO.File]::WriteAllText("$info.meta",'ignore')
+    $missing=$reader.Invoke($null,@($fixture.FullName,'test_scene',$null))
+    $reason=$missing.GetType().GetField('FallbackReason',$flags)
+    Assert-BrowserCheck ($reason.GetValue($missing) -eq 'missing path or scene') 'Ignore manifest and meta files when resolving info bundles'
+    [IO.File]::WriteAllBytes($info,[byte[]]@(65,0))
+    $bad=$reader.Invoke($null,@($fixture.FullName,'test_scene',$null))
+    Assert-BrowserCheck ($reason.GetValue($bad) -like '*Unsupported UnityFS header*') 'Locate the info bundle without metadata.json or a resident sprite'
+    # The UI must enqueue a cover even when the catalog has no screenshot,
+    # metadata object, or loaded DIYLevel plugin.
+    $covers=$diy.GetField('Covers',$flags).GetValue($null)
+    $kitchenType=$diy.GetNestedType('Kitchen',$flags)
+    $kitchen=[Activator]::CreateInstance($kitchenType,$true)
+    $kitchenType.GetField('Folder',$flags).SetValue($kitchen,$fixture.FullName)
+    $kitchenType.GetField('Scene',$flags).SetValue($kitchen,'test_scene')
+    $kitchenType.GetField('CoverKey',$flags).SetValue($kitchen,'test_cover')
+    $request=$covers.GetType().GetMethod('Request',$flags)
+    $request.Invoke($covers,@($kitchen,1))
+    $request.Invoke($covers,@($kitchen,1))
+    $reads=$covers.GetType().GetField('reads',$flags).GetValue($covers)
+    Assert-BrowserCheck ($reads.Count -eq 1) 'Collection and kitchen cards share one background cover request'
+    $data=$reads[0].GetType().GetField('Data',$flags)
+    $timer=[Diagnostics.Stopwatch]::StartNew()
+    while (!$data.GetValue($reads[0]) -and $timer.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 10 }
+    Assert-BrowserCheck ($reason.GetValue($data.GetValue($reads[0])) -like '*Unsupported UnityFS header*') 'Background worker reads the info file with only a folder and scene'
+    $covers.GetType().GetMethod('CancelReads',$flags).Invoke($covers,@())
+} finally {
+    foreach ($file in $info,"$info.manifest","$info.meta") { [IO.File]::Delete($file) }
+    $fixture.Delete()
+}
 if ($Plugin.GetReferencedAssemblies().Name -match 'DIYLevel') { throw 'Hard dependency on DIYLevel or FastInit' }
 $block=$Plugin.GetType('LevelBrowser.DirectCoverReader+BlockReader',$true).GetMethod('DecodeLz4Into',$flags)
 $literal=[byte[]]@(0x40,1,2,3,4)
@@ -49,7 +80,6 @@ Assert-BrowserCheck ($file.Contains($set.baseUID) -and $legacy.EndsWith('DIYLeve
 foreach ($contract in @(
     @("$ns.DIYLevelAssetBundleManager",'get_levelSetInfos','get_IsInitialized','LoadWorldMapServer','LoadLevelServer'),
     @("$ns.LevelSetLoader",'Select','get_Current','Begin','get_Finished'),
-    @("$ns.InfoBundle",'Load','get_Info','Dispose'),
     @('OC2DIYLevel.Networking.DIYLevelCommunication','BeginLevelSetCheck','EndLevelSetCheck','get_levelSetCheck'),
     @('OC2DIYLevel.Extension.ServerMessengerPublicizer','SetupCoopSession')
 )) {
