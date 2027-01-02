@@ -182,7 +182,10 @@ try {
         ($clearDiySearch -contains 'DeactivateInputField')) 'Leaving DIY clears the search field and cached filter queries'
     Assert-BrowserCheck (($versionTableInit.Operand -contains 'BepInEx') -and
         ($versionTableInit.Operand -notcontains 'FastInit') -and
-        (@($versionTableInit.Operand.Name | Where-Object { $_ -eq 'Get' }).Count -ge 5)) 'Version table uses localized names except BepInEx'
+        (@($versionTableInit.Operand.Name | Where-Object { $_ -eq 'Get' }).Count -ge 6)) 'Version table uses localized names except BepInEx'
+    $localMods=($module.GetType('LevelBrowser.DiyLibrary').Methods | Where-Object Name -eq 'LocalVersions').Body.Instructions.Operand
+    Assert-BrowserCheck (($localMods -contains 'oc2.diylevel.fastinit') -and
+        ($localMods -contains 'yang.oc2.diylevel.fastinit')) 'Detect current and legacy DIYLevelFastInit plugin IDs'
     $diyRebind=($panel.Methods | Where-Object Name -eq 'RebuildDiy').Body.Instructions.Operand.Name
     Assert-BrowserCheck (($rebind -contains 'get_FocusedSource') -and ($diyRebind -contains 'get_FocusedSource') -and
         (@($createGroups.Operand.Name | Where-Object { $_ -eq 'OnButtonSelect' }).Count -ge 2)) 'Preview sources and packs without forcing selection into the grid'
@@ -1291,13 +1294,18 @@ $diy.GetMethod('AddStars',$flags).Invoke($testLibrary,@($sets[0],$seenFiles,$com
 $slots[$testLibrary]=$second
 $diy.GetMethod('AddStars',$flags).Invoke($testLibrary,@($sets[1],$seenFiles,$combined))
 Assert-BrowserCheck ($combined[0] -eq 12 -and $combined[1] -eq 7) 'Deduplicate a shared fallback per scene but count distinct set saves separately'
-Assert-BrowserCheck (!([Enum]::GetNames($wordType) -contains 'ModFastInit')) 'Retired plugin has no version table row'
+Assert-BrowserCheck ($getWord.Invoke($null,@(8,[Enum]::Parse($wordType,'ModFastInit'))) -eq '快速载入') 'Chinese version table uses a localized FastInit label'
 Assert-BrowserCheck (($view.Operand.Name -contains 'StarTotal') -and ($header -contains 'hostDiyStars')) 'Share the host star total even when guest catalogs differ'
 Assert-BrowserCheck ($browserRow -eq 5) 'Keep six wire fields for older browsers'
 Assert-BrowserCheck (!([Enum]::GetNames($wordType) -contains 'ModExperience') -and
     !([Enum]::GetNames($wordType) -contains 'ModesRequireExperience')) 'Experience Optimization labels removed from language enum'
 $encVer = $diy.GetMethod('EncodeLocalVersions',$flags)
 $decVer = $diy.GetMethod('DecodeRemoteVersions',$flags)
+$modern = $decVer.Invoke($null,@('5.4.23.2|0.12.0|4.2.0|1.11.1|0.2.3|1.1.4'))
+$legacy = $decVer.Invoke($null,@('5.4.23.2|0.12.0|4.2.0|?|0.2.3|1.1.3'))
+$absent = $decVer.Invoke($null,@('5.4.23.2|0.12.0|4.2.0|-|0.2.3|1.1.4'))
+Assert-BrowserCheck ($modern[3] -eq '1.11.1' -and $null -eq $legacy[3] -and $absent[3] -ceq '' -and
+    $legacy[4] -eq '0.2.3' -and $legacy[5] -eq '1.1.3') 'FastInit reports distinguish installed, unreported and missing without shifting later columns'
 $sampleVers = [Array]::CreateInstance([string],6)
 $sampleVers.SetValue('5.4.23.2',0); $sampleVers.SetValue('0.11.1',1); $sampleVers.SetValue('',2)
 $sampleVers.SetValue('1.10.1',3); $sampleVers.SetValue($null,4); $sampleVers.SetValue('0.1.0.48',5)

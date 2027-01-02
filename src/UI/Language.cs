@@ -61,6 +61,7 @@ internal enum Word
     ModDependencies,
     ModDiyLevel,
     ModRuntime,
+    ModFastInit,
     ModDisconnectFix,
     ModLevelBrowser,
     VersionLegend,
@@ -255,6 +256,8 @@ internal static class Words
         new[] { "Custom Levels", "Niveaux perso.", "Livelli pers.", "Eigene Level", "Niveles personalizados", "Свои уровни", "Fases personalizadas", "Własne poziomy", "自定义关卡", "カスタムレベル", "커스텀 레벨", "自訂關卡" },
         // ModRuntime
         new[] { "Web Runtime", "Exécution Web", "Runtime Web", "Web-Laufzeit", "Entorno web", "Веб-среда", "Ambiente web", "Środowisko Web", "Web 前置", "Web ランタイム", "Web 런타임", "Web 前置" },
+        // ModFastInit
+        new[] { "Faster Loading", "Chargement accéléré", "Caricamento rapido", "Schnellladen", "Carga rápida", "Быстрая загрузка", "Carga rápida", "Szybsze ładowanie", "快速载入", "高速読み込み", "로딩 가속", "快速載入" },
         // ModDisconnectFix
         new[] { "Disconnect Fix", "Correctif déconnexion", "Fix disconnessione", "Abbruchfix", "Corrección de desconexión", "Исправление отключений", "Correção de desconexão", "Poprawka rozłączeń", "掉线修复", "切断修正", "연결 끊김 수정", "斷線修復" },
         // ModLevelBrowser

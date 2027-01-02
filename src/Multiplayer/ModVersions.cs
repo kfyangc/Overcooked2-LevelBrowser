@@ -8,7 +8,7 @@ namespace LevelBrowser
 {
     internal sealed partial class DiyLibrary
     {
-        internal const int ReservedRow = 3, BrowserRow = 5;
+        internal const int BrowserRow = 5;
 
         // null means no report. Only an explicit Missing report becomes "".
         internal static string DecodeVersion(string state, string value)
@@ -34,12 +34,13 @@ namespace LevelBrowser
 
         internal static string[] LocalVersions(string browser)
         {
+            var fast = PluginVersion("oc2.diylevel.fastinit");
             return new[]
             {
                 typeof(BaseUnityPlugin).Assembly.GetName().Version.ToString(),
                 PluginVersion("dev.gua.overcooked.diylevel"),
                 PluginVersion("oc2.oc2diylevelruntimewloader"),
-                null, // Keep the six-field wire format for older browsers.
+                fast == "" ? PluginVersion("yang.oc2.diylevel.fastinit") : fast,
                 PluginVersion("com.ch3ngyz.plugin.overcooked2.diylevel.multipartmessagefix"),
                 browser
             };
